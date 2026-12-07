@@ -1,0 +1,141 @@
+import type { GlobalConfig, Field } from 'payload'
+
+const hex = (value?: string | null) =>
+  !value || /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(value) || 'Use a hex colour such as #774b30'
+
+const colour = (name: string, label: string, def: string): Field => ({
+  name,
+  label,
+  type: 'text',
+  defaultValue: def,
+  validate: hex,
+  admin: {
+    placeholder: def,
+    description: 'Pick a colour, or type a hex code, e.g. ' + def,
+    components: { Field: '/components/admin/ColourField#ColourField' },
+  },
+})
+
+const t = (name: string, label: string, def: string, description?: string): Field => ({
+  name,
+  label,
+  type: 'text',
+  defaultValue: def,
+  admin: description ? { description } : undefined,
+})
+
+const linkFields: Field[] = [
+  { name: 'label', type: 'text', required: true },
+  { name: 'url', type: 'text', required: true, admin: { description: '/shop for pages on this site, or a full https:// link' } },
+  { name: 'newTab', label: 'Open in a new tab', type: 'checkbox', defaultValue: false },
+]
+
+export const SiteSettings: GlobalConfig = {
+  slug: 'site-settings',
+  label: 'Site settings',
+  admin: { group: 'Content', description: 'Brand, header, footer, colours and every piece of store text.' },
+  access: { read: () => true },
+  fields: [
+    {
+      type: 'tabs',
+      tabs: [
+        {
+          label: 'Brand',
+          fields: [
+            t('brandName', 'Brand name', 'SATSUKI'),
+            {
+              name: 'logo',
+              type: 'upload',
+              relationTo: 'media',
+              admin: { description: 'Used in the header and footer. Leave empty to use /public/satsuki-logo.png' },
+            },
+          ],
+        },
+        {
+          name: 'seo',
+          label: 'SEO',
+          fields: [
+            t('title', 'Site title', 'SATSUKI — Embroidered unstitched salwar suit sets'),
+            { name: 'description', type: 'textarea', defaultValue: 'Embroidered unstitched salwar suit sets, selected in Kerala and ready to be made yours.' },
+          ],
+        },
+        {
+          name: 'header',
+          label: 'Header',
+          fields: [
+            { name: 'navLinks', label: 'Navigation links', type: 'array', fields: linkFields, defaultValue: [{ label: 'Shop', url: '/shop', newTab: false }] },
+            t('bagLabel', 'Bag link label', 'Bag'),
+            {
+              type: 'row',
+              fields: [
+                { name: 'showButton', label: 'Show outlined button', type: 'checkbox', defaultValue: true },
+                t('buttonLabel', 'Button label', 'Instagram'),
+                t('buttonUrl', 'Button link', 'https://www.instagram.com/satsuki.co'),
+                { name: 'buttonNewTab', label: 'Open in a new tab', type: 'checkbox', defaultValue: true },
+              ],
+            },
+          ],
+        },
+        {
+          name: 'footer',
+          label: 'Footer',
+          fields: [
+            t('tagline', 'Line under the logo', 'Selected in Kerala'),
+            { name: 'links', type: 'array', fields: linkFields, defaultValue: [{ label: '@satsuki.co on Instagram', url: 'https://www.instagram.com/satsuki.co', newTab: true }] },
+          ],
+        },
+        {
+          name: 'theme',
+          label: 'Colours',
+          fields: [
+            colour('paper', 'Page background', '#f8f0e7'),
+            colour('band', 'Section band background', '#efe6db'),
+            colour('ink', 'Main text', '#3f2a1c'),
+            colour('muted', 'Secondary text', '#7b5e4d'),
+            colour('brand', 'Buttons and accents', '#774b30'),
+          ],
+        },
+        {
+          name: 'text',
+          label: 'Store text',
+          fields: [
+            { type: 'collapsible', label: 'Shop page', fields: [
+              t('shopTitle', 'Page title', 'Collection One'),
+              t('shopEmpty', 'Message when there are no products', 'No pieces are available right now. Check back soon.'),
+            ] },
+            { type: 'collapsible', label: 'Product page', fields: [
+              t('addToBag', 'Add button', 'Add to bag'),
+              t('addedToBag', 'Button after adding', 'Added to bag'),
+              t('soldOut', 'Sold out label', 'Sold out'),
+              t('inStock', 'In stock label', 'In stock'),
+              t('lowStock', 'Low stock label', 'Only {n} left', 'Use {n} for the number of pieces left (shown when 3 or fewer).'),
+              t('productNote', 'Note after stock label', 'Unstitched, ready to be tailored'),
+              t('bagLink', 'Bag link under the add button', 'View bag and checkout', 'Shown on the product page once anything is in the bag. The number of items is added after it.'),
+              t('colourLabel', 'Colour label', 'Colour'),
+              t('enlargeImage', 'Enlarge button label', 'Enlarge image', 'Read by screen readers; the button itself shows an icon.'),
+              t('closeImage', 'Close button label', 'Close'),
+              t('previousImage', 'Previous photo label', 'Previous photo'),
+              t('nextImage', 'Next photo label', 'Next photo'),
+            ] },
+            { type: 'collapsible', label: 'Bag', fields: [
+              t('cartTitle', 'Page title', 'Your bag'),
+              t('cartEmpty', 'Empty bag message', 'Your bag is empty.'),
+              t('cartEmptyButton', 'Empty bag button', 'Browse the collection'),
+              t('subtotalLabel', 'Subtotal label', 'Subtotal'),
+              t('shippingNote', 'Note under subtotal', 'Review your order total before paying at checkout.'),
+              t('checkoutButton', 'Checkout button', 'Checkout'),
+              t('checkoutBusy', 'Checkout button while loading', 'Redirecting to payment'),
+              t('removeLabel', 'Remove link', 'Remove'),
+            ] },
+            { type: 'collapsible', label: 'Email sign-up messages', fields: [
+              t('subscribeJoining', 'Button while sending', 'Joining'),
+              t('subscribeSuccess', 'Success message', "Thank you. We'll email you about new pieces and restocks."),
+              t('subscribeInvalid', 'Invalid email message', 'Enter a valid email address and try again.'),
+              t('subscribeError', 'Error message', 'Something went wrong. Please try again.'),
+            ] },
+          ],
+        },
+      ],
+    },
+  ],
+}

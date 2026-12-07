@@ -1,0 +1,57 @@
+import { notFound } from 'next/navigation'
+import { RichText } from '@payloadcms/richtext-lexical/react'
+import { getPayloadClient } from '@/lib/payload'
+import { getSite } from '@/lib/site'
+import { getVariants } from '@/lib/variants'
+import { ProductView } from '@/components/ProductView'
+
+export const dynamic = 'force-dynamic'
+
+type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ v?: string }> }
+
+async function getProduct(slug: string) {
+  const payload = await getPayloadClient()
+  const { docs } = await payload.find({
+    collection: 'products',
+    where: { and: [{ slug: { equals: slug } }, { status: { equals: 'published' } }] },
+    limit: 1,
+    depth: 1,
+  })
+  return docs[0]
+}
+
+export async function generateMetadata({ params }: Props) {
+  const [p, site] = await Promise.all([getProduct((await params).slug), getSite()])
+  return { title: p ? `${p.title} — ${site.brandName}` : site.brandName }
+}
+
+export default async function ProductPage({ params, searchParams }: Props) {
+  const [p, site, { v }] = await Promise.all([getProduct((await params).slug), getSite(), searchParams])
+  if (!p) notFound()
+
+  const variants = getVariants(p)
+
+  return (
+    <ProductView
+      product={{ id: p.id, slug: p.slug!, title: p.title, tagline: p.tagline, price: p.price, compareAtPrice: p.compareAtPrice }}
+      variants={variants}
+      initialId={v}
+    >
+      {p.description && (
+        <div className="prose">
+          <RichText data={p.description as any} />
+        </div>
+      )}
+      {p.details && p.details.length > 0 && (
+        <dl className="details">
+          {p.details.map((d) => (
+            <div key={d.id || d.label}>
+              <dt>{d.label}</dt>
+              <dd>{d.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </ProductView>
+  )
+}

@@ -1,0 +1,147 @@
+import type { CollectionConfig } from 'payload'
+import { isAdmin, isAdminUser, isStaff, staffField } from '../lib/access'
+import { restoreOrderStock, withStockLock } from '../lib/inventory'
+import { PAID_STATES } from '../lib/orderFlow'
+
+// Moving an order into one of these puts its reserved stock back on the shelf, but only while the
+// payment was never confirmed. A paid order (gateway success or verified UPI) is never restocked
+// automatically (owner rule, Part K of the progress log).
+const RELEASE = ['cancelled', 'expired', 'payment_failed']
+
+export const Orders: CollectionConfig = {
+  slug: 'orders',
+  admin: {
+    useAsTitle: 'orderNumber',
+    defaultColumns: ['orderNumber', 'customerEmail', 'total', 'status', 'needsReview', 'createdAt'],
+  },
+  // Orders are created and updated by the server and managed by staff only.
+  access: {
+    read: isStaff,
+    create: isStaff,
+    update: isStaff,
+    delete: isAdmin,
+  },
+  hooks: {
+    // A person cancelling an order in the admin gives the stock back. Server code that already
+    // handles stock passes context.stockHandled, so nothing is released twice.
+    beforeChange: [
+      ({ data, originalDoc, operation, req }) => {
+        if (
+          operation === 'update' &&
+          !req.context?.stockHandled &&
+          originalDoc?.stockReserved &&
+          !PAID_STATES.includes(originalDoc?.status) &&
+          RELEASE.includes(data?.status)
+        ) {
+          data.stockReserved = false
+          data.stockReleasedAt = new Date().toISOString()
+        }
+        return data
+      },
+    ],
+    afterChange: [
+      async ({ doc, previousDoc, req }) => {
+        if (req.context?.stockHandled) return doc
+        if (previousDoc?.stockReserved && !doc.stockReserved) {
+          await withStockLock(() => restoreOrderStock(req.payload, doc, req))
+        }
+        return doc
+      },
+    ],
+  },
+  fields: [
+    { name: 'orderNumber', type: 'text', required: true, unique: true },
+    {
+      name: 'status',
+      type: 'select',
+      defaultValue: 'awaiting_payment',
+      options: [
+        { label: 'Awaiting payment', value: 'awaiting_payment' },
+        { label: 'Paid', value: 'paid' },
+        { label: 'Packed', value: 'packed' },
+        { label: 'Shipped', value: 'shipped' },
+        { label: 'Delivered', value: 'delivered' },
+        { label: 'Cancelled', value: 'cancelled' },
+        { label: 'Expired (not paid in time)', value: 'expired' },
+        { label: 'Payment failed', value: 'payment_failed' },
+        { label: 'Refunded', value: 'refunded' },
+      ],
+      admin: { position: 'sidebar' },
+    },
+    {
+      name: 'needsReview', access: { read: staffField },
+      label: 'Needs a look',
+      type: 'checkbox',
+      defaultValue: false,
+      admin: { position: 'sidebar', description: 'Set automatically when something about the payment or stock looks wrong.' },
+    },
+    { name: 'reviewNote', access: { read: staffField }, type: 'textarea', admin: { position: 'sidebar', description: 'Why the order was flagged.' } },
+    { name: 'customerName', type: 'text' },
+    { name: 'customerEmail', type: 'email' },
+    { name: 'customerPhone', type: 'text' },
+    {
+      name: 'items',
+      type: 'array',
+      required: true,
+      fields: [
+        { name: 'product', type: 'relationship', relationTo: 'products' },
+        { name: 'title', type: 'text', required: true },
+        { name: 'variant', label: 'Colour', type: 'text' },
+        { name: 'variantId', access: { read: staffField }, type: 'text', admin: { readOnly: true, description: 'Internal id of the colour; used to put stock back.' } },
+        { name: 'price', type: 'number', required: true },
+        { name: 'quantity', type: 'number', required: true },
+      ],
+    },
+    { name: 'total', type: 'number', required: true, admin: { description: 'Total in ₹' } },
+    {
+      name: 'shippingAddress',
+      type: 'group',
+      fields: [
+        { name: 'line1', type: 'text' },
+        { name: 'line2', type: 'text' },
+        { name: 'city', type: 'text' },
+        { name: 'state', type: 'text' },
+        { name: 'postalCode', type: 'text' },
+        { name: 'country', type: 'text' },
+      ],
+    },
+    { name: 'trackingNumber', type: 'text', admin: { position: 'sidebar' } },
+    {
+      type: 'collapsible',
+      label: 'Payment',
+      admin: { initCollapsed: true },
+      fields: [
+        {
+          name: 'paymentMethod', access: { read: staffField },
+          type: 'select',
+          defaultValue: 'stripe',
+          options: [
+            { label: 'Stripe', value: 'stripe' },
+            { label: 'Razorpay', value: 'razorpay' },
+            { label: 'UPI QR', value: 'upi_qr' },
+          ],
+        },
+        { name: 'amountPaid', access: { read: staffField }, type: 'number', admin: { readOnly: true, description: 'Amount received, in ₹' } },
+        { name: 'paidAt', access: { read: staffField }, type: 'date', admin: { readOnly: true } },
+        { name: 'stripeSessionId', access: { read: staffField }, type: 'text', unique: true, index: true, admin: { readOnly: true } },
+        { name: 'stripePaymentIntentId', access: { read: staffField }, type: 'text', admin: { readOnly: true } },
+        {
+          name: 'paymentResponse',
+          type: 'json',
+          admin: { readOnly: true, description: 'What the payment provider sent back. Admins only.' },
+          access: { read: ({ req }) => isAdminUser(req.user) },
+        },
+      ],
+    },
+    {
+      type: 'collapsible',
+      label: 'Stock hold',
+      admin: { initCollapsed: true },
+      fields: [
+        { name: 'stockReserved', access: { read: staffField }, type: 'checkbox', defaultValue: false, admin: { readOnly: true, description: 'True while this order is holding units of stock.' } },
+        { name: 'stockReleasedAt', access: { read: staffField }, type: 'date', admin: { readOnly: true } },
+        { name: 'expiresAt', access: { read: staffField }, type: 'date', admin: { readOnly: true, description: 'When an unpaid order gives its stock back.' } },
+      ],
+    },
+  ],
+}

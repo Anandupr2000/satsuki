@@ -1,0 +1,148 @@
+'use client'
+import Link from 'next/link'
+import { useActionState } from 'react'
+import { useFormStatus } from 'react-dom'
+import {
+  forgotAction,
+  loginAction,
+  logoutAction,
+  registerAction,
+  resendVerificationAction,
+  resetAction,
+  type FormState,
+} from '@/app/actions/account'
+import type { AccountSettings } from '@/lib/accountText'
+
+function Submit({ label, busy }: { label: string; busy: string }) {
+  const { pending } = useFormStatus()
+  return (
+    <button className="btn wide" disabled={pending}>
+      {pending ? busy : label}
+    </button>
+  )
+}
+
+function Msg({ state }: { state: FormState }) {
+  return (
+    <p role="status" className={state?.ok ? 'ok' : 'err'} style={{ minHeight: '1.5rem', margin: 0 }}>
+      {state?.message ?? ''}
+    </p>
+  )
+}
+
+const Field = ({ id, label, ...rest }: { id: string; label: string } & React.InputHTMLAttributes<HTMLInputElement>) => (
+  <div className="field">
+    <label htmlFor={id}>{label}</label>
+    <input id={id} name={id} {...rest} />
+  </div>
+)
+
+export function LoginForm({ t, next, order, token }: { t: AccountSettings['login']; next?: string; order?: string; token?: string }) {
+  const [state, action] = useActionState<FormState, FormData>(loginAction, null)
+  const qs = next ? `?next=${encodeURIComponent(next)}` : ''
+  return (
+    <form action={action} className="auth-form">
+      <input type="hidden" name="next" value={next || ''} />
+      <input type="hidden" name="order" value={order || ''} />
+      <input type="hidden" name="t" value={token || ''} />
+      <Field id="email" type="email" label={t.emailLabel} required autoComplete="email" defaultValue={state?.email} />
+      <Field id="password" type="password" label={t.passwordLabel} required autoComplete="current-password" />
+      <Msg state={state} />
+      <Submit label={t.button} busy={t.busy} />
+      <p className="auth-links">
+        <Link href="/account/forgot-password">{t.forgotLink}</Link>
+      </p>
+      <p className="auth-links">
+        {t.registerPrompt} <Link href={`/account/register${qs}`}>{t.registerLink}</Link>
+      </p>
+    </form>
+  )
+}
+
+export function RegisterForm({
+  t,
+  loginLabels,
+  prefill,
+  order,
+  token,
+}: {
+  t: AccountSettings['register']
+  loginLabels: AccountSettings['login']
+  prefill?: { name?: string; email?: string; orderNumber?: string }
+  order?: string
+  token?: string
+}) {
+  const [state, action] = useActionState<FormState, FormData>(registerAction, null)
+  const loginHref = order && token ? `/account/login?order=${encodeURIComponent(order)}&t=${encodeURIComponent(token)}` : '/account/login'
+  return (
+    <form action={action} className="auth-form">
+      {prefill?.orderNumber && <p className="muted">{t.fromOrderIntro.replace('{orderNumber}', prefill.orderNumber)}</p>}
+      <input type="hidden" name="order" value={order || ''} />
+      <input type="hidden" name="t" value={token || ''} />
+      <Field id="name" label={t.nameLabel} required autoComplete="name" defaultValue={prefill?.name} />
+      <Field
+        id="email"
+        type="email"
+        label={t.emailLabel}
+        required
+        autoComplete="email"
+        defaultValue={prefill?.email || state?.email}
+        readOnly={Boolean(prefill?.email)}
+      />
+      <Field id="phone" type="tel" label={t.phoneLabel} autoComplete="tel" />
+      <Field id="password" type="password" label={t.passwordLabel} required minLength={8} autoComplete="new-password" />
+      <p className="muted" style={{ margin: '-0.5rem 0 0', fontSize: '0.9rem' }}>{t.passwordHint}</p>
+      <Msg state={state} />
+      {state?.exists && <p className="auth-links"><Link href={loginHref}>{loginLabels.button}</Link></p>}
+      <Submit label={t.button} busy={t.busy} />
+      <p className="auth-links">
+        {t.loginPrompt} <Link href={loginHref}>{t.loginLink}</Link>
+      </p>
+    </form>
+  )
+}
+
+export function ForgotForm({ t }: { t: AccountSettings['forgot'] }) {
+  const [state, action] = useActionState<FormState, FormData>(forgotAction, null)
+  return (
+    <form action={action} className="auth-form">
+      <p className="muted">{t.intro}</p>
+      <Field id="email" type="email" label={t.emailLabel} required autoComplete="email" />
+      <Msg state={state} />
+      <Submit label={t.button} busy={t.busy} />
+      <p className="auth-links"><Link href="/account/login">{t.backToLogin}</Link></p>
+    </form>
+  )
+}
+
+export function ResetForm({ t, token }: { t: AccountSettings['reset']; token: string }) {
+  const [state, action] = useActionState<FormState, FormData>(resetAction, null)
+  return (
+    <form action={action} className="auth-form">
+      <input type="hidden" name="token" value={token} />
+      <Field id="password" type="password" label={t.passwordLabel} required minLength={8} autoComplete="new-password" />
+      <p className="muted" style={{ margin: '-0.5rem 0 0', fontSize: '0.9rem' }}>{t.passwordHint}</p>
+      <Msg state={state} />
+      {state?.message === t.invalidLink && <p className="auth-links"><Link href="/account/forgot-password">{t.requestNew}</Link></p>}
+      <Submit label={t.button} busy={t.busy} />
+    </form>
+  )
+}
+
+export function LogoutButton({ label }: { label: string }) {
+  return (
+    <form action={logoutAction}>
+      <button className="btn-outline" type="submit">{label}</button>
+    </form>
+  )
+}
+
+export function ResendVerification({ label }: { label: string }) {
+  const [state, action] = useActionState<FormState, FormData>(resendVerificationAction as any, null)
+  return (
+    <form action={action} className="resend">
+      <button className="link" type="submit">{label}</button>
+      <Msg state={state} />
+    </form>
+  )
+}

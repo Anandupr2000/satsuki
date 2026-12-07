@@ -1,0 +1,120 @@
+import type { CollectionConfig, Field, GlobalConfig } from 'payload'
+import { adminOnly, isAdminUser, isCustomerUser, isStaffUser, staffField, staffOnly } from './access'
+
+const hasField = (fields: Field[] | undefined, name: string) => (fields || []).some((f: any) => f.name === name)
+
+// ---- Orders: customer link, courier, status history, narrow customer read access ----
+function extendOrders(orders: CollectionConfig): CollectionConfig {
+  const existing = (orders.fields || []) as Field[]
+  const hidden = new Set([
+    'needsReview', 'reviewNote', 'variantId', 'paymentMethod', 'amountPaid', 'paidAt',
+    'stripeSessionId', 'stripePaymentIntentId', 'stockReserved', 'stockReleasedAt', 'expiresAt',
+    'statusHistory', 'linkVersion', 'orderReceivedEmailAt',
+  ])
+  function protect(fields: Field[]): Field[] {
+    return fields.map((field: any) => {
+      const f = { ...field }
+      if (f.fields) f.fields = protect(f.fields)
+      if (f.tabs) f.tabs = f.tabs.map((tab: any) => ({ ...tab, fields: protect(tab.fields) }))
+      if (hidden.has(f.name)) f.access = { ...f.access, read: staffField }
+      if (f.name === 'paymentResponse') f.access = { ...f.access, read: ({ req }: any) => isAdminUser(req.user) }
+      return f
+    })
+  }
+  const patched = protect(existing)
+
+  const extra: Field[] = [
+    { name: 'customer', type: 'relationship', relationTo: 'customers', admin: { position: 'sidebar', description: 'Set automatically when the shopper has an account' } },
+    {
+      name: 'customerType',
+      type: 'select',
+      defaultValue: 'guest',
+      options: [{ label: 'Guest', value: 'guest' }, { label: 'Account', value: 'account' }],
+      admin: { position: 'sidebar' },
+    },
+    { name: 'courierName', type: 'text', admin: { position: 'sidebar' } },
+    { name: 'trackingUrl', type: 'text', admin: { position: 'sidebar', description: 'Optional full link (https://…) to the courier tracking page' } },
+    { name: 'dispatchedAt', type: 'date', admin: { position: 'sidebar', date: { pickerAppearance: 'dayAndTime' } } },
+    { name: 'linkVersion', type: 'number', defaultValue: 1, access: { read: staffField }, admin: { position: 'sidebar', description: 'Raise by 1 to cancel the order\u2019s private progress link' } },
+    { name: 'orderReceivedEmailAt', type: 'date', access: { read: staffField }, admin: { position: 'sidebar', readOnly: true } },
+    {
+      name: 'statusHistory',
+      type: 'array',
+      access: { read: staffField },
+      admin: { readOnly: true, description: 'Filled in automatically', initCollapsed: true },
+      fields: [
+        { name: 'status', type: 'text' },
+        { name: 'at', type: 'date' },
+        { name: 'by', type: 'text' },
+      ],
+    },
+  ].filter((f: any) => !hasField(patched, f.name)) as Field[]
+
+  const historyHook = ({ data, originalDoc, operation, req }: any) => {
+    const now = new Date().toISOString()
+    const by = req?.user?.email || 'system'
+    const current = originalDoc?.statusHistory || []
+    data.statusHistory = current
+    if (operation === 'create') {
+      data.statusHistory = [...current, { status: data.status || 'awaiting_payment', at: now, by: 'system' }]
+    } else if (data.status && originalDoc && data.status !== originalDoc.status) {
+      data.statusHistory = [...current, { status: data.status, at: now, by }]
+      if (data.status === 'shipped' && !originalDoc.dispatchedAt && !data.dispatchedAt) data.dispatchedAt = now
+    }
+    return data
+  }
+
+  return {
+    ...orders,
+    access: {
+      ...orders.access,
+      read: ({ req }) =>
+        isStaffUser(req.user) ? true : isCustomerUser(req.user) ? { customer: { equals: req.user!.id } } : false,
+      create: staffOnly,
+      update: staffOnly,
+      delete: adminOnly,
+    },
+    hooks: {
+      ...orders.hooks,
+      beforeChange: [...(orders.hooks?.beforeChange || []), historyHook],
+      afterRead: [
+        ...(orders.hooks?.afterRead || []),
+        ({ doc, req, overrideAccess }) => {
+          // Payload can recreate a denied array as [] after field access runs.
+          if (!overrideAccess && !isStaffUser(req.user)) delete doc.statusHistory
+          return doc
+        },
+      ],
+    },
+    fields: [...patched, ...extra],
+  }
+}
+
+/**
+ * Applies explicit staff-only access rules to every collection by slug, without editing those files.
+ * Anything not listed keeps its own rules.
+ */
+export function secureCollections(cols: CollectionConfig[]): CollectionConfig[] {
+  return cols.map((c) => {
+    switch (c.slug) {
+      case 'media':
+        return { ...c, access: { ...c.access, read: () => true, create: staffOnly, update: staffOnly, delete: staffOnly } }
+      case 'orders':
+        return extendOrders(c)
+      case 'subscribers':
+        // Sign-ups go through a server action (local API), so the public REST API stays closed.
+        return { ...c, access: { ...c.access, read: staffOnly, create: staffOnly, update: staffOnly, delete: staffOnly } }
+      default:
+        return c
+    }
+  })
+}
+
+export function secureGlobals(globals: GlobalConfig[]): GlobalConfig[] {
+  return globals.map((g) => {
+    if (g.slug === 'site-settings' || g.slug === 'home-page') {
+      return { ...g, access: { ...g.access, read: () => true, update: staffOnly } }
+    }
+    return g
+  })
+}

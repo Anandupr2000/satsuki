@@ -1,0 +1,101 @@
+import { NextResponse } from 'next/server'
+import Stripe from 'stripe'
+import { getPayloadClient } from '@/lib/payload'
+import { getCustomer } from '@/lib/customer'
+import { mergeLines, releaseOrderStock, reserveAndCreateOrder } from '@/lib/inventory'
+import { expireStaleOrders, holdMinutes, newOrderNumber } from '@/lib/orderFlow'
+
+export async function POST(req: Request) {
+  if (!process.env.STRIPE_SECRET_KEY) {
+    return NextResponse.json({ message: 'Payments are not configured yet.' }, { status: 500 })
+  }
+  const stripe = new Stripe(process.env.STRIPE_SECRET_KEY)
+  const body = (await req.json().catch(() => ({}))) as { items?: { id: number; variantId?: string; quantity: number }[] }
+  if (!Array.isArray(body.items) || body.items.length === 0) {
+    return NextResponse.json({ message: 'Your bag is empty.' }, { status: 400 })
+  }
+  const lines = mergeLines(body.items)
+  if (!lines) {
+    return NextResponse.json({ message: 'An item in your bag is no longer available.' }, { status: 400 })
+  }
+
+  const payload = await getPayloadClient()
+
+  // Read before any stock is taken, so a failure here can never leave stock held.
+  // A logged-in shopper's account is linked to the order once the payment is confirmed (webhook).
+  const customer = await getCustomer()
+
+  // Give back stock held by abandoned checkouts before checking availability. Never blocks the shopper.
+  await expireStaleOrders(payload, stripe, 10).catch(() => undefined)
+
+  // Photos for the payment page (display only; prices and stock are re-read inside the reservation).
+  const display = await payload.find({
+    collection: 'products',
+    where: { and: [{ id: { in: lines.map((l) => l.id) } }, { status: { equals: 'published' } }] },
+    depth: 1,
+    limit: 50,
+  })
+
+  const origin = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'
+  const expiresAt = new Date(Date.now() + holdMinutes() * 60_000)
+
+  // Take the stock and create the order in one step. From here on the shopper's units are held.
+  const reserved = await reserveAndCreateOrder(payload, lines, (items, total) => ({
+    orderNumber: newOrderNumber(),
+    status: 'awaiting_payment',
+    paymentMethod: 'stripe',
+    items,
+    total,
+    stockReserved: true,
+    expiresAt: expiresAt.toISOString(),
+  }))
+  if (!reserved.ok) {
+    return NextResponse.json({ message: reserved.message }, { status: reserved.status })
+  }
+  const order = reserved.order
+
+  const photoFor = (item: any): string | undefined => {
+    const p: any = display.docs.find((d) => d.id === item.product)
+    const variant = (p?.variants || []).find((v: any) => String(v.id) === item.variantId)
+    const photos: any[] = variant?.images?.length ? variant.images : p?.images || []
+    const first = photos[0]
+    return first && typeof first === 'object' && first.url && origin.startsWith('https') ? `${origin}${first.url}` : undefined
+  }
+
+  let session: Stripe.Checkout.Session
+  try {
+    session = await stripe.checkout.sessions.create({
+      mode: 'payment',
+      line_items: order.items.map((item: any) => {
+        const image = photoFor(item)
+        return {
+          quantity: item.quantity,
+          price_data: {
+            currency: 'inr',
+            unit_amount: Math.round(item.price * 100), // paise
+            product_data: { name: item.variant ? `${item.title} (${item.variant})` : item.title, ...(image ? { images: [image] } : {}) },
+          },
+        }
+      }),
+      shipping_address_collection: { allowed_countries: ['IN'] },
+      phone_number_collection: { enabled: true },
+      client_reference_id: String(order.id),
+      metadata: { orderId: String(order.id), orderNumber: order.orderNumber, customer: customer ? String(customer.id) : '' },
+      ...(customer?.email ? { customer_email: customer.email } : {}),
+      expires_at: Math.floor(expiresAt.getTime() / 1000),
+      success_url: `${origin}/order-complete?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${origin}/cart`,
+    })
+  } catch (err) {
+    console.error('Stripe session failed', err instanceof Error ? err.message : err)
+    // Nobody can pay for this order, so give the stock back straight away.
+    await releaseOrderStock(payload, order.id, { status: 'cancelled', needsReview: false }).catch(() => undefined)
+    return NextResponse.json({ message: 'We could not start the payment. Please try again.' }, { status: 502 })
+  }
+
+  await payload
+    .update({ collection: 'orders', id: order.id, data: { stripeSessionId: session.id }, context: { stockHandled: true } })
+    .catch((e) => console.error('Could not save the Stripe session id', e))
+
+  return NextResponse.json({ url: session.url })
+}

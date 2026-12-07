@@ -1,0 +1,54 @@
+import type { Metadata } from 'next'
+import type { CSSProperties } from 'react'
+import { Cormorant_Garamond, Karla } from 'next/font/google'
+import './globals.css'
+import { CartProvider } from '@/components/CartProvider'
+import { SiteProvider } from '@/components/SiteProvider'
+import { SmartLink } from '@/components/SmartLink'
+import { Header } from '@/components/Header'
+import { getSite } from '@/lib/site'
+import { getAccountSettings } from '@/lib/accountText'
+
+
+// Content is edited in the CMS, so render on every request.
+export const dynamic = 'force-dynamic'
+
+const display = Cormorant_Garamond({ subsets: ['latin'], weight: ['400', '500', '600'], variable: '--font-display' })
+const body = Karla({ subsets: ['latin'], weight: ['400', '500', '600'], variable: '--font-body' })
+
+export async function generateMetadata(): Promise<Metadata> {
+  const { seo } = await getSite()
+  return { title: seo.title, description: seo.description }
+}
+
+export default async function FrontendLayout({ children }: { children: React.ReactNode }) {
+  const site = await getSite()
+  const accountSettings = await getAccountSettings()
+  const vars = {
+    '--paper': site.theme.paper,
+    '--band': site.theme.band,
+    '--ink': site.theme.ink,
+    '--muted': site.theme.muted,
+    '--brand': site.theme.brand,
+  } as CSSProperties
+
+  return (
+    <html lang="en" className={`${display.variable} ${body.variable}`} style={vars}>
+      <body>
+        <SiteProvider site={site}>
+          <CartProvider>
+            <Header accountLabel={accountSettings.general.accountLabel} />
+            <main>{children}</main>
+            <footer className="footer">
+              <img src={site.logoUrl} alt={site.logoAlt} className="footer-logo" />
+              {site.footer.tagline && <p className="eyebrow">{site.footer.tagline}</p>}
+              {site.footer.links.map((l, i) => (
+                <SmartLink key={i} href={l.url} newTab={l.newTab} className="footer-link">{l.label}</SmartLink>
+              ))}
+            </footer>
+          </CartProvider>
+        </SiteProvider>
+      </body>
+    </html>
+  )
+}

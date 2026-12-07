@@ -1,0 +1,45 @@
+import path from 'path'
+import { fileURLToPath } from 'url'
+import { buildConfig } from 'payload'
+import { sqliteAdapter } from '@payloadcms/db-sqlite'
+import { lexicalEditor } from '@payloadcms/richtext-lexical'
+import sharp from 'sharp'
+
+import { Users } from './collections/Users'
+import { Media } from './collections/Media'
+import { Products } from './collections/Products'
+import { Orders } from './collections/Orders'
+import { Subscribers } from './collections/Subscribers'
+import { HomePage } from './globals/HomePage'
+import { SiteSettings } from './globals/SiteSettings'
+
+import { Customers } from './collections/Customers'
+import { EmailLog } from './collections/EmailLog'
+import { EmailSettings } from './globals/EmailSettings'
+import { AccountSettings } from './globals/AccountSettings'
+import { secureCollections, secureGlobals } from './lib/secure'
+
+
+const filename = fileURLToPath(import.meta.url)
+const dirname = path.dirname(filename)
+
+// An empty secret would silently weaken every login, so stop with a clear message instead.
+const secret = process.env.PAYLOAD_SECRET
+if (!secret) throw new Error('PAYLOAD_SECRET is not set. Add a long random value to .env (see the progress log).')
+
+export default buildConfig({
+  admin: {
+    user: Users.slug,
+    importMap: { baseDir: path.resolve(dirname) },
+    meta: { titleSuffix: ' — SATSUKI Admin' },
+  },
+  collections: secureCollections([Users, Media, Products, Orders, Subscribers, Customers, EmailLog]),
+  globals: secureGlobals([SiteSettings, HomePage, EmailSettings, AccountSettings]),
+  editor: lexicalEditor(),
+  secret,
+  typescript: { outputFile: path.resolve(dirname, 'payload-types.ts') },
+  // SQLite is perfect for local dev. For production switch to @payloadcms/db-postgres
+  // (or db-mongodb) and use cloud storage for media.
+  db: sqliteAdapter({ client: { url: process.env.DATABASE_URI || 'file:./satsuki.db' } }),
+  sharp,
+})
