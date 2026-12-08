@@ -1,4 +1,4 @@
-import { findCustomerByEmail } from './customer'
+import { ensureConsentAccount, findCustomerByEmail } from './customer'
 import { getTemplates, sendTemplated } from './email'
 import { accountOrderUrl, createAccountUrl, trackUrl } from './orderLinks'
 import { inr } from './format'
@@ -17,13 +17,24 @@ export function afterOrderCreated(payload: any, order: { id: number }, opts: Opt
 }
 
 async function notifyPaid(payload: any, id: number, opts: Options) {
-  const order = await payload.findByID({ collection: 'orders', id, depth: 0 })
+  let order = await payload.findByID({ collection: 'orders', id, depth: 0 })
   if (!PAID_STATES.includes(order.status) || order.status === 'refunded') return
-  let customer: any = order.customer ? { id: order.customer } : null
-  if (!customer && opts.customerId) {
+  // A shopper who asked for an account gets one now that the payment is confirmed (once, only with consent).
+  if (order.accountOptIn && !order.accountOptInHandledAt) {
+    try {
+      await ensureConsentAccount(payload, order.id)
+      order = await payload.findByID({ collection: 'orders', id, depth: 0 })
+    } catch (e) {
+      console.error('Account from order failed', e instanceof Error ? e.message : e) // never blocks the receipt
+    }
+  }
+  // Only an active account counts here. An account made from this order that has no password yet
+  // (customer linked, customerType still "guest") is treated as a guest, so the receipt carries the tracking link.
+  let customer: any = order.customer && order.customerType === 'account' ? { id: order.customer } : null
+  if (!customer && !order.customer && opts.customerId) {
     customer = await payload.findByID({ collection: 'customers', id: opts.customerId, depth: 0 }).catch(() => null)
   }
-  if (!customer && order.customerEmail) {
+  if (!customer && !order.customer && order.customerEmail) {
     const c = await findCustomerByEmail(payload, order.customerEmail)
     if (c?.emailVerified) customer = c
   }

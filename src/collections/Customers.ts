@@ -1,5 +1,5 @@
 import type { CollectionConfig } from 'payload'
-import { isCustomerUser, isStaffUser, staffOnly } from '../lib/access'
+import { isCustomerUser, isStaffUser, staffField, staffOnly } from '../lib/access'
 
 export const Customers: CollectionConfig = {
   slug: 'customers',
@@ -23,5 +23,29 @@ export const Customers: CollectionConfig = {
     { name: 'name', type: 'text' },
     { name: 'phone', type: 'text' },
     { name: 'emailVerified', type: 'checkbox', defaultValue: false, admin: { description: 'True once the shopper has confirmed this email address' } },
+    {
+      name: 'passwordSet',
+      label: 'Password chosen',
+      type: 'checkbox',
+      defaultValue: true,
+      access: { read: staffField },
+      admin: {
+        position: 'sidebar',
+        description: 'Off for an account made from an order until the shopper chooses a password. Such an account cannot be logged in to before that. Older accounts count as chosen.',
+      },
+    },
+    {
+      name: 'accountOrigin',
+      label: 'Account made',
+      type: 'select',
+      defaultValue: 'self_registered',
+      access: { read: staffField },
+      options: [
+        { label: 'By the shopper (Create account)', value: 'self_registered' },
+        { label: 'From an order, with the shopper\u2019s consent', value: 'order_opt_in' },
+      ],
+      admin: { position: 'sidebar', description: 'How this account came to exist.' },
+    },
+    { name: 'setupCompletedAt', label: 'Password chosen on', type: 'date', access: { read: staffField }, admin: { position: 'sidebar', readOnly: true } },
   ],
 }

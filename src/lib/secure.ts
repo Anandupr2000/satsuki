@@ -10,6 +10,7 @@ function extendOrders(orders: CollectionConfig): CollectionConfig {
     'needsReview', 'reviewNote', 'variantId', 'paymentMethod', 'amountPaid', 'paidAt',
     'stripeSessionId', 'stripePaymentIntentId', 'stockReserved', 'stockReleasedAt', 'expiresAt',
     'statusHistory', 'linkVersion', 'orderReceivedEmailAt',
+    'accountOptIn', 'accountOptInAt', 'accountOptInHandledAt',
   ])
   function protect(fields: Field[]): Field[] {
     return fields.map((field: any) => {
@@ -32,6 +33,16 @@ function extendOrders(orders: CollectionConfig): CollectionConfig {
       options: [{ label: 'Guest', value: 'guest' }, { label: 'Account', value: 'account' }],
       admin: { position: 'sidebar' },
     },
+    {
+      name: 'accountOptIn',
+      label: 'Asked for an account',
+      type: 'checkbox',
+      defaultValue: false,
+      access: { read: staffField },
+      admin: { position: 'sidebar', readOnly: true, description: 'The shopper ticked "create an account for me" at checkout. This is separate from marketing emails.' },
+    },
+    { name: 'accountOptInAt', type: 'date', access: { read: staffField }, admin: { position: 'sidebar', readOnly: true } },
+    { name: 'accountOptInHandledAt', type: 'date', access: { read: staffField }, admin: { position: 'sidebar', readOnly: true, description: 'Set once that request has been dealt with, so it is only ever dealt with once.' } },
     { name: 'courierName', type: 'text', admin: { position: 'sidebar' } },
     { name: 'trackingUrl', type: 'text', admin: { position: 'sidebar', description: 'Optional full link (https://…) to the courier tracking page' } },
     { name: 'dispatchedAt', type: 'date', admin: { position: 'sidebar', date: { pickerAppearance: 'dayAndTime' } } },

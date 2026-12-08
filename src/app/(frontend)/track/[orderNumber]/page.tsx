@@ -5,7 +5,7 @@ import { getPayloadClient } from '@/lib/payload'
 import { getAccountSettings } from '@/lib/accountText'
 import { verifyOrderToken } from '@/lib/orderToken'
 import { toCustomerOrderView } from '@/lib/orderView'
-import { createAccountPath } from '@/lib/orderLinks'
+import { createAccountPath, hasActiveAccount } from '@/lib/orderLinks'
 import { OrderProgress } from '@/components/OrderProgress'
 
 export const dynamic = 'force-dynamic'
@@ -24,11 +24,11 @@ export default async function TrackPage({ params, searchParams }: Props) {
 
   const s = await getAccountSettings()
   const view = toCustomerOrderView(order, s.tracking, { mask: s.general.maskPrivateLink })
-  const hasAccount = Boolean(order.customer)
+  const hasAccount = hasActiveAccount(order)
 
   return (
     <section className="section">
-      <OrderProgress view={view} t={s.tracking} contactUrl={s.general.contactUrl} />
+      <OrderProgress view={view} t={s.tracking} contactUrl={s.general.contactUrl} contactLabel={s.general.contactLabel} />
       <div className="order-cta">
         {hasAccount ? (
           <>

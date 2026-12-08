@@ -15,6 +15,7 @@ import { SiteSettings } from './globals/SiteSettings'
 
 import { Customers } from './collections/Customers'
 import { EmailLog } from './collections/EmailLog'
+import { SetupTokens } from './collections/SetupTokens'
 import { EmailSettings } from './globals/EmailSettings'
 import { AccountSettings } from './globals/AccountSettings'
 import { secureCollections, secureGlobals } from './lib/secure'
@@ -33,13 +34,17 @@ export default buildConfig({
     importMap: { baseDir: path.resolve(dirname) },
     meta: { titleSuffix: ' — SATSUKI Admin' },
   },
-  collections: secureCollections([Users, Media, Products, Orders, Subscribers, Customers, EmailLog]),
+  collections: secureCollections([Users, Media, Products, Orders, Subscribers, Customers, EmailLog, SetupTokens]),
   globals: secureGlobals([SiteSettings, HomePage, EmailSettings, AccountSettings]),
   editor: lexicalEditor(),
   secret,
   typescript: { outputFile: path.resolve(dirname, 'payload-types.ts') },
   // SQLite is perfect for local dev. For production switch to @payloadcms/db-postgres
   // (or db-mongodb) and use cloud storage for media.
-  db: sqliteAdapter({ client: { url: process.env.DATABASE_URI || 'file:./satsuki.db' } }),
+  db: sqliteAdapter({
+    client: { url: process.env.DATABASE_URI || 'file:./satsuki.db' },
+    // Stock holds, confirmation and expiry all run inside database transactions; SQLite has them off unless this is set.
+    transactionOptions: {},
+  }),
   sharp,
 })

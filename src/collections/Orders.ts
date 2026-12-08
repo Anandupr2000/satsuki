@@ -31,7 +31,7 @@ export const Orders: CollectionConfig = {
           operation === 'update' &&
           !req.context?.stockHandled &&
           originalDoc?.stockReserved &&
-          !PAID_STATES.includes(originalDoc?.status) &&
+          !wasPaid(originalDoc) && // ever paid (status, paid time or history), not just paid right now
           RELEASE.includes(data?.status)
         ) {
           data.stockReserved = false

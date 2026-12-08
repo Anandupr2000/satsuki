@@ -75,6 +75,7 @@ export interface Config {
     subscribers: Subscriber;
     customers: Customer;
     'email-log': EmailLog;
+    'account-setup-tokens': AccountSetupToken;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -89,6 +90,7 @@ export interface Config {
     subscribers: SubscribersSelect<false> | SubscribersSelect<true>;
     customers: CustomersSelect<false> | CustomersSelect<true>;
     'email-log': EmailLogSelect<false> | EmailLogSelect<true>;
+    'account-setup-tokens': AccountSetupTokensSelect<false> | AccountSetupTokensSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -413,6 +415,15 @@ export interface Order {
    */
   customer?: (number | null) | Customer;
   customerType?: ('guest' | 'account') | null;
+  /**
+   * The shopper ticked "create an account for me" at checkout. This is separate from marketing emails.
+   */
+  accountOptIn?: boolean | null;
+  accountOptInAt?: string | null;
+  /**
+   * Set once that request has been dealt with, so it is only ever dealt with once.
+   */
+  accountOptInHandledAt?: string | null;
   courierName?: string | null;
   /**
    * Optional full link (https://…) to the courier tracking page
@@ -450,6 +461,15 @@ export interface Customer {
    * True once the shopper has confirmed this email address
    */
   emailVerified?: boolean | null;
+  /**
+   * Off for an account made from an order until the shopper chooses a password. Such an account cannot be logged in to before that. Older accounts count as chosen.
+   */
+  passwordSet?: boolean | null;
+  /**
+   * How this account came to exist.
+   */
+  accountOrigin?: ('self_registered' | 'order_opt_in') | null;
+  setupCompletedAt?: string | null;
   updatedAt: string;
   createdAt: string;
   email: string;
@@ -491,6 +511,24 @@ export interface EmailLog {
   provider?: string | null;
   status?: ('sent' | 'failed') | null;
   error?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Hashed one-time codes for setting a password. For checking only: the codes themselves are never stored.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "account-setup-tokens".
+ */
+export interface AccountSetupToken {
+  id: number;
+  tokenHash: string;
+  purpose: 'email_setup' | 'browser_setup';
+  customer: number | Customer;
+  order: number | Order;
+  expiresAt: string;
+  consumedAt?: string | null;
+  revokedAt?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -545,6 +583,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'email-log';
         value: number | EmailLog;
+      } | null)
+    | ({
+        relationTo: 'account-setup-tokens';
+        value: number | AccountSetupToken;
       } | null);
   globalSlug?: string | null;
   user:
@@ -747,6 +789,9 @@ export interface OrdersSelect<T extends boolean = true> {
   startedByCustomer?: T;
   customer?: T;
   customerType?: T;
+  accountOptIn?: T;
+  accountOptInAt?: T;
+  accountOptInHandledAt?: T;
   courierName?: T;
   trackingUrl?: T;
   dispatchedAt?: T;
@@ -780,6 +825,9 @@ export interface CustomersSelect<T extends boolean = true> {
   name?: T;
   phone?: T;
   emailVerified?: T;
+  passwordSet?: T;
+  accountOrigin?: T;
+  setupCompletedAt?: T;
   updatedAt?: T;
   createdAt?: T;
   email?: T;
@@ -808,6 +856,21 @@ export interface EmailLogSelect<T extends boolean = true> {
   provider?: T;
   status?: T;
   error?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "account-setup-tokens_select".
+ */
+export interface AccountSetupTokensSelect<T extends boolean = true> {
+  tokenHash?: T;
+  purpose?: T;
+  customer?: T;
+  order?: T;
+  expiresAt?: T;
+  consumedAt?: T;
+  revokedAt?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -1105,6 +1168,7 @@ export interface AccountSetting {
     noCourierYet?: string | null;
     cancelledNotice?: string | null;
     refundedNotice?: string | null;
+    cancelledContactText?: string | null;
     helpText?: string | null;
     maskedNote?: string | null;
     createAccountTitle?: string | null;
@@ -1413,6 +1477,7 @@ export interface AccountSettingsSelect<T extends boolean = true> {
         noCourierYet?: T;
         cancelledNotice?: T;
         refundedNotice?: T;
+        cancelledContactText?: T;
         helpText?: T;
         maskedNote?: T;
         createAccountTitle?: T;

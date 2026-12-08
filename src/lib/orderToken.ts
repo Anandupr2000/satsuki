@@ -30,3 +30,9 @@ export function verifyExpiring(purpose: string, subject: string, token?: string 
   if (!e || e < Date.now()) return false
   return same(mac(`${purpose}:${subject}:${e}`).slice(0, 32), sig || '')
 }
+
+// Stored one-time codes (account setup). Only this hash is ever saved, never the code itself.
+// The purpose is part of what is hashed, so a code made for one purpose can never be looked up under another,
+// and none of these ever match a private tracking link or a pending-order code (they use different inputs).
+export const hashSetupToken = (purpose: string, token: string) =>
+  createHmac('sha256', secret()).update(`setup-token:${purpose}:${token}`).digest('hex')

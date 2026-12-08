@@ -34,6 +34,7 @@ export const ACCOUNT_DEFAULTS = {
     noCourierYet: 'Tracking details will appear here once your order is on its way.',
     cancelledNotice: 'This order was cancelled. If you have any questions, we are happy to help.',
     refundedNotice: 'This order was refunded.',
+    cancelledContactText: 'Questions about this order?',
     helpText: 'Need help with this order?',
     maskedNote: 'Some personal details are hidden on this page. Log in to see them in full.',
     createAccountTitle: 'Keep all your orders in one place',

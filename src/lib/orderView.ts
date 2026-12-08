@@ -6,6 +6,8 @@ const FLOW = ['placed', 'paid', 'shipped', 'delivered'] as const
 // Where each internal status sits in those steps. Statuses not listed here are closed (cancelled and similar).
 const STAGE: Record<string, number> = { awaiting_payment: 0, paid: 1, packed: 1, shipped: 2, delivered: 3 }
 const CLOSED = ['cancelled', 'refunded', 'expired', 'payment_failed']
+// Statuses the shopper pages know how to describe. Anything else is shown as "placed, processing", never as paid.
+const KNOWN = ['awaiting_payment', 'paid', 'packed', 'shipped', 'delivered', ...CLOSED]
 type Tracking = AccountSettings['tracking']
 
 const dots = (n: number) => '•'.repeat(Math.max(0, Math.min(n, 8)))
@@ -35,7 +37,7 @@ export function shopperStatusLabel(status: string, t: Tracking): string {
   if (CLOSED.includes(status)) return t.statusCancelled
   if (status === 'awaiting_payment') return t.statusProcessing
   const stage = STAGE[status]
-  if (stage === undefined) return t.stepPaid // an unknown status never leaks its raw name
+  if (stage === undefined) return t.statusProcessing // an unknown status never leaks its raw name and never claims payment
   return [t.stepPlaced, t.stepPaid, t.stepShipped, t.stepDelivered][stage]
 }
 
@@ -49,11 +51,11 @@ export type OrderView = ReturnType<typeof toCustomerOrderView>
 export function toCustomerOrderView(order: any, t: Tracking, opts: { mask: boolean }) {
   const history: { status?: string; at?: string }[] = Array.isArray(order.statusHistory) ? order.statusHistory : []
   const firstAt = (st: string) => history.find((h) => h.status === st)?.at
-  const status = String(order.status || 'paid')
+  const status = String(order.status || 'awaiting_payment')
   const closed = CLOSED.includes(status)
 
   // Open orders: the step for the current status. Closed orders: the furthest step reached before closing.
-  let reached = STAGE[status] ?? 1 // an unknown status counts as paid, the same as the label does
+  let reached = KNOWN.includes(status) ? STAGE[status] : 0 // an unknown status counts as placed, the same as the label does
   if (closed) {
     reached = 0
     for (const h of history) reached = Math.max(reached, STAGE[h.status || ''] ?? 0)
@@ -70,7 +72,12 @@ export function toCustomerOrderView(order: any, t: Tracking, opts: { mask: boole
     label: label[k],
     done: i <= reached,
     current: !closed && i === reached,
-    date: (k === 'placed' ? order.createdAt : firstAt(k) || (k === 'paid' ? firstAt('packed') || order.createdAt : undefined)) as string | undefined,
+    date: (k === 'placed' ? order.createdAt
+      : firstAt(k) ||
+        // A step staff skipped takes the date of the next step reached (processed -> packed, shipped -> delivered).
+        (k === 'paid' ? firstAt('packed') || firstAt('shipped') || firstAt('delivered') || order.createdAt
+          : k === 'shipped' ? firstAt('delivered')
+          : undefined)) as string | undefined,
   }))
 
   // One plain line for every status. Internal wording (awaiting payment, expired, failed) is never shown.
@@ -115,6 +122,8 @@ export function toCustomerOrderView(order: any, t: Tracking, opts: { mask: boole
     status,
     statusLabel,
     closed,
+    // A closed order tells the shopper how to reach the shop; open orders keep the normal help line.
+    contactPrompt: closed,
     notice,
     steps,
     items,

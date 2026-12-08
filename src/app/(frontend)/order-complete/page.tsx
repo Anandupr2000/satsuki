@@ -3,17 +3,18 @@ import Link from 'next/link'
 import type { Metadata } from 'next'
 import { getPayloadClient } from '@/lib/payload'
 import { getAccountSettings } from '@/lib/accountText'
-import { trackPath, createAccountPath, accountOrderPath, siteUrl } from '@/lib/orderLinks'
+import { trackPath, createAccountPath, accountOrderPath, hasActiveAccount, siteUrl } from '@/lib/orderLinks'
 import { ClearCart } from '@/components/ClearCart'
 import { CopyLink } from '@/components/CopyLink'
 import { RefreshWhilePending } from '@/components/RefreshWhilePending'
+import { ContactLink } from '@/components/ContactLink'
 
 export const dynamic = 'force-dynamic'
 export const metadata: Metadata = { title: 'Thank you', robots: { index: false, follow: false }, referrer: 'no-referrer' }
 
 export default async function OrderComplete({ searchParams }: { searchParams: Promise<{ session_id?: string }> }) {
   const { session_id } = await searchParams
-  const { confirm: s, tracking } = await getAccountSettings()
+  const { confirm: s, tracking, general } = await getAccountSettings()
   const payload = await getPayloadClient()
 
   let order: any = null
@@ -28,6 +29,7 @@ export default async function OrderComplete({ searchParams }: { searchParams: Pr
       <section className="section empty order-done">
         <h1 className="page-title">{view?.statusLabel || (session_id ? tracking.statusProcessing : tracking.title)}</h1>
         {session_id && <p role="status">{view?.notice || s.processing}</p>}
+        {view?.contactPrompt && <ContactLink text={tracking.cancelledContactText} label={general.contactLabel} url={general.contactUrl} />}
         {session_id && !view?.closed && <RefreshWhilePending />}
         <Link href="/shop" className="link">{s.continue}</Link>
       </section>
@@ -43,7 +45,7 @@ export default async function OrderComplete({ searchParams }: { searchParams: Pr
       {order && (
         <>
           <p><span className="muted">{s.orderNumberLabel}:</span> <strong>{order.orderNumber}</strong></p>
-          {order.customer ? (
+          {hasActiveAccount(order) ? (
             <Link className="btn" href={accountOrderPath(order.orderNumber)}>{s.viewOrder}</Link>
           ) : (
             <>

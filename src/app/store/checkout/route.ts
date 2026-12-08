@@ -11,7 +11,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ message: 'Payments are not configured yet.' }, { status: 500 })
   }
   const stripe = new Stripe(process.env.STRIPE_SECRET_KEY)
-  const body = (await req.json().catch(() => ({}))) as { items?: { id: number; variantId?: string; quantity: number }[] }
+  const body = (await req.json().catch(() => ({}))) as { items?: { id: number; variantId?: string; quantity: number }[]; createAccount?: unknown }
   if (!Array.isArray(body.items) || body.items.length === 0) {
     return NextResponse.json({ message: 'Your bag is empty.' }, { status: 400 })
   }
@@ -25,6 +25,8 @@ export async function POST(req: Request) {
   // Read before any stock is taken, so a failure here can never leave stock held.
   // A logged-in shopper's account is linked to the order once the payment is confirmed (webhook).
   const customer = await getCustomer()
+  // Explicit opt-in only: the exact value `true`, never a default, and meaningless for someone already logged in.
+  const wantsAccount = body.createAccount === true && !customer
 
   // Give back stock held by abandoned checkouts before checking availability. Never blocks the shopper.
   await expireStaleOrders(payload, stripe, 10).catch(() => undefined)
@@ -51,6 +53,8 @@ export async function POST(req: Request) {
     expiresAt: expiresAt.toISOString(),
     // So a logged-in shopper can be reminded on any device. This is not the order's `customer` link.
     ...(customer ? { startedByCustomer: customer.id } : {}),
+    // The shopper's own request for an account. Acted on only after the payment succeeds (lib/customer.ts).
+    ...(wantsAccount ? { accountOptIn: true, accountOptInAt: new Date().toISOString() } : {}),
   }))
   if (!reserved.ok) {
     return NextResponse.json({ message: reserved.message }, { status: reserved.status })

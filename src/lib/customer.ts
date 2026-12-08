@@ -1,4 +1,5 @@
-import { wasPaid } from './inventory'
+import { randomBytes } from 'node:crypto'
+import { wasPaid, withStockLock } from './inventory'
 import { cookies, headers } from 'next/headers'
 import { getPayloadClient } from './payload'
 import { signExpiring } from './orderToken'
@@ -58,6 +59,63 @@ export async function linkGuestOrders(payload: any, customerId: number | string,
 export async function markVerified(payload: any, customer: { id: number | string; email: string }) {
   await payload.update({ collection: 'customers', id: customer.id, data: { emailVerified: true } })
   return linkGuestOrders(payload, customer.id, customer.email)
+}
+
+export type ConsentResult =
+  | { status: 'created'; customerId: number | string }
+  | { status: 'existing' | 'skipped' | 'already-handled'; reason?: string }
+
+const MAIL_RE = /^\S+@\S+\.\S+$/
+
+/**
+ * T24. Turns a shopper's "create an account for me" tick into an account, once, after a successful payment.
+ *
+ * - Only with the tick (order.accountOptIn) and only for an order that was paid. Never for an abandoned,
+ *   failed or expired checkout (those never reach this function, and it re-checks anyway).
+ * - If the email already has an account (verified or not) nothing is created, no password is touched and the
+ *   order is not attached here. The existing rules for verified and logged-in accounts still apply.
+ * - A new account gets a random password nobody sees, is not verified and is marked "password not chosen"
+ *   until the shopper sets one (T25/T31). It cannot be logged in to before that.
+ * - Only this order is attached (customer set, customerType kept as "guest"): older guest orders join only after
+ *   the mailbox is verified (linkGuestOrders), and the private tracking link keeps working until activation.
+ * - Safe to call many times at once: one lock, a durable "handled" marker, and the unique email as a last guard.
+ */
+export async function ensureConsentAccount(payload: any, orderId: number | string): Promise<ConsentResult> {
+  return withStockLock(async () => {
+    const order: any = await payload.findByID({ collection: 'orders', id: orderId, depth: 0 })
+    const done = async (result: ConsentResult) => {
+      await payload.update({ collection: 'orders', id: order.id, depth: 0, data: { accountOptInHandledAt: new Date().toISOString() }, context: { stockHandled: true } })
+      return result
+    }
+    if (!order.accountOptIn) return { status: 'skipped', reason: 'no-consent' }
+    if (order.accountOptInHandledAt) return { status: 'already-handled' }
+    if (!wasPaid(order) || order.status === 'refunded') return { status: 'skipped', reason: 'not-paid' } // not marked handled: a later payment may still qualify
+    if (order.customer) return done({ status: 'skipped', reason: 'already-linked' })
+    const email = String(order.customerEmail || '').trim().toLowerCase()
+    if (!MAIL_RE.test(email)) return done({ status: 'skipped', reason: 'no-email' })
+    if (await findCustomerByEmail(payload, email)) return done({ status: 'existing' })
+
+    let customer: any
+    try {
+      customer = await payload.create({
+        collection: 'customers',
+        data: {
+          email,
+          password: randomBytes(32).toString('base64url'), // never shown or sent: the shopper chooses their own later
+          name: order.customerName || undefined,
+          phone: order.customerPhone || undefined,
+          emailVerified: false,
+          passwordSet: false,
+          accountOrigin: 'order_opt_in',
+        },
+      })
+    } catch {
+      // Lost a race for the same email: whoever won owns it. Treat it as an existing account.
+      return (await findCustomerByEmail(payload, email)) ? done({ status: 'existing' }) : { status: 'skipped', reason: 'create-failed' }
+    }
+    await payload.update({ collection: 'orders', id: order.id, depth: 0, data: { customer: customer.id, accountOptInHandledAt: new Date().toISOString() }, context: { stockHandled: true } })
+    return { status: 'created', customerId: customer.id }
+  })
 }
 
 export const verifyPath = (email: string) =>

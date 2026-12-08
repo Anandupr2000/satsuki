@@ -1,9 +1,10 @@
 import type { OrderView } from '@/lib/orderView'
 import type { AccountSettings } from '@/lib/accountText'
+import { ContactLink } from './ContactLink'
 
 const date = (d?: string) => (d ? new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '')
 
-export function OrderProgress({ view, t, contactUrl }: { view: OrderView; t: AccountSettings['tracking']; contactUrl?: string }) {
+export function OrderProgress({ view, t, contactUrl, contactLabel }: { view: OrderView; t: AccountSettings['tracking']; contactUrl?: string; contactLabel?: string }) {
   const a = view.address
   return (
     <div className="order-page">
@@ -12,7 +13,12 @@ export function OrderProgress({ view, t, contactUrl }: { view: OrderView; t: Acc
         <p className="muted">{t.placedOn} {date(view.placedAt)} · <strong>{view.statusLabel}</strong></p>
       </header>
 
-      {view.notice && <p className="order-notice" role="status">{view.notice}</p>}
+      {view.notice && (
+        <div className="order-notice" role="status">
+          <p style={{ margin: 0 }}>{view.notice}</p>
+          {view.contactPrompt && <ContactLink text={t.cancelledContactText} label={contactLabel || contactUrl || ''} url={contactUrl} />}
+        </div>
+      )}
 
       <ol className="steps" aria-label={t.title}>
         {view.steps.map((s) => (
@@ -71,7 +77,7 @@ export function OrderProgress({ view, t, contactUrl }: { view: OrderView; t: Acc
         </section>
       </div>
 
-      {contactUrl && (
+      {contactUrl && !view.contactPrompt && (
         <p className="muted small">
           {t.helpText} <a href={contactUrl} target="_blank" rel="noopener noreferrer">{contactUrl.replace(/^https?:\/\/(www\.)?/, '')}</a>
         </p>

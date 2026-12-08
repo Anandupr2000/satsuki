@@ -36,6 +36,10 @@ export async function loginAction(_p: FormState, fd: FormData): Promise<FormStat
   const next = safeNext(str(fd, 'next'))
   const payload = await getPayloadClient()
 
+  // An account made from an order has no password until the shopper chooses one. Same answer as a wrong password.
+  const existing: any = await findCustomerByEmail(payload, email)
+  if (existing && existing.passwordSet === false) return { message: t.error, email }
+
   let result: any
   try {
     result = await payload.login({ collection: 'customers', data: { email, password } })
@@ -125,6 +129,11 @@ export async function resetAction(_p: FormState, fd: FormData): Promise<FormStat
     result = await payload.resetPassword({ collection: 'customers', data: { token, password }, overrideAccess: true })
   } catch {
     return { message: t.invalidLink }
+  }
+  // A reset link goes to the mailbox, so using it is a way of choosing a password for an account made from an order.
+  const who = result?.user
+  if (who?.id && who.passwordSet === false) {
+    await payload.update({ collection: 'customers', id: who.id, depth: 0, data: { passwordSet: true, setupCompletedAt: new Date().toISOString() } })
   }
   if (result?.token) await setAuthCookie(payload, result.token)
   redirect('/account')
