@@ -122,6 +122,16 @@ export const ACCOUNT_DEFAULTS = {
     viewOrder: 'View your order',
     continue: 'Keep browsing',
   },
+  reminder: {
+    title: 'Your order is waiting',
+    body: 'You started an order and have not finished paying yet. Continue where you left off to keep your items.',
+    orderLabel: 'Order',
+    timeLabel: 'Time left',
+    button: 'Continue to payment',
+    cancelledLine: 'You went back before paying. Your items are still held for you for a little while.',
+    endedLine: 'That payment page has closed, so the items went back on the shelf. Your bag is still here if you would like to try again.',
+    retryLine: 'We could not reopen the payment page just now. Please try again in a moment.',
+  },
 }
 
 export type AccountSettings = typeof ACCOUNT_DEFAULTS
@@ -135,6 +145,7 @@ export const GROUP_LABELS: Record<keyof AccountSettings, string> = {
   verify: 'Email confirmation',
   account: 'Account page',
   confirm: 'After payment',
+  reminder: 'Finish your order',
 }
 
 // Fills any empty CMS value with its default so pages never show blanks.

@@ -175,8 +175,6 @@ export interface User {
   salt?: string | null;
   hash?: string | null;
   resetPasswordRequestedAt?: string | null;
-  loginAttempts?: number | null;
-  lockUntil?: string | null;
   sessions?:
     | {
         id: string;
@@ -316,6 +314,9 @@ export interface Product {
 export interface Order {
   id: number;
   orderNumber: string;
+  /**
+   * Choosing Paid (or a later step) on an order that was never paid confirms the payment by hand: stock is held again if needed and "Confirmed by" is recorded under Payment.
+   */
   status?:
     | (
         | 'awaiting_payment'
@@ -374,6 +375,15 @@ export interface Order {
   stripeSessionId?: string | null;
   stripePaymentIntentId?: string | null;
   /**
+   * How the payment was confirmed. Staff only, never shown to the shopper.
+   */
+  confirmedVia?: ('automatic' | 'manual') | null;
+  /**
+   * The staff member who confirmed it by hand.
+   */
+  confirmedBy?: (number | null) | User;
+  confirmedAt?: string | null;
+  /**
    * What the payment provider sent back. Admins only.
    */
   paymentResponse?:
@@ -394,6 +404,10 @@ export interface Order {
    * When an unpaid order gives its stock back.
    */
   expiresAt?: string | null;
+  /**
+   * The logged-in shopper who began this payment. Used only to remind them to finish it. It does not give them access to the order; that comes from the Customer link, which is set only once the payment is confirmed.
+   */
+  startedByCustomer?: (number | null) | Customer;
   /**
    * Set automatically when the shopper has an account
    */
@@ -599,8 +613,6 @@ export interface UsersSelect<T extends boolean = true> {
   salt?: T;
   hash?: T;
   resetPasswordRequestedAt?: T;
-  loginAttempts?: T;
-  lockUntil?: T;
   sessions?:
     | T
     | {
@@ -725,10 +737,14 @@ export interface OrdersSelect<T extends boolean = true> {
   paidAt?: T;
   stripeSessionId?: T;
   stripePaymentIntentId?: T;
+  confirmedVia?: T;
+  confirmedBy?: T;
+  confirmedAt?: T;
   paymentResponse?: T;
   stockReserved?: T;
   stockReleasedAt?: T;
   expiresAt?: T;
+  startedByCustomer?: T;
   customer?: T;
   customerType?: T;
   courierName?: T;
@@ -1177,6 +1193,16 @@ export interface AccountSetting {
     viewOrder?: string | null;
     continue?: string | null;
   };
+  reminder?: {
+    title?: string | null;
+    body?: string | null;
+    orderLabel?: string | null;
+    timeLabel?: string | null;
+    button?: string | null;
+    cancelledLine?: string | null;
+    endedLine?: string | null;
+    retryLine?: string | null;
+  };
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -1488,6 +1514,18 @@ export interface AccountSettingsSelect<T extends boolean = true> {
         accountButton?: T;
         viewOrder?: T;
         continue?: T;
+      };
+  reminder?:
+    | T
+    | {
+        title?: T;
+        body?: T;
+        orderLabel?: T;
+        timeLabel?: T;
+        button?: T;
+        cancelledLine?: T;
+        endedLine?: T;
+        retryLine?: T;
       };
   updatedAt?: T;
   createdAt?: T;

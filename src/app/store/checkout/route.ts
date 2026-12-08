@@ -4,6 +4,7 @@ import { getPayloadClient } from '@/lib/payload'
 import { getCustomer } from '@/lib/customer'
 import { mergeLines, releaseOrderStock, reserveAndCreateOrder } from '@/lib/inventory'
 import { expireStaleOrders, holdMinutes, newOrderNumber } from '@/lib/orderFlow'
+import { pendingCookie } from '@/lib/pendingOrders'
 
 export async function POST(req: Request) {
   if (!process.env.STRIPE_SECRET_KEY) {
@@ -48,6 +49,8 @@ export async function POST(req: Request) {
     total,
     stockReserved: true,
     expiresAt: expiresAt.toISOString(),
+    // So a logged-in shopper can be reminded on any device. This is not the order's `customer` link.
+    ...(customer ? { startedByCustomer: customer.id } : {}),
   }))
   if (!reserved.ok) {
     return NextResponse.json({ message: reserved.message }, { status: reserved.status })
@@ -84,7 +87,8 @@ export async function POST(req: Request) {
       ...(customer?.email ? { customer_email: customer.email } : {}),
       expires_at: Math.floor(expiresAt.getTime() / 1000),
       success_url: `${origin}/order-complete?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${origin}/cart`,
+      // Coming back from Stripe without paying: the bag, with the reminder explaining the order is still held.
+      cancel_url: `${origin}/cart?payment=cancelled`,
     })
   } catch (err) {
     console.error('Stripe session failed', err instanceof Error ? err.message : err)
@@ -97,5 +101,10 @@ export async function POST(req: Request) {
     .update({ collection: 'orders', id: order.id, data: { stripeSessionId: session.id }, context: { stockHandled: true } })
     .catch((e) => console.error('Could not save the Stripe session id', e))
 
-  return NextResponse.json({ url: session.url })
+  // This browser keeps a signed code for the unfinished order (it can be reminded to finish it).
+  // Set only now that the payment page exists, so a failed start leaves nothing behind.
+  const res = NextResponse.json({ url: session.url })
+  const cookie = pendingCookie(req.headers.get('cookie'), order.orderNumber, expiresAt.getTime(), origin.startsWith('https'))
+  res.cookies.set(cookie.name, cookie.value, cookie.options)
+  return res
 }

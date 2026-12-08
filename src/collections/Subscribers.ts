@@ -1,13 +1,17 @@
 import type { CollectionConfig } from 'payload'
+import { staffOnly } from '../lib/access'
 
 export const Subscribers: CollectionConfig = {
   slug: 'subscribers',
   admin: { useAsTitle: 'email', defaultColumns: ['email', 'createdAt'] },
+  // Staff only, for every operation. Shoppers (customers) and visitors have no access through the API.
+  // Sign-ups still work: the storefront form saves through a server action that uses the local API,
+  // which does not go through these rules.
   access: {
-    read: ({ req }) => Boolean(req.user),
-    create: () => true,
-    update: ({ req }) => Boolean(req.user),
-    delete: ({ req }) => Boolean(req.user),
+    read: staffOnly,
+    create: staffOnly,
+    update: staffOnly,
+    delete: staffOnly,
   },
   fields: [{ name: 'email', type: 'email', required: true, unique: true }],
 }

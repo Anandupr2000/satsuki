@@ -1,0 +1,35 @@
+import { NextResponse } from 'next/server'
+import Stripe from 'stripe'
+import { getPayloadClient } from '@/lib/payload'
+import { getCustomer } from '@/lib/customer'
+import { PENDING_COOKIE, readCookie } from '@/lib/pendingOrders'
+import { resumePayment, resumeTarget } from '@/lib/resumeOrder'
+
+export const dynamic = 'force-dynamic'
+
+// "Continue to payment" from the reminder: reopens the shopper's own unfinished Stripe payment page.
+// Nothing is changed here; it only looks the payment page up and sends the shopper to it.
+export async function GET(req: Request) {
+  const origin = process.env.NEXT_PUBLIC_SITE_URL || new URL(req.url).origin
+  const go = (path: string) => NextResponse.redirect(new URL(path, origin), 303)
+
+  const orderNumber = new URL(req.url).searchParams.get('order') || ''
+  if (!/^SAT-[0-9A-Z-]{1,60}$/.test(orderNumber) || !process.env.STRIPE_SECRET_KEY) {
+    return go(process.env.STRIPE_SECRET_KEY ? '/cart?payment=ended' : '/cart?payment=retry')
+  }
+  try {
+    const payload = await getPayloadClient()
+    const customer = await getCustomer()
+    const result = await resumePayment(
+      payload,
+      new Stripe(process.env.STRIPE_SECRET_KEY),
+      { cookieValue: readCookie(req.headers.get('cookie'), PENDING_COOKIE), customerId: customer?.id ?? null },
+      orderNumber,
+    )
+    const target = resumeTarget(result)
+    return 'external' in target ? NextResponse.redirect(target.external, 303) : go(target.path)
+  } catch (e) {
+    console.error('resume failed', e instanceof Error ? e.message : e)
+    return go('/cart?payment=retry')
+  }
+}

@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import type Stripe from 'stripe'
 import type { Payload } from 'payload'
-import { atomic, releaseOrderStock, retakeStock, wasPaid } from './inventory'
+import { atomic, releaseOrderStock, retakeStock, wasPaid, withStockLock } from './inventory'
 export { PAID_STATES } from './inventory'
 
 type Session = Stripe.Checkout.Session
@@ -18,6 +18,9 @@ function matches(order: any, session: Session) {
   if (session.client_reference_id && session.client_reference_id !== String(order.id)) return false
   return session.metadata?.orderId ? session.metadata.orderId === String(order.id) : order.stripeSessionId === session.id
 }
+
+// Does this Stripe session belong to this order? (shared with the resume route)
+export const sessionMatchesOrder = matches
 
 export async function findOrderForSession(payload: Payload, session: Session) {
   const id = session.metadata?.orderId
@@ -42,8 +45,10 @@ export function confirmPayment(payload: Payload, id: number, session: Session) {
     const shipping = session.shipping_details
     const address = shipping?.address ?? session.customer_details?.address
     const intent = session.payment_intent
+    const now = new Date().toISOString()
     const data = {
-      status: 'paid' as const, paidAt: new Date().toISOString(), amountPaid: (session.amount_total ?? 0) / 100,
+      status: 'paid' as const, paidAt: now, amountPaid: (session.amount_total ?? 0) / 100,
+      confirmedVia: 'automatic' as const, confirmedAt: now,
       stripeSessionId: session.id, stripePaymentIntentId: typeof intent === 'string' ? intent : intent?.id,
       paymentResponse: JSON.parse(JSON.stringify(session)), stockReserved: reserved,
       ...(notes.length ? { needsReview: true, reviewNote: [order.reviewNote, ...notes].filter(Boolean).join(' ') } : {}),
@@ -55,6 +60,36 @@ export function confirmPayment(payload: Payload, id: number, session: Session) {
     await payload.update({ collection: 'orders', id, depth: 0, req, context: { stockHandled: true }, data: { ...data, shippingAddress: data.shippingAddress || undefined } })
     return 'paid'
   })
+}
+
+// Statuses a person can choose in the admin that mean "the money has been received" (shared with the admin screen).
+export { MANUAL_PAID } from './manualConfirmRule'
+
+/**
+ * Staff set an order that was never paid to Paid (or later) by hand. This returns the extra fields to
+ * save with that change, doing the same steps as the automatic path: take the stock again if the hold
+ * had been given back, fill in the paid time and amount, and record who confirmed it and when.
+ * Safe to call once per order: the caller only uses it while the order was never paid.
+ */
+export async function manualConfirmation(payload: Payload, order: any, req: any) {
+  const notes: string[] = []
+  let reserved = Boolean(order.stockReserved)
+  if (!reserved) {
+    reserved = await withStockLock(() => retakeStock(payload, order, req))
+    if (!reserved) notes.push('Confirmed by hand. Stock unavailable, check fulfilment before shipping.')
+  }
+  if (!order.stripePaymentIntentId && !order.paymentResponse) notes.push('Confirmed by hand. No payment-provider record on this order.')
+  if (order.status === 'cancelled') notes.push('Confirmed by hand after the order was cancelled.')
+  const now = new Date().toISOString()
+  return {
+    paidAt: order.paidAt || now,
+    amountPaid: order.amountPaid ?? order.total,
+    stockReserved: reserved,
+    confirmedVia: 'manual' as const,
+    confirmedBy: req.user?.id,
+    confirmedAt: now,
+    ...(notes.length ? { needsReview: true, reviewNote: [order.reviewNote, ...notes].filter(Boolean).join(' ') } : {}),
+  }
 }
 
 // Do not release a hold while Stripe still accepts payment or a delayed method is pending.

@@ -10,7 +10,7 @@ export function EmailTest() {
     setBusy(true)
     setMsg('')
     try {
-      const res = await fetch('/store/admin/test-email', {
+      const res = await fetch('/store/test-email', {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },

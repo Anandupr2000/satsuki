@@ -6,6 +6,7 @@ import { CartProvider } from '@/components/CartProvider'
 import { SiteProvider } from '@/components/SiteProvider'
 import { SmartLink } from '@/components/SmartLink'
 import { Header } from '@/components/Header'
+import { UnfinishedOrderToast } from '@/components/UnfinishedOrderToast'
 import { getSite } from '@/lib/site'
 import { getAccountSettings } from '@/lib/accountText'
 
@@ -46,6 +47,7 @@ export default async function FrontendLayout({ children }: { children: React.Rea
                 <SmartLink key={i} href={l.url} newTab={l.newTab} className="footer-link">{l.label}</SmartLink>
               ))}
             </footer>
+            <UnfinishedOrderToast text={accountSettings.reminder} />
           </CartProvider>
         </SiteProvider>
       </body>

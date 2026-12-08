@@ -12,7 +12,7 @@ These rules come from the owner and apply to every AI agent working on this repo
 
 1. **Analyse before acting.** Read this file and the relevant code first. Trust the code where the two disagree, then correct this file.
 2. **Generate code only when it is needed.** If a request is about analysis, requirements, decisions or planning, answer with a plan and write no code. Write or change code only when the owner asks for it or gives a go-ahead for a named module. Features marked "on hold" stay unbuilt until a go-ahead is recorded here.
-3. **Keep this file (`PROGRESS.md`) up to date on every request, by appending.** Add a new row to the change log and a new dated section for any analysis, plan, decision or build, with every detail that matters: what was checked, what was found, what was decided, what was changed, what was run and what was not. Never rewrite or delete earlier content; mark it superseded and add the correction below it.
+3. **Keep this file (**`PROGRESS.md`**) up to date on every request, by appending.** Add a new row to the change log and a new dated section for any analysis, plan, decision or build, with every detail that matters: what was checked, what was found, what was decided, what was changed, what was run and what was not. Never rewrite or delete earlier content; mark it superseded and add the correction below it.
 4. **Record exactly what was tested.** Say what was run (commands and results) and what was not. Do not mark anything done that was not run.
 5. **Deliver only the changed files**, with full paths from the project root, never the whole project.
 6. **Ask before assuming.** Where a decision belongs to the owner, list it as an open question and wait.
@@ -44,6 +44,7 @@ This project is worked on by more than one agent, so these rules keep the work c
 ## Part A. Work completed before colour variants
 
 ### Step 1. Initial build ✅
+
 - Payload admin at `/admin` for products, orders and subscribers.
 - Storefront: home, shop, product page, bag, order-confirmation page.
 - Stripe Checkout in rupees, Indian shipping address and phone collected. Prices and stock are read from the database, never from the browser.
@@ -53,32 +54,37 @@ This project is worked on by more than one agent, so these rules keep the work c
 - Stack: Payload 3 (admin and API in the same Next.js app), SQLite through `@payloadcms/db-sqlite`, `sharp` for image sizes, `stripe` for payments, Lexical rich text.
 
 ### Step 2. Dependency conflict ✅
+
 - `npm install` failed (ERESOLVE): Payload 3.91 does not accept Next 15.5.x. Its accepted Next ranges are 15.2.9–15.3.x, 15.3.9–15.4.x, 15.4.11–15.5.0 (exclusive) and 16.3.3 or newer (below 17).
 - Moved to Next 16 (`next ^16.3.3`, React `^19.2.0`), with Payload packages pinned to `3.91.0` (`payload`, `@payloadcms/next`, `@payloadcms/db-sqlite`, `@payloadcms/richtext-lexical`). npm resolved Next to 16.5.0 when checked.
 - Fallback if a Turbopack error ever appears: `next dev --webpack` / `next build --webpack`. Early Next 16 releases had a known conflict between Payload's webpack setting and Turbopack; it was not reproduced on these versions.
 - If `npm install` fails again, delete `node_modules` and `package-lock.json` first.
 
 ### Step 3. Seed script bug ✅
+
 - `payload run` exits as soon as a script finishes loading, so the seed did nothing.
 - Fixed with top-level `await` in `src/seed.ts`; it now prints a clear error if something fails. Tested: with a local test image all four products were created.
 - Rule for every future script run with `payload run`: use top-level `await` and finish with `process.exit(0)`.
 
 ### Step 4. Stripe local setup ✅
+
 - Installed the Stripe CLI on Ubuntu (it is a separate program, not an npm package).
 - Newer CLI versions need explicit events:
-  `stripe listen --events checkout.session.completed --forward-to localhost:3001/store/webhook`
+`stripe listen --events checkout.session.completed --forward-to localhost:3001/store/webhook`
 - Copy the `whsec_…` secret into `STRIPE_WEBHOOK_SECRET` in `.env`.
 - Running on port 3001, so `NEXT_PUBLIC_SITE_URL=http://localhost:3001` (otherwise Stripe sends shoppers back to the wrong address).
 - Test card `4242 4242 4242 4242`, any future expiry, any CVC. Declined card: `4000 0000 0000 0002`. Test keys (`sk_test_…`) never move real money.
 - Test purchases create real rows in the local database and reduce stock; delete or reset them afterwards.
 
 ### Step 5. Redesign to match the original SATSUKI site ✅
+
 - Warm cream and brown palette, Cormorant Garamond for headings, Karla for body text.
 - Full-width hero that fades into the page colour, outlined header button, beige email band, logo saved to `public/satsuki-logo.png`.
 - Logo download command: `mkdir -p public && curl -o public/satsuki-logo.png "https://satsuki.lovable.app/__l5e/assets-v1/c4e4d5e1-6000-40f1-a65b-f7a7b99d6136/satsuki-logo.png"`
 - Source of the original design: `https://satsuki.lovable.app/`.
 
 ### Step 6. "Already live" wording pass ✅
+
 - The store is real and trading (it sells through Instagram), so all "coming soon" and "notify me" language was removed.
 - Header button became an Instagram link (`https://www.instagram.com/satsuki.co`), hero and footer copy reworded, email section now "New pieces and restocks".
 - Hero image switched to the full-resolution upload to fix blurriness (the hero had been stretching an 800px crop). `imageOf(media, 'full')` returns the original file; `'card'` and `'thumb'` return the cropped sizes.
@@ -86,12 +92,14 @@ This project is worked on by more than one agent, so these rules keep the work c
 - Instagram cannot be read by automated tools; only the handle `@satsuki.co` is known. No brand copy was taken from it.
 
 ### Step 7. Server action for the email form ✅
+
 - `SubscribeForm` posts to a server action at `src/app/actions/Subscribe.ts` (confirmed in the repo) instead of an API route.
 - Delete `src/app/store/subscribe/route.ts`; nothing uses it any more.
 - The Stripe webhook stays an API route, because Stripe calls it from outside.
 - An earlier delivery used `src/actions/subscribe.ts`; the repo uses the path above, so use that one. `SubscribeForm.tsx` must import from the same path.
 
 ### Step 8. Everything editable from the CMS ✅
+
 - New globals under a "Content" group: **Site settings** and **Home page**.
 - Site settings tabs: Brand (name, logo), SEO, Header (nav links, Bag label, outlined button), Footer (tagline, links), Colours (five theme colours), Store text (shop, product page, bag, after-payment, email sign-up messages).
 - Home page tabs: Hero (image, eyebrow, heading, subheading, button), Products section (heading, count, limit, hand-picked products), Email sign-up (show or hide, heading, body, placeholder, button).
@@ -108,46 +116,56 @@ This project is worked on by more than one agent, so these rules keep the work c
 **Requirement:** each product can have colour variants. Every card shows a round swatch per colour; clicking one swaps the card image. An enlarge icon appears at the card's top right on hover.
 
 ### Step 9. Review the existing code ✅
+
 Read the collections, pages, cart, checkout, webhook and CSS to see what depended on a product being a single colour. Findings:
+
 - A product had one `images` list and one `stock` number.
 - The cart was keyed by product id only.
 - Checkout and webhook assumed one stock number per product.
 - Cards were a single `<Link>`, so swatch buttons could not sit inside them.
 
 ### Step 10. Data model 🟡
+
 - `Products.ts`: new optional `variants` array. Each row has colour name, swatch hex (validated), its own stock, and its own photos.
 - Top-level `images` is no longer required when variants exist. Top-level `stock` hides once variants exist.
 - Products without variants behave exactly as before, so the four seeded products keep working.
 - `Orders.ts`: each order line now records the colour name.
 
 ### Step 11. Shared helper 🟡
+
 `src/lib/variants.ts` turns any product into a list of colour variants (a product with none becomes a single "base" variant). Every page and component uses it, so old and new products are handled the same way. It also falls back to the product's main photos when a variant has none.
 
 **Photo fallback rule (confirmed):** a variant uses its own photos when it has any. If it has none, it uses the product's main photos. This applies to the card image, the enlarge viewer, the product gallery, the bag thumbnail and the Stripe checkout image. The product's main photos are only required when the product has no variants.
 
 ### Step 12. UI components 🟡
+
 - `Swatches.tsx`: round buttons, 28px tap target, selected ring, diagonal slash for sold-out colours, plain dot when there is only one colour.
 - `ProductCard.tsx`: swaps the card image on click, preloads images on hover, shows the colour name, links to `?v=<variantId>`, and has the hover-reveal enlarge button.
 - `Lightbox.tsx`: native `<dialog>` (Esc closes, focus stays inside), prev/next arrows and arrow keys when a colour has several photos.
 - `ProductView.tsx`: colour picker, gallery follows the chosen colour, URL updates so a colour can be shared, per-colour stock message.
 
 ### Step 13. Pages 🟡
+
 Home, shop and product pages now render these components. The home hero fallback was updated for variants. The product page reads the `?v=` parameter.
 
 ### Step 14. Cart, checkout and webhook 🟡
+
 - Cart lines are keyed by product + colour. The storage key is now `satsuki-cart-v2`, so old bags reset once.
 - Checkout merges duplicate lines, checks stock for the chosen colour only, and names the Stripe line "Title (Colour)".
 - Webhook reads the colour from session metadata (`productId:variantId:quantity`), writes it onto the order, and reduces only that colour's stock. All changes to one product are written in a single update so two colours cannot overwrite each other.
 
 ### Step 15. CMS text and CSS 🟡
+
 New editable labels: Colour, Enlarge image, Close, Previous photo, Next photo (Site settings → Store text → Product page). Styles for swatches, enlarge button and lightbox are in `globals.append.css`.
 
 ### Step 16. Checks run
+
 - Syntax check of every TypeScript file: passed.
 - Full type-check and a browser run of this version: **still to do** (dependencies were not installed where the code was written). This is the main reason the status is 🟡.
 - A second, separately built version of the same feature was fully type-checked and runtime-tested; see Part F for what it covered and how it differs.
 
 ### Step 17. Variant seed script for UAT 🟡
+
 - New `src/seed-variants.ts`, run with `npm run seed:variants` (add `"seed:variants": "payload run src/seed-variants.ts"` to `package.json` scripts).
 - Default mode gives every product one variant per colour in the catalogue (Dusty Rose, Mint Green, Powder Blue, Soft Peach), each using that colour's existing photo and stock. This makes swatch switching, enlarge and per-colour bag lines testable without new uploads.
 - `npm run seed:variants -- --own` gives each product only its own colour and photo.
@@ -156,12 +174,14 @@ New editable labels: Colour, Enlarge image, Close, Previous photo, Next photo (S
 - `seed.ts` is unchanged, so a fresh `npm run seed` still creates products without variants; run `seed:variants` after it.
 
 ### Step 18. Colour picker in the admin 🟡
+
 - New `src/components/admin/ColourField.tsx`: round picker (browser eyedropper where available) plus a hex box, kept in sync. Stored value is still a plain `#rrggbb`, so the storefront, seeds and validation are unchanged.
 - Typing a code without `#` is accepted.
 - Applied to the variant swatch colour in `Products.ts` and to all five theme colours in `SiteSettings.ts` (page background, section band, main text, secondary text, buttons and accents).
 - After placing the files, run `npm run generate:importmap` so Payload can find the new component, then restart `npm run dev`.
 
 ### Step 19. In-bag stepper on the product page 🟡
+
 - Problem: after clicking "Add to bag" the button only showed "Added to bag" for a moment, with no way to see or change the quantity.
 - `AddToCart.tsx` now reads the bag. Not in bag: the "Add to bag" button. In bag: a − / count / + stepper and a trash icon to remove it.
 - It is per colour: switching swatches shows that colour's own state (button or stepper). "+" stops at that colour's stock; "−" at 1 removes the line.
@@ -169,6 +189,7 @@ New editable labels: Colour, Enlarge image, Close, Previous photo, Next photo (S
 - Styles are in `globals.in-bag.css`.
 
 ### Step 20. Bag link under the add button 🟡
+
 - A link to the bag page ("View bag and checkout (n)") now sits under the add button or the stepper on the product page. It appears whenever the bag has anything in it, including items other than the one being viewed, and `n` is the total item count.
 - The label is editable: Site settings → Store text → Product page → "Bag link under the add button".
 - Files: `AddToCart.tsx` (replace), `site.ts` and `SiteSettings.ts` (replace; they still include the colour picker and variants labels), and `globals.bag-link.css` (append to the end of `globals.css`).
@@ -181,6 +202,7 @@ New editable labels: Colour, Enlarge image, Close, Previous photo, Next photo (S
 Paths are relative to the project root, the folder that contains `package.json`.
 
 ### C1. Colour variants: new files (create them)
+
 | File | Put it at |
 | --- | --- |
 | variants.ts | `src/lib/variants.ts` |
@@ -192,6 +214,7 @@ Paths are relative to the project root, the folder that contains `package.json`.
 | ColourField.tsx | `src/components/admin/ColourField.tsx` |
 
 ### C1. Colour variants: replace existing files
+
 | File | Put it at |
 | --- | --- |
 | Products.ts (includes colour picker) | `src/collections/Products.ts` |
@@ -210,6 +233,7 @@ Paths are relative to the project root, the folder that contains `package.json`.
 There are three files called `page.tsx` and two called `route.ts`. Go by the folder, not the file name.
 
 ### C2. Files from earlier steps (CMS-editable storefront)
+
 | File | Put it at |
 | --- | --- |
 | SiteSettings.ts, HomePage.ts | `src/globals/` (new folder) |
@@ -228,12 +252,15 @@ There are three files called `page.tsx` and two called `route.ts`. Go by the fol
 `globals.css` edits for CMS colours: replace the `--field`, `--line` and `--brand-dark` lines in `:root` with the `color-mix` versions and change the hard-coded `rgba(248, 240, 231, 0.85)` in `.hero-fade` to `color-mix(in srgb, var(--paper) 85%, transparent)`.
 
 ### Troubleshooting: "Can't resolve '../../../components/admin/ColourField'"
+
 The generated import map looks for the file at exactly `src/components/admin/ColourField.tsx`. This error means nothing is there: the `admin` folder is missing, the file was placed one level up in `src/components/`, or the name differs in case (Linux is case-sensitive). Check with `ls src/components/admin/`, move the file if needed, then run `npm run generate:importmap` and restart `npm run dev`.
 
 ### Manual edits (in-bag stepper)
+
 Also append `globals.in-bag.css` to the end of `globals.css`, and replace `src/components/AddToCart.tsx` with the new version.
 
 ### Manual edits
+
 Open `src/app/(frontend)/globals.css` and paste the contents of `globals.append.css` at the very end. Do not replace the whole file.
 
 In `package.json`, add `"seed:variants": "payload run src/seed-variants.ts"` to `scripts`.
@@ -249,26 +276,27 @@ In `package.json`, add `"seed:variants": "payload run src/seed-variants.ts"` to 
 5. Fastest route for UAT: `npm run seed:variants` (see Step 17). Or in `/admin` → Products, add rows under **Colour variants** (name, swatch colour from the picker, stock, photos).
 6. Check:
    - [ ] Home and shop cards show one round swatch per colour.
-   - [ ] Clicking a swatch swaps the card image.
-   - [ ] The enlarge icon appears at the top right on hover and opens the viewer.
-   - [ ] On a phone the enlarge icon is always visible.
-   - [ ] The card link opens the product page with that colour selected.
-   - [ ] The product page gallery follows the selected colour.
-   - [ ] Two colours of one product are separate lines in the bag.
-   - [ ] The "View bag and checkout" link appears under the button or stepper once the bag has an item, and opens the bag page.
-   - [ ] After clicking Add to bag, the product page shows a − / count / + stepper and a trash icon; the trash icon removes it and the button returns.
-   - [ ] A test purchase (card 4242…) creates an order showing the colour, and reduces only that colour's stock.
-   - [ ] Ordering more than a colour's stock is refused.
-   - [ ] The swatch colour field shows a round picker and hex box, and both stay in sync.
-   - [ ] Changing a theme colour in Site settings → Colours with the picker updates the storefront.
-   - [ ] The hero photo is sharp (upload a photo at least 1800px wide in Home page → Hero → Image).
-   - [ ] The email sign-up form saves an address under Subscribers and shows the CMS success message.
+      [ ] Clicking a swatch swaps the card image.
+      [ ] The enlarge icon appears at the top right on hover and opens the viewer.
+      [ ] On a phone the enlarge icon is always visible.
+      [ ] The card link opens the product page with that colour selected.
+      [ ] The product page gallery follows the selected colour.
+      [ ] Two colours of one product are separate lines in the bag.
+      [ ] The "View bag and checkout" link appears under the button or stepper once the bag has an item, and opens the bag page.
+      [ ] After clicking Add to bag, the product page shows a − / count / + stepper and a trash icon; the trash icon removes it and the button returns.
+      [ ] A test purchase (card 4242…) creates an order showing the colour, and reduces only that colour's stock.
+      [ ] Ordering more than a colour's stock is refused.
+      [ ] The swatch colour field shows a round picker and hex box, and both stay in sync.
+      [ ] Changing a theme colour in Site settings → Colours with the picker updates the storefront.
+      [ ] The hero photo is sharp (upload a photo at least 1800px wide in Home page → Hero → Image).
+      [ ] The email sign-up form saves an address under Subscribers and shows the CMS success message.
 
 ---
 
 ## Part E. Known limits and next steps
 
 ### Open decisions before building the payment, delivery and email modules
+
 1. ~~Card gateway: Stripe or Razorpay~~ Decided: exactly one online gateway is active at a time, chosen in the CMS (Stripe or Razorpay); Stripe has only been tested in sandbox mode and has no live account, Razorpay is added because it includes UPI, cards and net banking in one payment window. The UPI QR method is listed first by default, and the order of all methods is set in the CMS.
 2. ~~Delivery outside Kerala~~ Decided: the delivery fee is entered in the CMS (see "Delivery fee settings" below). The exact model is proposed there and still needs a yes before it is built.
 3. ~~Email service and sender address~~ Decided: a Google account will be used (see "Email through a Google account" below). Still needed: whether it is a free Gmail address or a Google Workspace address on the store's own domain, and the sender address.
@@ -282,7 +310,6 @@ In `package.json`, add `"seed:variants": "payload run src/seed-variants.ts"` to 
 - Delivery fee settings from the CMS (decided; model proposed, awaiting a yes): a 'Delivery' section in Site settings (or a Payments and delivery global) with: free delivery in Kerala (on or off); the fee for the rest of India (an amount in ₹, edited in the CMS); an optional 'free delivery above this order value' amount (empty means never free); and an optional per-state fee list that overrides the single amount. The shopper's state comes from the address on the order-first checkout form, so the fee is calculated on the server from the saved order and shown in the order summary before payment; the checkout never trusts a fee sent by the browser. The fee is added as its own line on Stripe and Razorpay and stored on the order (`deliveryFee`). Shopper-facing labels ('Delivery', 'Free delivery in Kerala') are CMS text. Because the state is needed, this fits in build phase 1 as soon as the order-first form exists ⬜
 - Email through a Google account (decided; account details pending): order emails (Order received, Payment confirmed, Recheck needed, Rejected or expired, Dispatched, and the internal alert) are sent from a Google account through Payload's email adapter (Nodemailer). Findings (checked online, limits can change without notice): Google no longer allows password-only SMTP; use either an App Password (needs 2-Step Verification on the account) or OAuth2. A paid Google Workspace account can send up to 2,000 messages a day (Google's own help page); a free Gmail account is limited to about 500 recipients a day, and some third-party sources say about 100 a day over SMTP (not confirmed by Google). The Nodemailer guide notes that Gmail is quick to set up but not recommended for heavy production use. These limits are far above this store's order volume, but the bulk 'Send all pending alerts' action must send in small batches. A sender on the store's own domain (Workspace) gives better delivery and lets the domain be set up with the DNS records for signing mail; a plain `@gmail.com` sender works but is more likely to land in spam. Planned settings: `EMAIL_USER` and `EMAIL_APP_PASSWORD` in `.env` (or secrets stored encrypted in the CMS as described below), sender name 'SATSUKI', reply-to address, and a CMS switch per email. If the email setup is missing or fails, the order is still saved and the admin shows a failed-send flag; the WhatsApp link stays available. Needed from the owner: free Gmail or Workspace, and the sender address. The CMS settings, the optional Resend provider and the daily-limit safeguard are in the 'Email settings in the CMS' bullet below ⬜
 - Bank statement timing (decided): the owner will provide a sample statement (personal data blanked) after each module is implemented. Until then the matching module uses a generic, CMS-editable column mapping and is not final ⬜
-
 - Test data now gives every product all four colours (Step 17, confirmed in the repo). For real use, one product with its own colours is the intended model: create each real product with its colours in the admin. A merge script (four products into one) was written only in Build B and is not in the repo; build it against Build A if wanted ⬜
 - Optional: one-click preset colour chips under the picker ⬜
 - Stripe metadata allows 500 characters, about 15 colour lines per order ⬜
@@ -345,6 +372,7 @@ In `package.json`, add `"seed:variants": "payload run src/seed-variants.ts"` to 
 ## Part F. Reconciliation and verification record
 
 ### F1. Two builds of the colour-variants feature exist
+
 The feature was built twice, in separate sessions. The notes in Part B describe **Build A**. A second build, **Build B**, was delivered and tested in another session.
 
 **Resolved: the repository uses Build A.** Confirmed by the product page links (`/product/dusty-rose?v=<variantId>`, changing as the colour is chosen on the product page) and by the seed script, which has given all four products four colour variants as test data. **Build B is reference only; do not mix its files into the repo.** Its ideas may be reused only after being rewritten to match Build A (for example `applyOrderToStock` grouping, or the merge seed). The table stays so nobody mixes the two by accident.
@@ -365,15 +393,18 @@ The feature was built twice, in separate sessions. The notes in Part B describe 
 | Extra CMS labels | Colour, Enlarge image, Close, Previous photo, Next photo, bag link | Colour, Enlarge image, Close, Previous image, Next image (Site settings → Store text → "Product cards and photos") |
 
 Things the code must keep agreeing on (check these if something breaks):
-- The query-string name used by the card link and read by the product page: **`v`** (Build A, confirmed).
+
+- The query-string name used by the card link and read by the product page: `v` (Build A, confirmed).
 - The cart storage key `satsuki-cart-v2` and line key `${productId}:${variantId}`.
 - The checkout request body and the webhook metadata format in Part G.
 - `globals.css` should contain each appended block once only (variants, in-bag, bag-link).
 
 ### F2. Verification record
+
 Only what was actually run is listed. Everything else is untested.
 
 **Run in a Linux sandbox (Node, Payload 3.91.0, Next 16.5.0, SQLite). The colour-variant checks below ran on Build B code, so they do NOT prove that the repo's Build A code works:**
+
 - `npm install` with the pinned versions: succeeded with no peer-dependency errors.
 - `npm run generate:importmap`: succeeded.
 - `npm run generate:types` and `npx tsc --noEmit` on the CMS-editable storefront and again on Build B: no type errors.
@@ -382,6 +413,7 @@ Only what was actually run is listed. Everything else is untested.
 - Build B data and stock logic: four single-colour products were created; the merge seed produced one product with four colours (hex values `#c58a9b`, `#9dc3b0`, `#9cc0e0`, `#e9a99a`) and set the originals to Draft; `toCard()` returned the correct card data; `applyOrderToStock` with three lines (Dusty Rose ×2, Mint Green ×1, Dusty Rose ×1) left Dusty Rose 10 → 7, Mint Green 4 → 3, the other two unchanged; the published list contained only the merged product.
 
 **Not run by anyone yet (do these before relying on the feature):**
+
 - Any browser rendering: hover reveal of the enlarge icon, swatch switching, lightbox, product page colour picker, mobile layout.
 - A full Stripe test payment through the checkout route and webhook signature path, with colours.
 - `ColourField.tsx`, the in-bag stepper, the bag link and Build A's `Swatches.tsx` (written but not executed).
@@ -389,6 +421,7 @@ Only what was actually run is listed. Everything else is untested.
 - The Razorpay, UPI QR, bank statement, email and bell/bulk-send work in Part E (none of it is built).
 
 ### F3. Items checked in the repository
+
 - ✅ Colour variant version in the repo: Build A (`?v=<variantId>` in product links).
 - ✅ Email server action path: `src/app/actions/Subscribe.ts`.
 - ✅ `seed:variants` exists and gives all four products four colours (test data). It was run, so the current database holds that test data.
@@ -400,6 +433,7 @@ Only what was actually run is listed. Everything else is untested.
 No open repository questions remain.
 
 ### F4. Current state of the data
+
 - All four products (Dusty Rose, Mint Green, Powder Blue, Soft Peach) currently carry four colour variants each, so the shop shows four cards that each offer the same four colours. This is test data for checking swatches, enlarge and per-colour bag lines.
 - Before real sales: replace it with real products, prices, stock and photos. Running `npm run seed` after deleting `satsuki.db` restores the plain four products; do this only while no real orders exist.
 
@@ -410,6 +444,7 @@ No open repository questions remain.
 Written from the code delivered so far. Confirm against the repository before depending on a detail.
 
 ### G1. Commands
+
 | Command | Purpose |
 | --- | --- |
 | `npm run dev` | Start the store and admin (port 3000, or `-p 3001`) |
@@ -420,6 +455,7 @@ Written from the code delivered so far. Confirm against the repository before de
 | `npm run seed:variants` | Create colour variants (behaviour depends on the build, see F1) |
 
 ### G2. Environment variables (`.env`)
+
 | Variable | Notes |
 | --- | --- |
 | `PAYLOAD_SECRET` | Long random string |
@@ -435,6 +471,7 @@ Written from the code delivered so far. Confirm against the repository before de
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | Planned (Part E) |
 
 ### G3. Collections
+
 - **Users**: admin logins (auth enabled). Planned roles: admin, finance.
 - **Media**: uploads, public read, `alt` required; sizes `thumb` (400×520) and `card` (800×1040).
 - **Products**: `title`, `slug` (auto), `status` (draft or published; only published are public), `tagline`, `price` (₹), `compareAtPrice`, `variants[]` (colour `name`, swatch `hex`, `images`, `stock`, optional `price`, `sku`), and for single-colour products `colour`, `stock`, `images`; `description` (rich text), `details[]` (label and value).
@@ -442,9 +479,10 @@ Written from the code delivered so far. Confirm against the repository before de
 - **Subscribers**: `email` (unique); public can create, only staff can read.
 - **Customers** (built, row 41): login collection for shoppers, separate from Users. Fields: name, phone, `emailVerified`. Locks for 10 minutes after 5 failed logins; session 7 days. Cannot open `/admin`; created only by the storefront; read only their own record.
 - **Email log** (built, row 41): one row per email sent or failed (admin read only).
-- **Orders, added in row 41 (applied by `secureCollections`, no edit to the Orders file):** `customer`, `customerType`, `linkVersion`, `courierName`, `trackingUrl`, `dispatchedAt`, `statusHistory`, `orderReceivedEmailAt`. Still planned: `deliveryFee`.
+- **Orders, added in row 41 (applied by** `secureCollections`**, no edit to the Orders file):** `customer`, `customerType`, `linkVersion`, `courierName`, `trackingUrl`, `dispatchedAt`, `statusHistory`, `orderReceivedEmailAt`. Still planned: `deliveryFee`.
 
 ### G4. Globals
+
 - **site-settings**: brand name and logo, SEO, header, footer, colours, store text.
 - **home-page**: hero, products section (including hand-picked products), email sign-up.
 - **account-settings** (row 41): every string on the account pages, order progress page and thank-you page, plus the switch that masks personal details on the private link page, the account link label and the contact link. Fields are generated from `ACCOUNT_DEFAULTS` in `src/lib/accountText.ts`; add a string there and it appears in the CMS.
@@ -452,13 +490,15 @@ Written from the code delivered so far. Confirm against the repository before de
 Both have public read and are loaded through `getSite()` and `getHome()` in `src/lib/site.ts`.
 
 ### G5. Routes and contracts
-- **POST `/store/checkout`**: body `{ items: [{ id: number, variantId?: string, quantity: number }] }`. Success: `{ url }` (the Stripe page). Errors return `{ message }`: 400 item unavailable, 409 not enough stock, 500 payments not configured. Prices and stock always come from the database.
-- **POST `/store/webhook`**: Stripe event `checkout.session.completed`, signature checked with `STRIPE_WEBHOOK_SECRET`. Reads `metadata.items` as `productId:variantId:qty` pairs separated by commas (`variantId` is `default` for products without colours). Creates the order once (checked by `stripeSessionId`), then reduces stock for the chosen colour.
+
+- **POST** `/store/checkout`: body `{ items: [{ id: number, variantId?: string, quantity: number }] }`. Success: `{ url }` (the Stripe page). Errors return `{ message }`: 400 item unavailable, 409 not enough stock, 500 payments not configured. Prices and stock always come from the database.
+- **POST** `/store/webhook`: Stripe event `checkout.session.completed`, signature checked with `STRIPE_WEBHOOK_SECRET`. Reads `metadata.items` as `productId:variantId:qty` pairs separated by commas (`variantId` is `default` for products without colours). Creates the order once (checked by `stripeSessionId`), then reduces stock for the chosen colour.
 - **Email sign-up**: server action in `src/app/actions/Subscribe.ts`, signature `subscribe(prevState, formData)`; looks up the CMS messages through `getSite()`.
 - **Payload admin and REST API**: `/admin` and `/api/...` (group `(payload)`); do not place storefront API routes under `/api`.
 - **Storefront routes added in row 41 (built, see Part H):** `/track/<orderNumber>?t=<token>` (private progress page), `/account`, `/account/login`, `/account/register`, `/account/forgot-password`, `/account/reset-password`, `/account/verify`, `/account/orders/<orderNumber>`, and the rebuilt `/order-complete?session_id=…`. Admin-only: POST `/store/admin/test-email`.
 
 ### G6. Key modules
+
 | Module | Role |
 | --- | --- |
 | `src/lib/site.ts` | `SITE_DEFAULTS`, `HOME_DEFAULTS`, `getSite()`, `getHome()`; server only |
@@ -470,6 +510,7 @@ Both have public read and are loaded through `getSite()` and `getHome()` in `src
 | `src/components/SmartLink.tsx` | Internal links use Next Link; full URLs open as normal links |
 
 ### G7. Conventions
+
 - Prices are stored in rupees; Stripe amounts are rupees × 100 (paise).
 - Client components must not import `site.ts` or anything that pulls in Payload; use `format.ts` or `import type`.
 - Scripts run with `payload run` need top-level `await` and an explicit `process.exit()`.
@@ -482,6 +523,7 @@ Both have public read and are loaded through `getSite()` and `getHome()` in `src
 Built after the owner's go-ahead. Only the three recorded requirements were built: customer accounts with login, the order progress pages (private link and account), and the CMS email settings. Checkout, delivery, payment methods, Razorpay and UPI were not touched.
 
 ### H1. What was built
+
 - **Security first.** `src/lib/access.ts` (staff and customer checks) and `src/lib/secure.ts` (`secureCollections`, `secureGlobals`) apply explicit access rules to every existing collection and global by name, without editing those files. This closes the "any logged-in user" gaps before shoppers can log in (working rule 8). Users get a `role` field (admin or finance; a missing role counts as admin).
 - **Accounts.** `Customers` collection; pages `/account`, `/account/login`, `/account/register`, `/account/forgot-password`, `/account/reset-password`, `/account/verify`, `/account/orders/<orderNumber>`; server actions in `src/app/actions/account.ts`; forms in `src/components/AccountForms.tsx`. Email and password only. Forgot-password gives the same answer whether or not the address has an account; the reset link goes to the storefront page, works once, and expires after Payload's default one hour.
 - **Order progress.** `src/lib/orderView.ts` is the single filter that turns an order into customer-safe data; `src/components/OrderProgress.tsx` renders it. Steps: Order placed, Payment confirmed, Packed, On the way, Delivered, each with its date; cancelled and refunded show a notice. The private page `/track/<orderNumber>?t=<token>` and the account page share it. The private page masks personal details (street lines, phone, email, surname) when the CMS switch is on (default on); the account page shows everything.
@@ -492,12 +534,15 @@ Built after the owner's go-ahead. Only the three recorded requirements were buil
 - **Admin tidy-up.** Orders get courier name, tracking link, dispatched date and a status history that fills itself in when the status changes (first move to Shipped also sets the dispatched date).
 
 ### H2. Files
+
 New files (create them; paths from the project root):
 `src/lib/access.ts`, `secure.ts`, `crypto.ts`, `orderToken.ts`, `orderLinks.ts`, `orderView.ts`, `accountText.ts`, `emailTemplates.ts`, `email.ts`, `customer.ts`, `orders.ts`; `src/collections/Customers.ts`, `EmailLog.ts`; `src/globals/AccountSettings.ts`, `EmailSettings.ts`; `src/components/AccountForms.tsx`, `OrderProgress.tsx`, `CopyLink.tsx`, `RefreshWhilePending.tsx`, `admin/EmailTest.tsx`, `admin/PlaceholderNote.tsx`; `src/app/actions/account.ts`; `src/app/store/admin/test-email/route.ts`; pages under `src/app/(frontend)/`: `account/page.tsx`, `account/login/page.tsx`, `account/register/page.tsx`, `account/forgot-password/page.tsx`, `account/reset-password/page.tsx`, `account/verify/page.tsx`, `account/orders/[orderNumber]/page.tsx`, `track/[orderNumber]/page.tsx`. Replace `src/app/(frontend)/order-complete/page.tsx`.
 Small edits to existing files are in `PATCHES.md` (package.json, `.env`, `payload.config.ts`, `Header.tsx`, `layout.tsx`, checkout route, webhook route, `globals.css`). After placing: `npm install`, `npm run generate:types`, `npm run generate:importmap`, `npm run dev`.
 
 ### H3. Verification record (sandbox: Payload 3.91.0, Next 16.5, SQLite, Build B variants code)
+
 Run and passing:
+
 - `tsc --noEmit` clean; `generate:types` and `generate:importmap` ran, and the import map contains both new admin components.
 - Access (local API with the access rules switched on): a shopper sees only orders linked to their account; cannot fetch another shopper's order; cannot read Subscribers, Users, the email log or email settings; cannot edit their own record, create customers, edit site settings or upload media; sees only published products; staff see everything; anonymous visitors see no orders. `stripeSessionId` and `linkVersion` never reach a shopper; `statusHistory` comes back empty.
 - Over HTTP against the dev server: anonymous `/api/orders`, `/api/subscribers`, `/api/globals/email-settings` and creating a customer through the API all return 403; a shopper's `/api/orders` returns only their own two orders, `/api/users` and `/api/subscribers` return 403, and `/admin` redirects them away; a staff login is not treated as a shopper at `/account`.
@@ -505,18 +550,19 @@ Run and passing:
 - Logic: private-link codes (valid, wrong, other order, cancelled by raising `linkVersion`), expiring confirmation codes, masking rules, step progress for paid, shipped and cancelled orders, unsafe tracking links (`javascript:`) dropped, status history and dispatched date, secret handling (never returned, stored encrypted, blank keeps it), email sending through a local fake mail server (3 emails sent and logged, no duplicate for the same order), linking rules (verified account email auto-linked; unverified email not linked; linking after verification works), forgot and reset password (token works once), lockout after repeated failures, and email template escaping.
 
 Not run (do these in a browser before relying on the feature):
+
 - The forms and server actions themselves (register, log in, log out, forgot and reset password, resend confirmation) and the cookie they set; only their building blocks and the pages were tested.
 - The admin screens: the Email settings tabs, the "Send test email" box, and the new fields on Orders.
 - A real Gmail or Resend send; a Stripe test payment with the patched checkout and webhook (the patches were applied to the sandbox copy and type-checked, not run end to end); the code applied to the repo's own Build A files.
 - Mobile layout of the progress steps; `next build`.
 
 ### H4. Known limits
+
 - The shopper cookie and the staff cookie share one name (`payload-token`), so logging in as a shopper in the same browser signs you out of `/admin` and the other way round. Use a private window to test both.
 - No rate limit yet on the forgot-password and register forms beyond the account lock after five failed logins.
 - Registration says plainly when an email already has an account (needed so the shopper can log in); forgot-password does not.
 - The old "After payment" fields in Site settings (`orderTitle`, `orderBody`, `orderButton`) are no longer used.
 - Order status emails after the finance check (confirmed, recheck, dispatched), the bell and bulk send, and the courier link list are not built.
-
 
 ---
 
@@ -525,13 +571,16 @@ Not run (do these in a browser before relying on the feature):
 Request: analyse the current repository (`satsuki-current.zip`) and plan the next features. No feature code was written. Only this file was changed.
 
 ### I1. What was checked
+
 - Unzipped the project and read this file, `AGENTS.md`, `README.md`, `package.json`, `payload.config.ts`, `src/lib/secure.ts`, `access.ts`, `order.ts`, the checkout and webhook routes, `Orders.ts`, `Users.ts`, the generated import map and the CSS.
 - Ran `npm install` (succeeded) and `npx tsc --noEmit` (**exit 0, no type errors**) on the repository as delivered. This is the first full type-check of the repo's own code (Build A variants plus the row 41 accounts work); earlier checks ran on a sandbox copy with Build B. Not run: `next build`, `next dev`, any browser or payment test.
 
 ### I2. Current state in one paragraph
+
 The store is a Payload 3.91 and Next 16 app with colour variants, an in-bag stepper, CMS-editable text and colours, Stripe Checkout (Stripe collects the address), customer accounts, private order-progress links, CMS email settings and an order-received email. The `customers`, `email-log`, `email-settings` and `account-settings` pieces are registered in `payload.config.ts` and present in `payload-types.ts`. The import map contains `ColourField`, `EmailTest` and `PlaceholderNote`. The checkout route links a logged-in shopper (`metadata.customer`) and the webhook calls `afterOrderCreated`, so the row 41 patches are applied in the repo.
 
 ### I3. Differences between this file and the code (the code wins)
+
 | Item | This file said | Repo shows | Action |
 | --- | --- | --- | --- |
 | Order helper path | `src/lib/orders.ts` (H2) | `src/lib/order.ts`, imported as `@/lib/order` | Use `order.ts`; H2 is superseded on this point |
@@ -542,17 +591,19 @@ The store is a Payload 3.91 and Next 16 app with colour variants, an in-bag step
 | `current-files.txt` | n/a | A stray dump of source text, including shell escape codes | Safe to delete; not used by the app |
 
 ### I4. Risks and gaps found (nothing changed yet)
+
 1. **Staff-only rules live in two places.** `Orders.ts` still has `Boolean(req.user)` and is only made safe by `secureCollections`. Anyone who removes the wrapper from `payload.config.ts` reopens every order to shoppers. Fix by putting `staffOnly` directly in each collection file, keeping `secure.ts` as a second layer (working rule 8).
 2. **Stock is reduced in the webhook after payment is taken.** If two shoppers pay for the last piece at the same time, the order is still created and stock is floored at 0, so the store can sell more than it has. The order-first checkout (phase 1) is the natural place to fix this: check and hold stock when the order is created, release on expiry.
 3. **Stock write is read-then-write**, not atomic. Two webhooks for the same product in the same instant can overwrite each other. SQLite and low volume make this unlikely today; Postgres and real traffic make it likely.
 4. **Stripe metadata limit (500 characters)** caps a bag at about 15 colour lines. A clear error or a database-held cart (phase 1) removes the limit.
-5. **Order number from `Date.now()`** in base 36. A collision is very unlikely but not impossible; the `unique` constraint would make the second webhook fail. Phase 1 should use a proper sequence or random suffix.
+5. **Order number from** `Date.now()` in base 36. A collision is very unlikely but not impossible; the `unique` constraint would make the second webhook fail. Phase 1 should use a proper sequence or random suffix.
 6. **One cookie name for staff and shoppers** (`payload-token`, row 41, H4). Logging in as one signs out the other in the same browser. Acceptable for testing; worth a separate cookie prefix for the `customers` collection before launch.
 7. **No rate limit** on register and forgot-password beyond the five-attempt login lock.
 8. **Test data in the database** (four products with four colours each, F4) and test Stripe keys. Both must go before real sales.
 9. **Production readiness (unchanged from earlier notes):** SQLite and local media, no Postgres, no cloud image storage, no GST, no delivery fee, no `next build` run.
 
 ### I5. Proposed plan (nothing here is built; phases follow the existing build order in Part E)
+
 **Step 0. Verify what exists (no new features).** Run `npm run dev` and walk the Part D checklist and the "Not run" list in H3: register, log in, log out, forgot and reset password, confirmation email, `/track` link, admin Email settings tabs, test email, a real Stripe test payment through the patched checkout and webhook, and `next build`. Fix only what fails. Add `.env.example`, move staff rules into the collection files (I4 item 1), delete `current-files.txt`, refresh `README.md`. Small and safe, and it turns 🟡 into ✅.
 
 **Phase 1. Order-first checkout, delivery fee and payment-method settings** (on hold until the owner says go). New checkout form (name, phone, email, address); order created as Awaiting payment with stock check and hold; delivery fee calculated on the server (Kerala free, other states by CMS fee, optional free-over amount); payment-method settings global; Stripe refactored to take the address from the order; Razorpay in test mode. Needs the owner to confirm the delivery model (Part E, "Delivery fee settings") and to supply Razorpay test keys.
@@ -568,14 +619,15 @@ The store is a Payload 3.91 and Next 16 app with colour variants, an in-bag step
 **Before launch.** Postgres, cloud image storage, real products, prices and photos, GST decision, live keys, separate cookie names, rate limits, 1800px hero photo.
 
 ### I6. Questions for the owner (answers recorded as they arrive)
+
 1. Shall Step 0 (verification and the small clean-ups in I5) go ahead now? It adds no features.
 2. Is the proposed delivery model (Kerala free, one CMS fee for the rest of India, optional free-over amount, optional per-state overrides) approved, so phase 1 can start when the go-ahead comes?
 3. Free Gmail or Google Workspace, and which sender address? (Still needed for real email sends.)
 4. Which feature should come first after Step 0: phase 1 (checkout and delivery) or something else?
 
 ### I7. Files changed in this request
-- `PROGRESS.md` only: AI agent rules added at the top, this Part I appended, row 42 added to the change log. No source files were touched.
 
+- `PROGRESS.md` only: AI agent rules added at the top, this Part I appended, row 42 added to the change log. No source files were touched.
 
 ---
 
@@ -584,36 +636,42 @@ The store is a Payload 3.91 and Next 16 app with colour variants, an in-bag step
 Request: analyse code changes made by another agent. **No repository file was changed.** The changes were applied only to a throw-away copy of the repo to test them.
 
 ### J1. What the other agent built
+
 A stock-reservation and order-first flow for the **existing Stripe checkout** (this is a subset of Part E "build phase 1": no store-owned address form, no delivery fee, no Razorpay, no payment-method settings).
+
 - `src/lib/inventory.ts`: stock is taken when the order is placed, before payment. Pure planning functions (`planDeduct`, `planRestore`), a single in-process queue (`withStockLock`, kept on `globalThis`), `reserveAndCreateOrder` (take stock and create the order as one step, undo on failure) and `releaseOrderStock` (give the units back once only).
 - `src/lib/orderFlow.ts`: `confirmPayment` (idempotent; re-takes stock if the hold had expired; flags amount mismatch or missing email with `needsReview`), `expireStaleOrders`, `holdMinutes()` (default 35, range 31 to 1440, `ORDER_HOLD_MINUTES`), `newOrderNumber()` (timestamp plus random suffix; fixes the collision risk in I4 item 5).
 - `src/app/store/checkout/route.ts`: creates the order first (status `awaiting_payment`, stock reserved, `expiresAt`), then the Stripe session (`expires_at`, `client_reference_id`, `metadata.orderId`); gives the stock back at once if Stripe refuses; also releases a small batch of expired holds on each checkout.
 - `src/app/store/webhook/route.ts`: handles four events (completed, async succeeded, async failed, expired); finds the order by `metadata.orderId`; only marks paid when `payment_status` is paid.
 - `src/app/store/cron/expire-orders/route.ts` (needs `CRON_SECRET`, constant-time compare) and `src/scripts/expire-orders.ts` (`npm run orders:expire`).
-- `src/access/staff.ts`: `isStaffUser`, `isAdminUser`, `isStaff`, `isAdmin`. **Duplicates `src/lib/access.ts`** (same logic).
+- `src/access/staff.ts`: `isStaffUser`, `isAdminUser`, `isStaff`, `isAdmin`. **Duplicates** `src/lib/access.ts` (same logic).
 - `Orders.ts`: new statuses (awaiting payment, expired, payment failed), `needsReview`, `reviewNote`, payment group (`paymentMethod`, `amountPaid`, `paidAt`, `stripeSessionId`, `stripePaymentIntentId`, `paymentResponse` admin-only), stock-hold group, `variantId` on items, hooks that return stock when staff set Cancelled, Expired or Payment failed.
 - `Users.ts` (role field; only admins change roles), `Products.ts` (staff-only create, update and delete), `site.ts` and `SiteSettings.ts` (two wording changes), `payload.config.ts` (stops at start-up if `PAYLOAD_SECRET` is missing).
 - Optional tests: `tests/orders.test.mts` with `register.mjs` and `ts-resolve.mjs`.
 
 ### J2. What was run
+
 Applied every file exactly as its README says onto a copy of the repo (`npm install` already done), then:
+
 - `npx tsc --noEmit`: **passes, no errors.** (This does not prove compatibility: `payload-types.ts` is not regenerated and several calls are cast to `any`.)
 - Their stock tests (`node --import ./tests/register.mjs --test tests/orders.test.mts`, Node 22.23): **12 of 12 pass** (double-buy race, rollback on failure, release once, late payment after expiry, amount mismatch flag, expiry respecting the provider).
 - A runtime probe with Payload's local API on a throw-away SQLite file (see J3 items 1 and 3).
 Not run: `next dev`, a real Stripe test payment, the webhook, the cron route, the admin screens, `next build`.
 
 ### J3. Problems found (the changes must not be dropped in as delivered)
-1. **`payload.config.ts` overwrites the accounts work.** It was written against the pre-row-41 config: no `Customers`, `EmailLog`, `EmailSettings`, `AccountSettings`, and no `secureCollections` or `secureGlobals`. Applied as delivered, the probe failed with "collection customers can't be found", and every account, email and security feature from row 41 would break. **Do not replace it; add only the `PAYLOAD_SECRET` check to the current file.**
+
+1. `payload.config.ts` **overwrites the accounts work.** It was written against the pre-row-41 config: no `Customers`, `EmailLog`, `EmailSettings`, `AccountSettings`, and no `secureCollections` or `secureGlobals`. Applied as delivered, the probe failed with "collection customers can't be found", and every account, email and security feature from row 41 would break. **Do not replace it; add only the** `PAYLOAD_SECRET` **check to the current file.**
 2. **Checkout and webhook drop the row 41 hooks.** The new checkout no longer reads the logged-in shopper (`getCustomer`, `metadata.customer`) and the new webhook never calls `afterOrderCreated`. Result: orders are not linked to accounts and the order-received email is never sent. Because the order now exists before payment, the linking and email must move to the moment payment is confirmed (inside or right after `confirmPayment`), and the order-received email must only go out then, not when the unpaid order is created.
 3. **Shopper data leak (confirmed by running it).** With the new `Orders.ts` and our config, a logged-in shopper reading their own order through the API also receives `needsReview`, `reviewNote`, `paymentMethod`, `amountPaid`, `stripeSessionId`, `stripePaymentIntentId`, `stockReserved`, `stockReleasedAt` and `expiresAt` (`paymentResponse` stayed hidden). Cause: `extendOrders` in `secure.ts` only hides top-level fields named `stripeSessionId`, and the new field now sits inside a collapsible group, so the hide rule no longer matches. Needs field-level `staffField` read access on every internal field (or in `secure.ts` recursing into collapsibles). Violates working rule 8 and the Part E acceptance checks.
 4. **Thank-you page breaks.** The new `success_url` is `/order-complete?order=<orderNumber>`, but our page only reads `session_id` and looks the order up by `stripeSessionId`; with `?order=` it shows the title and nothing else (no private link, no create-account block). Using the order number alone as the lookup would also be guessable, so keep `session_id={CHECKOUT_SESSION_ID}` in the success URL.
 5. **Progress page ignores the new statuses.** `src/lib/orderView.ts` knows only paid, packed, shipped, delivered, cancelled and refunded; `awaiting_payment`, `expired` and `payment_failed` fall through to the "paid" label. An unpaid, expired or failed order would show as paid on `/track` and in the account. Needs new wording in `account-settings` (CMS) and a rule for what a shopper sees for each.
 6. **Orders created before payment are visible to staff and to shoppers' accounts.** `afterOrderCreated` linking must not attach unpaid orders to an account; the account order list should probably hide `awaiting_payment`, `expired` and `payment_failed` orders (owner decision).
-7. **`After payment` text group came back in `SiteSettings.ts`** (`orderTitle`, `orderBody`, `orderButton`). Row 41 moved that text to `account-settings` and marked the old fields unused, so editing them in Site settings has no effect. Take only the two default-wording changes (`shippingNote` in the bag) and leave the old group out.
+7. `After payment` **text group came back in** `SiteSettings.ts` (`orderTitle`, `orderBody`, `orderButton`). Row 41 moved that text to `account-settings` and marked the old fields unused, so editing them in Site settings has no effect. Take only the two default-wording changes (`shippingNote` in the bag) and leave the old group out.
 8. **Duplicate staff helper.** `src/access/staff.ts` repeats `src/lib/access.ts`. Keep one (suggest `src/lib/access.ts`, already used by `secure.ts`) and point the new files at it.
-9. **`Orders.ts` replacement removes nothing it should not, but note:** `customer`, `customerType`, courier, `linkVersion`, `statusHistory` and `orderReceivedEmailAt` are still added by `secure.ts`, so they survive. The `customerEmail` field is no longer `required` (needed for unpaid orders), which is correct. The generated types need regenerating (`npm run generate:types`).
+9. `Orders.ts` **replacement removes nothing it should not, but note:** `customer`, `customerType`, courier, `linkVersion`, `statusHistory` and `orderReceivedEmailAt` are still added by `secure.ts`, so they survive. The `customerEmail` field is no longer `required` (needed for unpaid orders), which is correct. The generated types need regenerating (`npm run generate:types`).
 
 ### J4. Risks in the design (not bugs, owner or later decision)
+
 - **Stock lock is per Node process.** Correct for SQLite on one server (the file says so). Before Postgres or more than one server, replace it with a database transaction or an `UPDATE ... WHERE stock >= n`. Adds to the production list in I4.
 - **Abuse:** the checkout route has no rate limit, so anyone can hit it repeatedly and hold all stock for 35 minutes each time. Add a per-IP limit and a cap on open unpaid orders before launch.
 - **Cancelling a paid order in the admin returns its stock** (hook fires for any reserved order). Probably intended for cancel; check it is not wanted for Refunded.
@@ -622,24 +680,28 @@ Not run: `next dev`, a real Stripe test payment, the webhook, the cron route, th
 - The README's own hand-check list (admin login still opens Orders, Products and Users; two-window last-unit test; expiry test by editing `expiresAt`) has **not** been done by anyone.
 
 ### J5. Decision needed and proposed integration (no code written)
+
 Keep the other agent's stock-reservation core (`inventory.ts`, `orderFlow.ts`, cron route and script, tests, `Orders.ts` fields, `Users.ts`, `Products.ts`, expire script, wording defaults) and integrate it into the current repo in this order:
+
 1. Merge `payload.config.ts` by hand (keep row 41 entries and wrappers; add the `PAYLOAD_SECRET` check).
 2. Put one staff helper in place; delete `src/access/staff.ts`.
 3. Hide every internal order field from shoppers (fix J3 item 3) and add a probe test that fails if one appears.
 4. Merge checkout (keep `getCustomer` and `metadata.customer`; success URL with `session_id`) and webhook (call linking and the order-received email after payment is confirmed).
 5. Teach `orderView.ts` and `account-settings` the three new statuses; decide J3 item 6.
 6. Regenerate types; run the README checklist plus the Part D checklist in a browser; run a Stripe test payment and a closed-tab expiry test; `next build`.
+
 Estimated size: small to medium; touches about 8 files. Waiting for the owner's go-ahead (this is a named build, so working rule 2 applies).
 
 ### J6. Questions for the owner
+
 1. Go-ahead to integrate as in J5? (Step 0 verification from Part I can run in the same pass.)
 2. Should unpaid, expired and failed orders be hidden from a shopper's account order list (suggested: yes), and what should the private link show for them?
 3. Should staff cancelling a Paid order return its stock automatically (as the new hook does), or only for unpaid orders?
 4. Is the per-IP limit on checkout wanted before launch (suggested: yes)?
 
 ### J7. Files changed in this request
-`PROGRESS.md` only (this Part J and row 43). The review copy lived outside the repository and was not delivered.
 
+`PROGRESS.md` only (this Part J and row 43). The review copy lived outside the repository and was not delivered.
 
 ---
 
@@ -648,24 +710,27 @@ Estimated size: small to medium; touches about 8 files. Waiting for the owner's 
 Owner's answer to question 3 in J6, in the owner's words: restocking from a cancelled order only happens if the transaction could not be found. This mainly happens with the UPI QR method, when the owner cross-checks the bank statement. In every other case the gateway records the payment and returns the details, so the order is mostly a success, because the item quantities and total are prefilled. No code was changed.
 
 ### K1. The rule (decided)
+
 - **Stock is put back only when the payment was never confirmed.** That means the order is still unpaid, expired, failed, rejected, or a UPI QR order whose payment could not be found in the bank statement.
 - **A gateway-paid order (Stripe, later Razorpay) is never restocked automatically.** The gateway has recorded the payment, so cancelling it later is a refund and returns-handling matter, not a "payment not found" matter.
 - **A QR order that is verified and marked Paid is also never restocked automatically.**
 - Refunded orders: no automatic restock either (goods may not have come back).
 
 ### K2. What this means for the other agent's code (Part J, nothing changed yet)
+
 1. Its `Orders.ts` hook returns stock whenever staff set Cancelled, Expired or Payment failed on any order that still holds a reservation, **including a Paid one**. That contradicts the rule above. The hook must check that the order is not in the paid states (`PAID_STATES` in `orderFlow.ts`: paid, packed, shipped, delivered, refunded) before it restocks. J3 and J4 had this as an open point; it is now resolved: **do not restock paid orders.**
 2. For a paid order that staff cancel, an optional manual action ("Put stock back") could be offered later, chosen by a person each time. Not decided; mention only if the owner asks.
 3. The 35-minute hold (`ORDER_HOLD_MINUTES`) suits a gateway page that is open while the shopper pays. It does **not** suit UPI QR: a QR payment is verified later against a bank statement, and credits can arrive late (Part E). So for QR orders: stock stays held while the status is Awaiting verification, More details requested or Under review, and is released only when the owner marks the order Rejected or the CMS-set expiry window passes without a match. The expiry job must therefore skip orders awaiting verification until that longer window ends, and the window length is a CMS setting (separate from the gateway hold).
 4. Restock stays once-only per order (the `stockReserved` flag and `stockReleasedAt` already do this).
 
 ### K3. Status of earlier questions
+
 - J6 question 3 (cancelling a paid order): **answered by this section.**
 - J6 questions 1, 2 and 4 (go-ahead to integrate, hiding unpaid orders from a shopper's account list, per-IP checkout limit): still open.
 
 ### K4. Files changed in this request
-`PROGRESS.md` only.
 
+`PROGRESS.md` only.
 
 ---
 
@@ -674,11 +739,13 @@ Owner's answer to question 3 in J6, in the owner's words: restocking from a canc
 No code was written. This part records two owner decisions, the new code-generation rule (rule 7 at the top), and the list of small tasks that will be done once the owner says go.
 
 ### L1. Decisions recorded
+
 1. **Unpaid, expired and failed orders in a shopper's account (answers J6 question 2).** The shopper does not see these states. For an order that is awaiting payment, expired or payment failed, the account page and the private link page show only that the order is placed and being processed. No payment wording, no "expired", no "failed". Staff still see the real status in the admin. Interpretation to confirm: these orders stay visible in the list, shown as "Order placed, processing", rather than being removed from the list.
 2. **Per-IP limit on checkout (answers J6 question 4).** Wanted, but later, as an add-on feature. Not part of this integration. Recorded as a pre-launch item (see I4, J4).
 3. Rule from Part K stays: stock is put back only when payment was never confirmed; paid orders are never restocked automatically.
 
 ### L2. Task list (each task is small and separate; done in this order, one at a time, type-check after each)
+
 | Task | What changes | Files | Why |
 | --- | --- | --- | --- |
 | T1 | Add the `PAYLOAD_SECRET` start-up check to the **current** config. Keep every row 41 collection, global and wrapper. Do not use the other agent's config file | `src/payload.config.ts` | J3 item 1 |
@@ -697,15 +764,17 @@ No code was written. This part records two owner decisions, the new code-generat
 | T14 | Owner-run checks in a browser and with a real Stripe test payment (Part D list plus the other agent's README list) | none | Not possible in the sandbox |
 
 ### L3. Not in this integration (deliberately left out)
+
 Per-IP checkout limit (add-on, later); QR hold length and bank-statement expiry (belongs to the UPI phase, K2 item 3); the manual "Put stock back" action for paid orders; Razorpay, delivery fee, UPI QR and the status-email bell (still on hold); Postgres and the multi-server stock lock (before launch).
 
 ### L4. Questions still open
+
 1. Go-ahead for T1 to T13 in this order? Or a different order, or fewer tasks at a time?
 2. Confirm L1 item 1: expired and failed orders stay in the shopper's list, shown as "Order placed, processing". (One caution: an expired or failed order would look like it is still being processed indefinitely, and no one is told otherwise. The owner can later choose to show it differently, or to email the shopper; not decided.)
 
 ### L5. Files changed in this request
-`PROGRESS.md` only: rule 7 added at the top, this Part L, row 45.
 
+`PROGRESS.md` only: rule 7 added at the top, this Part L, row 45.
 
 ---
 
@@ -714,6 +783,7 @@ Per-IP checkout limit (add-on, later); QR hold length and bank-statement expiry 
 No code was written. This refines decision L1 item 1 and task T10 (Part L). Earlier text is not deleted; where it differs, this part supersedes it.
 
 ### M1. The shopper-facing stages (decided)
+
 | Stage the shopper sees | When it applies |
 | --- | --- |
 | **Order placed, processing** | From the moment the order exists, after **any** payment method (card gateway or UPI QR). Stays until payment is confirmed. For UPI QR this can last a while: the credit may arrive late, or the owner may verify it manually or by uploading a bank statement. Shown as routine, with no promised time and no worrying wording. |
@@ -723,6 +793,7 @@ No code was written. This refines decision L1 item 1 and task T10 (Part L). Earl
 The product lines (item, colour, quantity, price) show on the page at every stage.
 
 ### M2. How internal statuses map to those stages
+
 - Awaiting payment, expired, payment failed, and the planned QR states (awaiting verification, more details requested, under review, amount mismatch): shown as **Order placed, processing**. The shopper never sees internal wording.
 - Paid: **Order processed**.
 - Packed: not decided (see M4).
@@ -730,11 +801,13 @@ The product lines (item, colour, quantity, price) show on the page at every stag
 - Cancelled and refunded keep their clear notices with a contact link (unchanged).
 
 ### M3. Email
+
 - The "Order placed successfully" email is sent when email is configured, for every payment method, and never blocks the order if sending fails or email is not set up (unchanged principle).
 - Timing: sent once the shopper has finished their payment step (gateway success, or UPI QR details submitted), **not** when an unpaid order is merely created. This matches task T9 (no link and no email for unpaid orders). One order, one email.
 - The later "Order processed" and "Shipped" emails belong to the manual bell and bulk send phase (Part E, on hold), so they are not part of this task list.
 
 ### M4. Effect on earlier decisions
+
 - Row 41 labels the second progress step "Payment confirmed". The owner's wording is **"Order processed"**. The default label changes to "Order processed" and stays editable in the CMS (Account text).
 - The Part E rule "avoid internal wording such as verification and pending" is kept.
 - Task **T10** (Part L) is **superseded** by T10a to T10c below; the other tasks are unchanged.
@@ -746,12 +819,13 @@ The product lines (item, colour, quantity, price) show on the page at every stag
 | T10c | Check that the account page and the private link page both show product lines at every stage and share the one safe view | `src/lib/orderView.ts`, `src/components/OrderProgress.tsx` (read first, change only if needed) |
 
 ### M5. Questions for the owner
+
 1. Packed and Delivered: keep both as steps (Order placed, Order processed, Packed, Shipped, Delivered), or reduce to Order placed, Order processed, Shipped (plus Delivered)? Packed currently exists as a status in the admin; it would show as "Order processed" if its step is dropped.
 2. For a card order the shopper abandons (closes the Stripe page without paying), the page would say "Order placed, processing" until the hold expires, then still the same (decision L1). Confirm this is what you want, or say how an abandoned order should look.
 
 ### M6. Files changed in this request
-`PROGRESS.md` only (this Part M, row 46).
 
+`PROGRESS.md` only (this Part M, row 46).
 
 ---
 
@@ -760,11 +834,13 @@ The product lines (item, colour, quantity, price) show on the page at every stag
 No code was written. This refines Part M (the "Order processed" stage) for the card gateways.
 
 ### N1. The rule (decided)
+
 - **Stripe and Razorpay: automatic.** When the gateway reports the payment as successful (the webhook, already built for Stripe in the other agent's `confirmPayment`), the order moves to Paid and the shopper sees **Order processed**. Nobody has to do anything.
 - **Manual confirmation is also available** for gateway orders, for the cases where the automatic step did not happen (for example the webhook was missed or delayed, or the staff member checked the payment in the gateway dashboard).
 - **UPI QR stays manual** by nature (owner verifies by hand, or by statement upload, possibly late; Part M).
 
 ### N2. How manual confirmation should behave (plan)
+
 1. It must run the **same confirmation steps as the automatic path**, not just change the status label. Today, if staff set a status to Paid by hand in the admin, nothing else happens: if the stock hold had already expired, the units are not taken again, and paid time and amount stay empty. The manual path must therefore reuse `confirmPayment` (stock taken again if the hold expired, flagged for review if stock is short), so stock is counted once and never twice.
 2. It records **how** the order was confirmed (automatic by the gateway, or manual), **who** did it and **when**, and adds a review note such as "Confirmed manually, no gateway record" when there is no gateway payment id. This is staff-only information and never shown to the shopper.
 3. The manual action is for staff users only (admin or finance role) and asks for a confirmation before it runs.
@@ -772,6 +848,7 @@ No code was written. This refines Part M (the "Order processed" stage) for the c
 5. Confirming twice is harmless (the function already ignores an order that is already paid).
 
 ### N3. New tasks (added to Part L; each small and separate)
+
 | Task | What changes | Files |
 | --- | --- | --- |
 | T15a | Add a "Confirmed by" record on the order (automatic or manual, staff member, time), staff-read only | `src/collections/Orders.ts` |
@@ -780,11 +857,12 @@ No code was written. This refines Part M (the "Order processed" stage) for the c
 Razorpay's own automatic confirmation (payment signature check and webhook) is part of the Razorpay phase (Part E, on hold) and is not in this list; it will use the same confirmation function.
 
 ### N4. Question for the owner
+
 Is the manual option enough as an action staff can take on an order, or do you also want a CMS switch per gateway, "Confirm automatically: on or off", so that a gateway's payments wait for a person to confirm them? (Suggested: no switch for now; keep automatic always on and offer the manual action. A switch can be added later.)
 
 ### N5. Files changed in this request
-`PROGRESS.md` only (this Part N, row 47).
 
+`PROGRESS.md` only (this Part N, row 47).
 
 ---
 
@@ -793,16 +871,20 @@ Is the manual option enough as an action staff can take on an order, or do you a
 No code was written. This answers M5 questions 1 and 2, and supersedes decision L1 item 1 for abandoned orders (see O3).
 
 ### O1. Order steps shown to shoppers (answers M5 question 1)
+
 Order placed, Order processed, Shipped, Delivered. **Packed is not a shopper step**: the status stays in the admin, and while an order is Packed the shopper still sees Order processed. **Delivered is set by staff by hand.** Automatic change to Delivered (for example from courier tracking) is an **add-on feature, later**. Staff and admin can always change any status manually.
 
 ### O2. Reminder when a shopper leaves the payment half-way (answers M5 question 2)
+
 If a shopper leaves the card gateway page, or drops out part-way through a UPI QR payment, they get a **toast message** telling them they started an order and asking them to complete it by continuing from where they left off, with a **countdown timer**. When the countdown reaches zero the order they were trying to complete is **cancelled automatically**.
 
 ### O3. Effect on earlier decisions
+
 - Decision L1 item 1 said unpaid, expired and failed orders show only "Order placed, processing". For an **abandoned order within its hold time** the shopper now sees the reminder and countdown instead. What they see **after** automatic cancellation is not yet decided (question O6.1). Earlier text stays as written; this part overrides it for abandoned orders.
 - Part M and the rule in Part K are unchanged: stock stays held during the countdown and goes back when the order is cancelled.
 
 ### O4. How it would work (plan)
+
 1. **Remembering the unfinished order.** When checkout creates an order, the browser keeps a small signed code for it (same style as the private order link, so it cannot be guessed or used for another order). A logged-in shopper's unfinished order is also found through their account, so it follows them across devices. A guest is recognised only in the same browser.
 2. **Showing the toast.** A small piece on every storefront page asks the server whether this shopper has an unfinished order and how much time is left. If yes, it shows the toast with the countdown and a "Continue" button. The countdown is for display only; the server's own expiry time (`expiresAt`) decides. All wording (message, button, "time left") is editable in the CMS (rule 7 of the working rules).
 3. **Continuing from where they left.** For Stripe, the same payment page is opened again (it stays valid until its expiry; if Stripe has already closed it, the shopper is told the order has ended). For Razorpay, the same order reopens its payment window. For UPI QR, the same QR page for that order is shown again.
@@ -812,6 +894,7 @@ If a shopper leaves the card gateway page, or drops out part-way through a UPI Q
 7. **Privacy.** The server answers only for the order the signed code or the logged-in account belongs to, and returns only the time left and the resume link, no personal details.
 
 ### O5. New tasks (separate small tasks, after T1 to T15; Stripe only at first, because Razorpay and UPI QR are not built)
+
 | Task | What changes | Files (planned) |
 | --- | --- | --- |
 | T16 | Remember the unfinished order in the browser with a signed code; find it by account for logged-in shoppers | `src/lib/orderToken.ts`, checkout route |
@@ -824,6 +907,7 @@ If a shopper leaves the card gateway page, or drops out part-way through a UPI Q
 Later (add-ons): Razorpay resume, UPI QR resume, automatic Delivered, per-IP checkout limit.
 
 ### O6. Questions for the owner
+
 1. After the countdown ends and the order is cancelled automatically, what should the shopper see on the order page: a clear "Cancelled" notice with a contact link (suggested, because the order really is cancelled and they could otherwise wait for goods that will never come), or nothing (the order disappears from their account)?
 2. A guest can be reminded only in the same browser; across devices only a logged-in shopper can. Is that acceptable?
 3. If a shopper starts a new checkout while an unfinished order exists, should the site resume the old order (suggested) or cancel it and create a new one?
@@ -831,14 +915,15 @@ Later (add-ons): Razorpay resume, UPI QR resume, automatic Delivered, per-IP che
 5. Go-ahead on the task list (T1 to T22, in order)?
 
 ### O7. Files changed in this request
-`PROGRESS.md` only (this Part O, row 48).
 
+`PROGRESS.md` only (this Part O, row 48).
 
 ---
 
 ## Part P. Owner decisions (round 3) and build record for batch 1, tasks T1 to T10 (rows 49 to 61, 6 Dec 2026) 🟡
 
 ### P1. Owner decisions recorded (answers O6)
+
 1. **After automatic cancellation** the order does **not** disappear. The shopper sees a clear **Cancelled** notice with a **read-only reason** and the contact link. (Answers O6.1; replaces the "processing" display of L1 item 1 for expired and failed orders.)
 2. **Guests:** instead of reminding only in the same browser, the owner wants the shopper's account to be **created automatically** from the details already collected (such as email), to reduce friction. **Design only, not built, not in batch 1.** See P4.
 3. **Starting a new checkout while an unfinished order exists:** the site does **not** cancel or replace the old order. It shows the old order **together with** the new one. (Answers O6.3.) Consequence: several unfinished orders can hold stock at once, each with its own countdown, which is the abuse risk the later per-IP limit addresses (add-on, unchanged).
@@ -846,6 +931,7 @@ Later (add-ons): Razorpay resume, UPI QR resume, automatic Delivered, per-IP che
 5. **Working in batches of 10 tasks.** Batch 1 is T1 to T10. T10 was replaced earlier by T10a to T10c, so batch 1 is T1 to T9 plus T10a to T10c.
 
 ### P2. What was built (batch 1, in the repository)
+
 | Task | What changed | Files | What was run |
 | --- | --- | --- | --- |
 | T1 | Start-up check: the app stops with a clear message if `PAYLOAD_SECRET` is missing. Every row 41 collection, global and wrapper kept | `src/payload.config.ts` | `tsc` clean |
@@ -863,6 +949,7 @@ Later (add-ons): Razorpay resume, UPI QR resume, automatic Delivered, per-IP che
 Also changed by the tooling, not by hand: `src/payload-types.ts` was regenerated by Payload when the probes ran (it now knows the new statuses and fields); `tsc` is clean with it.
 
 ### P3. What was run for batch 1 (sandbox: Node 22.23, Payload 3.91, Next 16, SQLite)
+
 - `npx tsc --noEmit` after every task and at the end: **exit 0**.
 - The other agent's 12 stock tests against the repo's files: **12 of 12 pass**.
 - Shopper probe (a logged-in shopper reads their own order through Payload with access rules on): internal fields visible **0** (the earlier merge test showed 9).
@@ -871,18 +958,23 @@ Also changed by the tooling, not by hand: `src/payload-types.ts` was regenerated
 **Not run (needs a browser, Stripe or the owner):** `next dev` and `next build`; a real Stripe test payment through the new checkout and webhook (account link, email, thank-you page); the cron route; the admin screens for the new Orders fields; an existing database with old test orders (delete `satsuki.db` and reseed if the admin complains, as the other agent's README says, only while no real orders exist).
 
 ### P4. Guest auto-registration (design only; owner asked to reduce friction)
+
 What the owner asked: use the details already collected for a guest (email) to create the account automatically.
 Plan, in small steps, for a later batch:
+
 1. When a guest order is **paid** (not when unpaid), create a customer account for that email if none exists, with a random password the shopper never sees, and link the order and every earlier guest order with that email.
 2. The order-received email carries a **"Set your password"** link (same signed-link approach as the existing create-account link, which already counts as email-verified). Until they set a password they can still see the order through the private link.
 3. If an account already exists for that email, link the order to it and send the normal "view your order" link.
 4. The "reminder toast" for an unfinished order can then find a returning guest through that account on any device.
+
 Points that need the owner's decision before building (they change earlier decisions):
+
 - Earlier decision 7 and the guest rules in Part E say a guest is **not** registered unless they choose to. Auto-registration reverses that. Is a notice or tick box at checkout wanted so shoppers know an account is being created (this also fits consent rules; the owner should confirm with their own legal advice, since this is a data-protection question)?
 - Stripe's hosted page has no place for such a notice. The store-owned checkout form (Part E phase 1) would.
 - What if the email address is mistyped or belongs to someone else? Only a password-setting link sent to that address gives access, so a wrong address gets no account access, but an unused account would exist.
 
 ### P5. Remaining task list
+
 | Batch | Tasks |
 | --- | --- |
 | Done | T1 to T10c (this batch) |
@@ -890,8 +982,8 @@ Points that need the owner's decision before building (they change earlier decis
 | Already covered | T21 (what the shopper sees after cancellation) was done inside T10a (decision P1.1); T22 (four steps) was done inside T10a |
 | Needs a decision first | Guest auto-registration (P4) |
 | Add-ons, later | Per-IP checkout limit; automatic Delivered; Razorpay and UPI QR resume; longer QR hold (Part K) |
-
 ### P6. What the owner must do to try this batch
+
 1. Copy the changed files (listed in P7) into the project at the same paths; no new admin components, so `generate:importmap` is not needed.
 2. Keep `PAYLOAD_SECRET` in `.env` (the app now refuses to start without it). Optional: `ORDER_HOLD_MINUTES` (31 to 1440, default 35) and `CRON_SECRET` (only if a scheduler calls the cron route).
 3. Restart Stripe's listener with **four** events: `stripe listen --events checkout.session.completed,checkout.session.expired,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed --forward-to localhost:3001/store/webhook`
@@ -900,6 +992,7 @@ Points that need the owner's decision before building (they change earlier decis
 6. Walk the checks: pay with card 4242 and see the order become Paid, the email (if email is set up) and the thank-you page with the private link; close the Stripe page and see the stock held, then set "Expires at" in the past and run `npm run orders:expire`; cancel a paid order and confirm the stock does not change.
 
 ### P7. Files changed in this request
+
 Source files (delivered in the `changed` folder, same paths as the project): `package.json`, `src/payload.config.ts`, `src/lib/access.ts`, `src/lib/inventory.ts` (new), `src/lib/orderFlow.ts` (new), `src/lib/secure.ts`, `src/lib/orderView.ts`, `src/lib/accountText.ts`, `src/collections/Orders.ts`, `src/collections/Users.ts`, `src/collections/Products.ts`, `src/scripts/expire-orders.ts` (new), `src/app/store/cron/expire-orders/route.ts` (new), `src/app/store/checkout/route.ts`, `src/app/store/webhook/route.ts`, `src/app/(frontend)/account/page.tsx`, `src/payload-types.ts` (regenerated). Plus `PROGRESS.md`.
 
 ---
@@ -988,6 +1081,7 @@ Updated after every request, newest last.
 The supplied satsuki-current(1).zip only partially included Part P. Rows 52–61 are historical and do not describe the uploaded code. The original other agent's tests were absent. The user requested T3 through T11 and a running log. No later feature work is included.
 
 ### Checkpoint 1 — implementation complete, runtime checks in progress
+
 - Ran npm ci --ignore-scripts --no-audit --no-fund --fetch-retries=0. Baseline tsc --noEmit reported 13 errors. Ran tsc --noEmit after each task above. Regenerated Payload types again after T11 and confirmed zero type errors.
 - Part P supersedes the earlier expired and failed labels. The exact T11 sentence was absent, so the default now reads “Review your order total before paying at checkout.” Existing CMS overrides remain in effect.
 - Next checks cover temporary SQLite data, access rules, stock, Stripe event simulations, expiry, shopper labels and packaging. No live Stripe, email or production database access.
@@ -1014,6 +1108,7 @@ Next checks are the CLI expiry command, build and archive validation. The tempor
 **T3–T11 implemented and locally checked.** Part P's “next” entry for T11 is superseded. T12 and later tasks remain outside this patch. No deployment or live payment was made. The temporary tests are independent checks, not a rerun of the absent 12-test suite.
 
 **Apply and verify**
+
 1. Back up the project and database. Extract the changed files at project root, preserving paths. Keep existing secrets and customer data. Test schema changes on a database copy first, including existing orders. This patch includes generated types but no production migration.
 2. Keep PAYLOAD_SECRET, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET and NEXT_PUBLIC_SITE_URL configured. Follow P6 for the four Stripe events. The optional ORDER_HOLD_MINUTES defaults to 35 and is bounded to 31–1440.
 3. Schedule npm run orders:expire or call GET or POST /store/cron/expire-orders with an Authorization header of Bearer followed by a space and CRON_SECRET. This patch does not provision a scheduler. Provider errors leave holds intact for retry.
@@ -1191,3 +1286,301 @@ Updated `SATSUKI-store-overview.md` against Parts X and Y. The guide explains St
 | Row | Date | Change |
 | --- | --- | --- |
 | 101 | 7 Dec 2026 | Revised all 18 sections, checked internal links, tables, seven guest account decisions and pricing arithmetic. Hosted Stripe checkout, genuine webhooks, scheduled expiry and inbox delivery remain open. Documentation only. No application changes or new runtime tests. |
+
+## Part AA. Coding still to do, refreshed from Part Y · 8 December 2026
+
+The owner shared this merged file as the current state. This part only restates what remains to be coded, using Part Y as the source. It supersedes the earlier consolidated list (the Part U in the planning branch, which counted T3 to T11 as missing). No code was written or run, and nothing in Parts A to Z was changed.
+
+### Already implemented (do not recode)
+
+T1 to T13, including the stock holds, order confirmation, permissions, shopper tracking, the SQLite repair, the 20-test suite, types and production build (Parts Q to X).
+
+### Small code fixes open now
+
+| Item | What | Files |
+| --- | --- | --- |
+| Test email path | The admin "Send test email" button posts to `/store/admin/test-email` but the route serves `/store/test-email`. Align the two, then check success for an admin and rejection for everyone else | `src/components/admin/EmailTest.tsx` or `src/app/store/test-email/route.ts` |
+| Subscribers rules | The collection file still carries permissive rules; the wrapper in `secure.ts` is what makes it staff-only. Bring the file in line, keeping the storefront sign-up action working | `src/collections/Subscribers.ts` |
+
+### Not coding (needed before launch)
+
+- **T14 external sign-off:** a hosted Stripe test purchase as a guest and as a signed-in shopper, real webhook delivery, the order-received email arriving, and a look at the real hero photo (use `tests/STAGE-2A.md` and `tests/verify-stripe.mjs`).
+- **Expiry schedule:** switch on a scheduler for `npm run orders:expire` or the cron route (`CRON_SECRET`); the patch does not provision one.
+
+### Planned code, awaiting approval (in this order)
+
+| Stage | Tasks | Notes |
+| --- | --- | --- |
+| 2B | T15a, T15b, T15c: "Confirmed by" record, staff change to Paid runs the confirmation steps, tests | Open: whether to add a per-gateway automatic-confirmation switch (Part N4) |
+| 2C | T16 to T20: signed browser proof for an unfinished order, time-left endpoint, Stripe resume route, countdown message, return from Stripe to the bag | T21 and T22 are already covered by T10 |
+| Guest accounts | T23 to T32 (T27 appears once, with the on-screen setup included), plus two unnumbered items: a staff "resend link" action and a filter for automatically created accounts that never set a password | Seven owner decisions in Part Y must be answered first; T24 and T30 touch the order-confirmation code |
+| Checkout and payment settings | The store's own checkout form with address and delivery fees; the admin Payments section (one gateway, method order and labels, encrypted keys, test or live banner); Razorpay; UPI QR with proof, private screenshots and UPI accounts; bank statement upload | Not yet split into numbered tasks |
+| Later | Status emails with the bell and bulk send, courier tracking links, automatic Delivered, checkout rate limits, production database, cloud image storage, separate staff and shopper sign-in, GST | See Parts E, I, K and P |
+
+### Suggested next step
+
+Finish T14 outside the sandbox, fix the two small items above, then decide the seven guest-account questions in Part Y so Stage 2B and the guest tasks can be split into small coded steps.
+
+| Row | Date | Change |
+| --- | --- | --- |
+| 102 | 8 Dec 2026 | Owner shared the merged file as current. Added Part AA with the refreshed list of remaining code, the two small open fixes and the stages awaiting approval. Documentation only. No code written, no tests run |
+
+## Part AB. Subscribers rules fixed in the file · 8 December 2026
+
+One of the two small open fixes in Part AA. Only `src/collections/Subscribers.ts` changed.
+
+| Row | Change | Result |
+| --- | --- | --- |
+| 103 | Replaced the permissive rules (`Boolean(req.user)` for read, update and delete, and `() => true` for create) with `staffOnly` from `src/lib/access.ts` for all four operations. The `secure.ts` wrapper is left as it is, so the rule is now stated in both places. | Type-check: no new error and none that mention the file. Access check: a visitor and a shopper are refused all four operations, staff and finance staff are allowed all four. Local API, run the way the storefront sign-up does it: a subscriber is saved. Through the API rules: a visitor cannot add or read, a shopper cannot read, staff can read. Over HTTP on a dev server: anonymous `POST` and `GET` on `/api/subscribers` both return 403. |
+
+Why sign-up still works: `src/app/actions/Subscribe.ts` is the only code that uses the collection, and it saves through Payload's local API, which does not apply these rules. Closing public `create` also stops anyone posting addresses straight to the API.
+
+Not tested: the collection file's rules on their own, without the `secure.ts` wrapper (the wrapper was active in the sandbox, so the combined result is proven and the file's own rules were checked separately by calling them directly); the real sign-up form in a browser. Applied to a copy of the older snapshot and to the sandbox project, not to your current repository.
+
+Still open from Part AA: the admin test-email path.
+
+| Row | Date | Change |
+| --- | --- | --- |
+| 103 | 8 Dec 2026 | `Subscribers.ts` brought in line with the staff-only rule; tested as above. One file changed, plus this part |
+
+## Part AC. "Implement the next 5 tasks": task 1 done, tasks 2 to 5 held back · 8 December 2026
+
+### AC1. Request and what was decided
+
+The owner asked for the next five tasks to be implemented. Taking them in the order of Parts AA and Y, the five are:
+
+| # | Task | What |
+| --- | --- | --- |
+| 1 | Test-email path | Make the admin "Send test email" button reach the route |
+| 2 | T15a | "Confirmed by" record on the order (automatic or manual, who, when, staff-read only) |
+| 3 | T15b | A staff change of an order to Paid in the admin runs the same confirmation steps as the automatic path |
+| 4 | T15c | Tests for manual confirmation |
+| 5 | T16 | Remember an unfinished order in the browser with a signed code, and find it by account for logged-in shoppers |
+
+**Task 1 was implemented. Tasks 2 to 5 were not.** Rule 1 says to read the relevant code before acting. Tasks 2 to 5 change or call `src/collections/Orders.ts`, `src/lib/orderFlow.ts` (including `confirmPayment`), `src/lib/inventory.ts`, `src/lib/order.ts`, the checkout and webhook routes, and the `tests/` suite. Those are the files written and verified by the other session (Parts Q to X). They are not available in this session: the only repository copy here is the older snapshot, which has none of `inventory.ts`, `orderFlow.ts` or `tests/`, and its `Orders.ts` predates that work. Writing against signatures guessed from this file would risk conflicting with the real code, so nothing was written for them.
+
+### AC2. Task 1: test-email path (done)
+
+- **Cause:** `src/components/admin/EmailTest.tsx` posted to `/store/admin/test-email`; the route file in the repository is `src/app/store/test-email/route.ts`, which serves `/store/test-email`.
+- **Change:** one line in `src/components/admin/EmailTest.tsx`: the address is now `/store/test-email`. No file was moved, and the route was not changed (it already checks for an admin, validates the address and sends).
+- **Run (sandbox laid out like the repository, with a fake mail server and the Google provider pointed at it):**
+  - `tsc --noEmit`: 0 errors (after clearing a stale `.next` build cache that still remembered the route's old location; this is a sandbox artefact, but if `tsc` ever reports a missing `admin/test-email/route.js` module, delete `.next`).
+  - Old address `/store/admin/test-email` with an admin login: **404** (the bug).
+  - New address, nobody logged in: **403** "Not allowed."
+  - New address, a shopper logged in: **403** "Not allowed."
+  - New address, admin, text that is not an email address: **400** "Enter a valid email address."
+  - New address, admin, valid address: **200** "Test email sent to …", and the fake mail server received one message with the subject "Test email from your store".
+- **Not run:** the button clicked in a real admin screen in a browser; a real Gmail or Resend send. The change was applied to the sandbox, not to the owner's repository.
+
+### AC3. What is needed to do tasks 2 to 5
+
+Upload the current repository (the zip the other session worked from), or at least these paths: `package.json`, `src/collections/Orders.ts`, `src/lib/orderFlow.ts`, `src/lib/inventory.ts`, `src/lib/order.ts`, `src/app/store/checkout/route.ts`, `src/app/store/webhook/route.ts`, `src/app/(frontend)/order-complete/page.tsx`, `src/app/(frontend)/cart/page.tsx` and the `tests/` folder. With those, the order becomes T15a, T15b, T15c, then T16, each one change at a time with a type-check and the test suite after each. Open question N4 (whether to add a per-gateway automatic-confirmation switch) can be settled before T15b or left out.
+Not affected by this and still waiting on the owner: the seven guest-account decisions in Part Y.
+
+| Row | Date | Change |
+| --- | --- | --- |
+| 104 | 8 Dec 2026 | Task 1 of 5 done: the test-email button's address corrected (one line in `EmailTest.tsx`), tested as in AC2. Tasks 2 to 5 (T15a, T15b, T15c, T16) not done because the current repository is not available in this session; the files needed are listed in AC3. The test-email item in Part AA is now closed |
+
+---
+
+## Part AD. T15a to T15c (manual payment confirmation) and T16 (unfinished-order memory) · 8 December 2026
+
+Request: do T15a, T15b, T15c and T16 one at a time, working from the current repository files the owner shared (`Orders.ts`, `orderFlow.ts`, `inventory.ts`, `order.ts`, the checkout and webhook routes, the thank-you page, `package.json`, the repair script and this log). Each task was type-checked before the next began. Part AC task 1 (test-email path) is already closed there; the owner's note "up to that is already done" is taken to mean everything before T15a.
+
+### AD1. Assumptions made (change them if wrong)
+
+- **Open question N4 (per-gateway automatic-confirmation switch):** not built. Automatic confirmation stays always on, and manual confirmation is the backup, as N4 suggested.
+- **T16 "find it by account":** an unpaid order must not be linked to the shopper's account (Part Y: unfinished-checkout ownership stays separate from account linking after payment; the shopper read rule keys on `customer`). So T16 adds a separate staff-only field `startedByCustomer` instead of using `customer`.
+- **Several unfinished orders at once** (owner decision P1.3): the browser keeps up to five codes, newest first, not just one.
+- T16 was split into T16a to T16d because it touches a helper, a collection field, the checkout route and a lookup.
+
+### AD2. What was built (one task at a time; type-check after each)
+
+| Task | What changed | Files |
+| --- | --- | --- |
+| T15a | "Payment confirmed" record on the order: how (automatic or by hand), who (staff member) and when, all staff-read only and read-only in the admin. The automatic path now stamps "automatic" and the time | `src/collections/Orders.ts`, `src/lib/orderFlow.ts` |
+| T15b | A staff member setting a never-paid order to Paid, Packed, Shipped or Delivered now runs the same steps as the automatic path: stock is taken again if the hold had been given back (flagged for review if there is none left), paid time and amount are filled in, and "confirmed by" and the time are recorded. A review note is added when there is no payment-provider record or the order had been cancelled. Only a logged-in staff member (admin or finance) triggers it; server code (webhook, expiry) and orders that were already paid are untouched; confirming twice or moving on to Packed changes nothing more. The status field now explains this in the admin | `src/lib/orderFlow.ts` (new `manualConfirmation`, `MANUAL_PAID`), `src/collections/Orders.ts` |
+| T15c | Tests (new file, its own throw-away database): automatic record; manual after expiry takes stock once and records who and when; confirming twice or moving to Packed changes nothing; no second stock take while the hold is active; no stock left still confirms but flags the order; server-code change not recorded as manual; a shopper cannot change a status; a shopper never receives the new fields or other internal fields | `tests/manual-confirm.test.mts` |
+| T16a | Signed unfinished-order code: built on the existing signed, expiring codes; good only for that order and only until the hold ends; a cookie list of up to five, genuine codes only, dead ones dropped when adding; cookie is `httpOnly`, `sameSite=lax`, `path=/`, `secure` on https, lasts the hold plus a minute | `src/lib/pendingOrders.ts` (new) |
+| T16b | New staff-only field "Checkout started by" (the logged-in shopper who began the payment). It does not give access to the order | `src/collections/Orders.ts` |
+| T16c | Checkout records `startedByCustomer` for a logged-in shopper and sets the cookie, only after the Stripe payment page exists. A failed start leaves no cookie | `src/app/store/checkout/route.ts` |
+| T16d | `findUnfinishedOrders`: finds orders still awaiting payment, still holding stock and not past their hold, matched by this browser's genuine codes or by the logged-in shopper's account. Returns only order number, expiry and seconds left | `src/lib/pendingOrders.ts` |
+| T16 tests | Codes: valid, borrowed, edited, made-up, expired, garbage, newest five, no duplicates, cookie options. Lookup: by browser, by account on another device, not for someone else, forged code finds nothing, paid, expired, cancelled and past-hold orders not offered, and a shopper cannot see an unpaid order or the new field | `tests/pending-orders.test.mts` |
+
+### AD3. What was run
+
+Sandbox: the repository copy from before this step, with the owner's shared current files laid over it (`Orders.ts`, `orderFlow.ts`, `inventory.ts`, `order.ts`, checkout, webhook). Two files I was not given (the cron route and the expiry script) were replaced by minimal stand-ins so the type-check could run; those stand-ins and one config line mirroring the owner's T3 "enable SQLite transactions" (`transactionOptions: {}`) are sandbox-only and are **not** delivered. Node 22.23, Payload 3.91, Next 16.
+
+- `tsc --noEmit`: clean at the baseline, after every task, and at the end. `generate:types` ran after the new fields (it knows `confirmedVia`, `confirmedBy`, `confirmedAt`, `startedByCustomer`).
+- `node --import tsx --test tests/manual-confirm.test.mts tests/pending-orders.test.mts`: **18 of 18 pass** (8 and 10).
+- Mutation check: with the manual-confirmation step switched off, 5 of the 8 manual tests failed; restored, all pass.
+- Checkout route on a real dev server (Stripe unreachable from the sandbox): too many items returns 409 with no cookie; a valid bag returns 502 with **no cookie**, stock back to 5 and the order Cancelled and no longer holding stock.
+
+**Not run:**
+
+- The owner's own test suite (`npm run test:orders`, 20 tests): not available here, so not re-run. Run it after applying.
+- `npm run build`; the admin screen (choosing Paid on an order and saving, and how the new read-only fields look).
+- The **success** path of checkout (cookie set and `startedByCustomer` saved), because it needs a real Stripe response. It is two lines around the tested helper, but unproven end to end. Check once with a Stripe test purchase: the browser should hold a `satsuki-pending` cookie, and the order should show "Checkout started by" when a shopper was logged in.
+- A real email or webhook.
+
+### AD4. Known gaps and decisions for the owner
+
+1. **No confirmation pop-up before a manual confirm.** N2 item 3 asked for one. A pop-up needs a custom admin component; the Save button in the admin is the explicit action, and the status field now says what choosing Paid does. Say if a real confirmation dialog is wanted (it would be its own small task).
+2. **Manual confirmation does not send the order-received email or link an account.** Those need the order to be read after it is saved, and the admin save has not been committed yet when the hook runs. An unpaid Stripe order also usually has no customer email until Stripe confirms, so there is often nothing to send to. This fits the later status-email and bell phase, or a small "send order-received email" action. Not decided.
+3. `amountPaid` **on a manual confirmation is set to the order total**, since staff said the money arrived. If a different amount was actually received, edit it by hand.
+4. T16 only remembers; nothing shows the shopper anything yet. The time-left endpoint, resume route, countdown message and return from Stripe are T17 to T20 (not started).
+5. A cookie is cleared only when it expires; a paid order is simply no longer offered because the lookup checks the status.
+
+### AD5. How to apply
+
+1. Copy the six files below into the project at the same paths (`src/lib/pendingOrders.ts` and the two `tests/` files are new).
+2. `npm run generate:types` (the new Orders fields need it; `payload-types.ts` is not delivered because the sandbox copy differs from yours), then `npx tsc --noEmit`.
+3. Run the two new test files: `node --import tsx --test tests/manual-confirm.test.mts tests/pending-orders.test.mts` (they build their own temporary database and need `public/satsuki-logo.png`). If you want them in `npm run test:orders`, add them to that script.
+4. Run your existing `npm run test:orders` and `npm run build`.
+5. Existing SQLite databases: four new nullable columns on orders (`confirmed_via`, `confirmed_by_id`, `confirmed_at`, `started_by_customer_id`). Payload adds them on the next development start; use a copy first, and the repair script's rules (Part S) if the start complains. No data is rewritten.
+6. Check by hand: in the admin, take an expired order, set it Paid and Save, and confirm stock goes down once and "Confirmed by" shows your name. Then a Stripe test purchase for the cookie (AD3).
+
+### AD6. Files changed in this request
+
+`src/collections/Orders.ts`, `src/lib/orderFlow.ts`, `src/lib/pendingOrders.ts` (new), `src/app/store/checkout/route.ts`, `tests/manual-confirm.test.mts` (new), `tests/pending-orders.test.mts` (new). This snippet is for the end of `PROGRESS.md`.
+
+### Change-log rows to add (the log's last row is 104)
+
+| # | Change | Files | Status |
+| --- | --- | --- | --- |
+| 105 | T15a: "Payment confirmed" record (how, who, when), staff-read only; automatic path stamps "automatic" | `Orders.ts`, `orderFlow.ts` | ✅ `tsc` clean; tests pass |
+| 106 | T15b: staff setting a never-paid order to Paid or later runs the same steps as automatic (stock retaken once, paid time and amount, confirmed by and when); no email or account link on a manual confirm | `Orders.ts`, `orderFlow.ts` | 🟡 `tsc` clean; tests pass; admin screen not run |
+| 107 | T15c: 8 tests for manual and automatic confirmation and shopper privacy (5 fail with the step switched off) | `tests/manual-confirm.test.mts` | ✅ 8 of 8 pass |
+| 108 | T16a: signed unfinished-order code and cookie list helpers | `src/lib/pendingOrders.ts` | ✅ `tsc` clean; tests pass |
+| 109 | T16b: staff-only "Checkout started by" field on orders (not the shopper's order link) | `Orders.ts` | ✅ `tsc` clean; types regenerated |
+| 110 | T16c: checkout records the shopper and sets the cookie after the payment page exists | `src/app/store/checkout/route.ts` | 🟡 `tsc` clean; failure paths run on a dev server; success path needs a Stripe test |
+| 111 | T16d: lookup of a shopper's unfinished orders by browser code or account, plus 10 tests | `pendingOrders.ts`, `tests/pending-orders.test.mts` | ✅ 10 of 10 pass |
+
+---
+
+---
+
+## Part AE. Owner answers on manual confirmation, and T15d (confirmation dialog) · 8 December 2026
+
+### AE1. Owner decisions recorded (answers Part AD4 items 1 and 2)
+
+1. **Confirmation dialog before a manual confirm: yes.** Built as T15d (below). This replaces the "no pop-up" gap in AD4 item 1.
+2. **Order-received email and account link for a manually confirmed order: handle in the email phase.** Not built now. Recorded as a requirement of the status-email, bell and bulk-send phase (Part E, phase 4): when staff confirm a payment by hand, that phase must be able to send the order-received email and link the order to a verified account, once per order. Until then a manually confirmed order is saved without either. This closes AD4 item 2 as "deferred by the owner".
+3. T17 to T20 have not been approved yet and were not started.
+
+### AE2. T15d: what was built
+
+| Part | What | Files |
+| --- | --- | --- |
+| Shared rule | One import-free function says when choosing a status counts as confirming a payment by hand: the saved status is one of awaiting payment, expired, payment failed or cancelled, no paid time is recorded, and the chosen status is Paid, Packed, Shipped or Delivered. The server hook and the admin screen use the same list of paid statuses (`MANUAL_PAID`), so they cannot drift apart | `src/lib/manualConfirmRule.ts` (new), `src/lib/orderFlow.ts` |
+| Dialog | A small admin component under the order's Status field. Choosing a paid status on a never-paid order opens "Confirm this payment by hand?" with Cancel and "Yes, the payment arrived". Cancel or Escape puts the saved status back. Yes keeps the choice; the order is only changed when staff press Save. Not shown when creating an order by hand, or for orders already paid. Nothing is sent to the server from the dialog | `src/components/admin/ConfirmPaidDialog.tsx` (new), `src/collections/Orders.ts` (registers it on the status field) |
+| Tests | Rule tests, including that the server and the admin share one list | `tests/confirm-dialog-rule.test.mts` (new) |
+
+### AE3. What was run
+
+Sandbox as in Part AD3, plus a real headless Chromium (from npm, `@sparticuz/chromium` with `puppeteer-core`) driving the real Payload admin on a dev server with a throw-away database and a logged-in admin.
+
+- `tsc --noEmit`: clean (also after `generate:importmap`, which now lists the new component).
+- `node --import tsx --test` on the three new test files: **23 of 23 pass** (8 manual confirmation, 10 unfinished orders, 5 dialog rule).
+- Browser run on an expired order, step by step: dialog not shown on opening; picking Paid opens it; **Cancel** closes it and the status goes back to "Expired (not paid in time)"; picking Paid again and pressing **Escape** does the same; picking Paid and pressing **Yes** closes it and keeps Paid; moving on to Packed afterwards does not ask again; **Save** stores it. Database afterwards: status paid, confirmed **manual**, confirmed by the admin user, stock held again (5 units, two orders of 2 each held: stock 1). On an order that was already paid, moving to Packed does **not** open the dialog.
+- **Not run:** a production build (`next build`), phone or tablet layout, a screen reader, other browsers, and your own `npm run test:orders`.
+- The dialog is a convenience for staff, not a safeguard: the server rule (T15b) still applies to any status change made another way, such as the admin API.
+
+### AE4. How to apply
+
+1. Copy the five files below into the project at the same paths. `Orders.ts` and `orderFlow.ts` replace the versions delivered with Part AD.
+2. `npm run generate:importmap` (the new admin component must be registered), then `npx tsc --noEmit`. `importMap.js` is not delivered because the sandbox copy differs from yours.
+3. Restart `npm run dev`, open an expired or awaiting order in the admin, choose Paid and check the dialog.
+4. Run `node --import tsx --test tests/confirm-dialog-rule.test.mts` and your own suite.
+
+### AE5. Files changed in this request
+
+`src/collections/Orders.ts`, `src/lib/orderFlow.ts`, `src/lib/manualConfirmRule.ts` (new), `src/components/admin/ConfirmPaidDialog.tsx` (new), `tests/confirm-dialog-rule.test.mts` (new). This snippet is for the end of `PROGRESS.md`.
+
+### Change-log rows to add (last row so far: 111)
+
+| # | Change | Files | Status |
+| --- | --- | --- | --- |
+| 112 | Owner decided: a confirmation dialog is wanted before a manual payment confirmation; the order-received email and account link for manual confirmations are deferred to the email phase (added to that phase's requirements) | `PROGRESS.md` (Part AE) | ✅ recorded |
+| 113 | T15d: confirmation dialog on the order's Status field, with the "when to ask" rule shared by the server and the admin screen; tested in a real headless browser against the admin | `manualConfirmRule.ts`, `ConfirmPaidDialog.tsx`, `Orders.ts`, `orderFlow.ts`, `tests/confirm-dialog-rule.test.mts` | ✅ `tsc` clean; 5 rule tests and a browser run passed; production build and your suite not run |
+
+## Part AF. T17 to T20: the "finish your order" reminder with countdown and resume · 8 December 2026
+
+Request: start T17 to T20 (time-left endpoint, Stripe resume route, countdown message, return from Stripe). Split into small steps, each type-checked before the next. Builds on T16 (Part AD). Stripe only, as planned; Razorpay and UPI QR resume are later add-ons.
+
+### AF1. Behaviour (follows owner decisions in Parts O and P)
+
+- When a shopper starts paying and leaves, a message appears on **every storefront page** with a **countdown per unfinished order** and a **"Continue to payment"** button. Several unfinished orders are shown together (decision P1.3). It disappears by itself when an order's time runs out; the existing expiry job still cancels the order and gives the stock back.
+- It is not shown on the thank-you page (so a just-paid order is never nagged about) and is not shown to anyone with no unfinished order.
+- A guest is recognised in the same browser; a logged-in shopper is recognised on any device through the account. (Automatic guest accounts, Part Y, remain undecided.)
+- Pressing Continue reopens the **same Stripe payment page**. If it has closed, or the order is not theirs, the shopper lands in the bag with a plain line saying the payment page has closed and the bag is still there. If Stripe cannot be reached, a "try again in a moment" line. If Stripe says the payment went through, the thank-you page.
+- Coming back from Stripe with the Back link lands in the bag with "You went back before paying. Your items are still held for you for a little while."
+- All wording is editable in the CMS (Account and order tracking, new tab "Finish your order").
+
+### AF2. What was built
+
+| Task | What | Files |
+| --- | --- | --- |
+| T17a | The lookup also reports whether the order's payment page can be reopened; a server-only version returns the whole records for the resume route | `src/lib/pendingOrders.ts` |
+| T17b | `GET /store/pending-order`: the shopper's unfinished orders (order number, end time, seconds left, can-resume) from this browser's genuine codes and the logged-in shopper's account; no personal details; not cached; a failure returns an empty list so a page is never broken | `src/app/store/pending-order/route.ts` (new) |
+| T18a | `resumePayment`: only the shopper's own unfinished order; asks Stripe for the saved payment page and checks it belongs to that order; returns open, done, ended or retry; only https links are followed. `sessionMatchesOrder` exported for it | `src/lib/resumeOrder.ts` (new), `src/lib/orderFlow.ts` |
+| T18b | `GET /store/resume?order=…`: redirects to the Stripe page, the thank-you page or the bag (with a notice); nothing is changed by calling it. Strangers, bad input and missing Stripe key all end safely | `src/app/store/resume/route.ts` (new), `src/lib/resumeOrder.ts` (`resumeTarget`) |
+| T19a | Reminder wording group with eight CMS-editable texts | `src/lib/accountText.ts` (patch) |
+| T19b | The reminder: asks on every page and when the tab regains focus, ticks each second, refetches when a countdown ends, shows nothing on the thank-you page, accessible roles (`status`, `timer`); its own CSS file, so `globals.css` is untouched; fits a phone | `src/components/UnfinishedOrderToast.tsx`, `UnfinishedOrderToast.module.css` (new) |
+| T19c | Mounted in the layout, using the account text the layout already loads | `src/app/(frontend)/layout.tsx` (patch) |
+| T20 | Stripe's Back link now returns to `/cart?payment=cancelled`; the reminder shows the matching line for `cancelled`, `ended` and `retry` | `src/app/store/checkout/route.ts`, the reminder component |
+
+`accountText.ts` and `layout.tsx` are delivered as one patch (`patches/reminder-wiring.patch`, three small additions) rather than whole files, because the sandbox copies of those two files may differ from yours. It applies cleanly to my copies; if it does not apply to yours, make the three additions by hand: the `reminder` group in `ACCOUNT_DEFAULTS`, its label in `GROUP_LABELS`, and the import plus `<UnfinishedOrderToast text={accountSettings.reminder} />` just before `</CartProvider>` in the layout.
+
+### AF3. What was run
+
+Sandbox as in Part AD3 (the shared files laid over my copy, with sandbox-only stand-ins for the cron route and expiry script).
+
+- `tsc --noEmit`: clean after every task and at the end; types regenerated after the wording group.
+- `node --import tsx --test` on the four new or updated test files: **32 of 32 pass** (8 manual confirmation, 10 unfinished orders, 5 dialog rule, 9 resume).
+- **Resume logic against a fake Stripe (9 tests):** open page reopened; works through the account on another device; closed page is "ended"; a completed payment goes to the thank-you page, even while still being processed; someone else's order, a made-up code or no code is "ended" and Stripe is not even asked; paid, expired and cancelled orders cannot be resumed; a Stripe page belonging to a different order is never opened; unclear cases (no page saved, Stripe down, no link, non-https link) say "retry"; each result maps to the right redirect.
+- **Dev server, endpoint:** no code gives an empty list; a genuine code gives that one order; a forged code gives nothing; no-store header; a logged-in shopper sees the order their account started with no cookie; a staff login is not treated as a shopper.
+- **Dev server, resume route:** no code, someone else's order and a bad order text all redirect to the "ended" notice; an order with no saved payment page and an unreachable Stripe both redirect to "retry".
+- **Real headless Chromium on the storefront:** no toast without a cookie; with a cookie the toast shows the CMS-edited title and the default body, two orders each with a countdown and a Continue link, the countdown ticks, it fits a 390px phone screen, it stays after moving to another page, the shorter order disappears by itself when its time ran out while the other stays, it is not shown on the thank-you page, the three notices show with and without an unfinished order, and pressing Continue (Stripe unreachable here) lands on the bag with the "try again" line.
+- **Not run:** a real Stripe test (see AF4), `next build`, your own `npm run test:orders`, other browsers, a screen reader, a real phone.
+
+### AF4. Please check with a Stripe test purchase
+
+1. Start a checkout, close or leave the Stripe tab: the reminder appears on the store with a countdown.
+2. Press Continue: you should return to the **same** Stripe page (this relies on Stripe returning the page link for an open session, which its documentation says it does; it was only tested with a fake Stripe here).
+3. On the Stripe page press Back: you should land in the bag with the "You went back before paying" line and the reminder.
+4. Let the time run out (or set "Expires at" in the past and run `npm run orders:expire`): the reminder disappears and the order is cancelled and its stock returned.
+5. Pay on a resumed page: you should reach the thank-you page and no reminder afterwards.
+
+### AF5. Known limits and decisions for the owner
+
+- Several unfinished orders each hold stock (the owner's decision P1.3), so one shopper can hold more than one order's worth until each runs out. The per-IP checkout limit (add-on) is the planned protection.
+- A guest is reminded only in the same browser. Reminding across devices needs the automatic-account decisions in Part Y.
+- The reminder asks when a page loads, when the tab regains focus and when a countdown ends; it does not poll in the background, so a payment finished in another tab is noticed on the next page load or tab focus.
+- Reopening is for Stripe orders only. Razorpay and UPI QR resume belong to those modules.
+- Shoppers' saved CMS wording is unaffected; the new "Finish your order" tab appears in Account and order tracking with the defaults. The global gains new columns; Payload adds them on the next development start (use a copy first, and the repair script rules in Part S if the start complains).
+
+### AF6. How to apply
+
+1. Copy the files in `changed-t17-t20` into the project at the same paths (new: `resumeOrder.ts`, the two route files, the toast component and its CSS, `tests/resume-order.test.mts`). `pendingOrders.ts`, `orderFlow.ts`, the checkout route and `tests/pending-orders.test.mts` replace the versions from Parts AD and AE.
+2. Apply `patches/reminder-wiring.patch` (`patch -p1 < patches/reminder-wiring.patch` from the project root) or make the three additions by hand.
+3. `npm run generate:types`, then `npx tsc --noEmit`.
+4. `node --import tsx --test tests/pending-orders.test.mts tests/resume-order.test.mts`, then your own `npm run test:orders` and `npm run build`.
+5. Walk AF4 with a Stripe test purchase.
+
+### AF7. Files changed in this request
+
+`src/lib/pendingOrders.ts`, `src/lib/resumeOrder.ts` (new), `src/lib/orderFlow.ts`, `src/app/store/pending-order/route.ts` (new), `src/app/store/resume/route.ts` (new), `src/app/store/checkout/route.ts`, `src/components/UnfinishedOrderToast.tsx` (new), `src/components/UnfinishedOrderToast.module.css` (new), `tests/pending-orders.test.mts`, `tests/resume-order.test.mts` (new), and the patch for `src/lib/accountText.ts` and `src/app/(frontend)/layout.tsx`. This snippet is for the end of `PROGRESS.md`.
+
+### Change-log rows to add (last row so far: 113)
+
+| # | Change | Files | Status |
+| --- | --- | --- | --- |
+| 114 | T17a: lookup reports whether the payment page can be reopened; server-only full-record version | `pendingOrders.ts`, `tests/pending-orders.test.mts` | ✅ `tsc` clean; tests pass |
+| 115 | T17b: `/store/pending-order` endpoint for the reminder | `src/app/store/pending-order/route.ts` | ✅ `tsc` clean; run on a dev server |
+| 116 | T18a: `resumePayment` (own orders only, checks the Stripe page matches, open, done, ended or retry) with 9 tests against a fake Stripe | `resumeOrder.ts`, `orderFlow.ts`, `tests/resume-order.test.mts` | 🟡 `tsc` clean; tests pass; real Stripe not run |
+| 117 | T18b: `/store/resume` route with safe redirects | `src/app/store/resume/route.ts`, `resumeOrder.ts` | 🟡 failure paths run on a dev server; the redirect to a real Stripe page not run |
+| 118 | T19a: eight CMS-editable reminder texts (tab "Finish your order") | `accountText.ts` (patch) | ✅ `tsc` clean; types regenerated |
+| 119 | T19b: reminder component with per-order countdown, own CSS | `UnfinishedOrderToast.tsx`, `.module.css` | ✅ `tsc` clean; browser run passed |
+| 120 | T19c: reminder mounted in the layout | `layout.tsx` (patch) | ✅ `tsc` clean; browser run passed |
+| 121 | T20: Stripe Back link returns to the bag marked cancelled; reminder shows cancelled, ended and retry lines | `checkout/route.ts`, `UnfinishedOrderToast.tsx` | 🟡 notices tested in a browser; the real Stripe Back link not run |

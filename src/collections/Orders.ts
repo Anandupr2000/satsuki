@@ -1,7 +1,8 @@
 import type { CollectionConfig } from 'payload'
-import { isAdmin, isAdminUser, isStaff, staffField } from '../lib/access'
+import { isAdmin, isAdminUser, isStaff, isStaffUser, staffField } from '../lib/access'
 import { restoreOrderStock, withStockLock } from '../lib/inventory'
-import { PAID_STATES } from '../lib/orderFlow'
+import { MANUAL_PAID, PAID_STATES, manualConfirmation } from '../lib/orderFlow'
+import { wasPaid } from '../lib/inventory'
 
 // Moving an order into one of these puts its reserved stock back on the shelf, but only while the
 // payment was never confirmed. A paid order (gateway success or verified UPI) is never restocked
@@ -38,6 +39,21 @@ export const Orders: CollectionConfig = {
         }
         return data
       },
+      // A staff member setting a never-paid order to Paid (or later) by hand. Runs the same steps as the
+      // automatic confirmation. Server code that already handles this passes context.stockHandled.
+      async ({ data, originalDoc, operation, req }) => {
+        if (
+          operation === 'update' &&
+          !req.context?.stockHandled &&
+          isStaffUser(req.user) &&
+          originalDoc &&
+          MANUAL_PAID.includes(data?.status) &&
+          !wasPaid(originalDoc)
+        ) {
+          Object.assign(data, await manualConfirmation(req.payload, originalDoc, req))
+        }
+        return data
+      },
     ],
     afterChange: [
       async ({ doc, previousDoc, req }) => {
@@ -66,7 +82,13 @@ export const Orders: CollectionConfig = {
         { label: 'Payment failed', value: 'payment_failed' },
         { label: 'Refunded', value: 'refunded' },
       ],
-      admin: { position: 'sidebar' },
+      admin: {
+        position: 'sidebar',
+        description:
+          'Choosing Paid (or a later step) on an order that was never paid confirms the payment by hand: stock is held again if needed and "Confirmed by" is recorded under Payment.',
+        // Asks for confirmation before a payment is confirmed by hand (T15d).
+        components: { afterInput: ['/components/admin/ConfirmPaidDialog#ConfirmPaidDialog'] },
+      },
     },
     {
       name: 'needsReview', access: { read: staffField },
@@ -126,6 +148,26 @@ export const Orders: CollectionConfig = {
         { name: 'stripeSessionId', access: { read: staffField }, type: 'text', unique: true, index: true, admin: { readOnly: true } },
         { name: 'stripePaymentIntentId', access: { read: staffField }, type: 'text', admin: { readOnly: true } },
         {
+          name: 'confirmedVia',
+          label: 'Payment confirmed',
+          type: 'select',
+          access: { read: staffField },
+          options: [
+            { label: 'Automatically (payment provider)', value: 'automatic' },
+            { label: 'By hand (staff)', value: 'manual' },
+          ],
+          admin: { readOnly: true, description: 'How the payment was confirmed. Staff only, never shown to the shopper.' },
+        },
+        {
+          name: 'confirmedBy',
+          label: 'Confirmed by',
+          type: 'relationship',
+          relationTo: 'users',
+          access: { read: staffField },
+          admin: { readOnly: true, description: 'The staff member who confirmed it by hand.' },
+        },
+        { name: 'confirmedAt', label: 'Confirmed at', type: 'date', access: { read: staffField }, admin: { readOnly: true } },
+        {
           name: 'paymentResponse',
           type: 'json',
           admin: { readOnly: true, description: 'What the payment provider sent back. Admins only.' },
@@ -141,6 +183,18 @@ export const Orders: CollectionConfig = {
         { name: 'stockReserved', access: { read: staffField }, type: 'checkbox', defaultValue: false, admin: { readOnly: true, description: 'True while this order is holding units of stock.' } },
         { name: 'stockReleasedAt', access: { read: staffField }, type: 'date', admin: { readOnly: true } },
         { name: 'expiresAt', access: { read: staffField }, type: 'date', admin: { readOnly: true, description: 'When an unpaid order gives its stock back.' } },
+        {
+          name: 'startedByCustomer',
+          label: 'Checkout started by',
+          type: 'relationship',
+          relationTo: 'customers',
+          access: { read: staffField },
+          admin: {
+            readOnly: true,
+            description:
+              'The logged-in shopper who began this payment. Used only to remind them to finish it. It does not give them access to the order; that comes from the Customer link, which is set only once the payment is confirmed.',
+          },
+        },
       ],
     },
   ],

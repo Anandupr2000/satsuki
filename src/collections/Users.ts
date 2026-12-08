@@ -4,7 +4,12 @@ import { adminOnly, isAdminUser, isStaffUser, staffOnly } from '../lib/access'
 export const Users: CollectionConfig = {
   slug: 'users',
   admin: { useAsTitle: 'email' },
-  auth: true,
+  auth: {
+    // Set to 0 to disable lockouts completely (recommended for dev only)
+    maxLoginAttempts: process.env.NODE_ENV === 'development' ? 0 : 5,
+    // Or keep lockTime short during development (in milliseconds)
+    lockTime: process.env.NODE_ENV === 'development' ? 10 * 1000 : 600 * 1000,
+  },
   access: {
     read: staffOnly,
     create: adminOnly,
