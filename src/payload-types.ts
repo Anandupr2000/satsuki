@@ -166,9 +166,21 @@ export interface User {
   id: number;
   name?: string | null;
   /**
-   * Only administrators can change roles.
+   * Only Super Administrators can change roles. An account with no valid role has no access.
    */
-  role: 'admin' | 'finance';
+  role: 'superAdmin' | 'storeManager' | 'financeManager' | 'orderManager' | 'contentManager' | 'admin' | 'finance';
+  /**
+   * Inactive accounts cannot use the CMS. History is kept; accounts are never deleted.
+   */
+  status: 'active' | 'inactive';
+  /**
+   * Set only by secure provisioning. Always an active Super Administrator.
+   */
+  isEmergency?: boolean | null;
+  /**
+   * Published permission version this account was last issued under.
+   */
+  permissionVersion?: number | null;
   updatedAt: string;
   createdAt: string;
   email: string;
@@ -647,6 +659,9 @@ export interface PayloadMigration {
 export interface UsersSelect<T extends boolean = true> {
   name?: T;
   role?: T;
+  status?: T;
+  isEmergency?: T;
+  permissionVersion?: T;
   updatedAt?: T;
   createdAt?: T;
   email?: T;

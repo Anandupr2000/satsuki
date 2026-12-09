@@ -11,7 +11,9 @@
     "generate:types": "payload generate:types",
     "orders:expire": "payload run src/scripts/expire-orders.ts",
     "seed": "payload run src/seed.ts",
-    "seed:variants": "payload run src/seed-variants.ts"
+    "seed:variants": "payload run src/seed-variants.ts",
+    "rbac:migrate-roles": "payload run src/scripts/rbac-migrate-roles.ts",
+    "test:rbac": "node --import tsx --test tests/rbac-engine.test.mts tests/rbac-identity.test.mts"
   },
   "dependencies": {
     "@payloadcms/db-sqlite": "3.91.0",
@@ -33,5 +35,7 @@
     "typescript": "^5.7.0",
     "@types/nodemailer": "^6.4.17"
   },
-  "engines": { "node": ">=20.9.0" }
+  "engines": {
+    "node": ">=20.9.0"
+  }
 }

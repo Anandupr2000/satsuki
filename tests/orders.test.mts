@@ -390,7 +390,8 @@ test('20 upgrade a partial legacy SQLite schema without altering its source', as
     const indexes = db
       .prepare("SELECT sql FROM sqlite_master WHERE type='index' AND tbl_name='users' AND sql IS NOT NULL")
       .all()
-    db.exec(usersDDL.replace('`users`', '`old_users`').replace("DEFAULT 'admin' NOT NULL", "DEFAULT 'admin'"))
+    // Make `role` nullable like the pre-RBAC legacy schema (with or without the old default of 'admin').
+    db.exec(usersDDL.replace('`users`', '`old_users`').replace(/(`role` text[^,]*?) NOT NULL/, '$1'))
     db.exec(
       'INSERT INTO old_users SELECT * FROM users; DROP TABLE users; ALTER TABLE old_users RENAME TO users',
     )
