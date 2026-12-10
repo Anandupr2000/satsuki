@@ -1,0 +1,295 @@
+// PAY-01 integration tests (real Payload config + throw-away SQLite, fake Stripe signatures, no network).
+// Run: node --import tsx --test tests/payments.test.mts
+import assert from 'node:assert/strict'
+import { after, test } from 'node:test'
+import { randomUUID } from 'node:crypto'
+import { DatabaseSync } from 'node:sqlite'
+import Stripe from 'stripe'
+
+const LEGACY_SK = 'sk_test_legacy' + randomUUID().replace(/-/g, '').slice(0, 16)
+const LEGACY_WH = 'whsec_legacy' + randomUUID().replace(/-/g, '').slice(0, 16)
+Object.assign(process.env, { STRIPE_SECRET_KEY: LEGACY_SK, STRIPE_WEBHOOK_SECRET: LEGACY_WH, CRON_SECRET: randomUUID() })
+const { startHarness, fakeStripe } = await import('./helpers/harness.mts')
+const h = await startHarness()
+const { p } = h
+after(() => h.stop())
+const { checkoutGate } = await import('../src/lib/payments/checkout.ts')
+const server = await import('../src/lib/payments/server.ts')
+const { importLegacyStripeEnv } = await import('../src/lib/payments/migrate.ts')
+const { POST: webhook } = await import('../src/app/store/webhook/route.ts')
+const { POST: checkout } = await import('../src/app/store/checkout/route.ts')
+const { GET: methods } = await import('../src/app/store/payment-methods/route.ts')
+const { expireStaleOrders } = await import('../src/lib/orderFlow.ts')
+
+let REV_A = 0, REV_B = 0
+const rnd = () => randomUUID().replace(/-/g, '').slice(0, 20)
+const SK_A = 'sk_test_A' + rnd(), WH_A = 'whsec_A' + rnd()
+const SK_B = 'sk_test_B' + rnd(), WH_B = 'whsec_B' + rnd()
+const mk = async (role: string) => ({ ...(await p.create({ collection: 'users', data: { email: `${role}-${rnd()}@example.org`, password: randomUUID(), role } as any })), collection: 'users' as const })
+const admin: any = await mk('admin')
+const finance: any = await mk('finance')
+const customer: any = { ...(await p.create({ collection: 'customers', data: { email: `c-${rnd()}@example.org`, password: randomUUID(), emailVerified: true } as any })), collection: 'customers' }
+const save = (data: any) => (p as any).updateGlobal({ slug: 'payment-settings', data, user: admin, overrideAccess: false })
+const settings = () => (p as any).findGlobal({ slug: 'payment-settings', depth: 0, overrideAccess: true })
+const revisions = async (where: any = {}) => (await (p as any).find({ collection: 'payment-credentials', depth: 0, limit: 100, sort: 'createdAt', overrideAccess: true, where })).docs
+const orderCount = async () => (await p.count({ collection: 'orders' })).totalDocs
+const dbPath = process.env.DATABASE_URI!.replace(/^file:/, '')
+function dbContains(text: string) {
+  const db = new DatabaseSync(dbPath, { readOnly: true })
+  try {
+    for (const t of db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all() as any[]) {
+      if (JSON.stringify(db.prepare(`SELECT * FROM "${t.name}"`).all(), (_k, v) => (typeof v === 'bigint' ? String(v) : v)).includes(text)) return true
+    }
+    return false
+  } finally { db.close() }
+}
+const signer = new Stripe('sk_test_signer')
+async function send(secret: string, session: any, o: { livemode?: boolean; type?: string } = {}) {
+  const payload = JSON.stringify({ type: o.type ?? 'checkout.session.completed', livemode: o.livemode ?? false, data: { object: session } })
+  const sig = signer.webhooks.generateTestHeaderString({ payload, secret })
+  return (await webhook(new Request('http://localhost/store/webhook', { method: 'POST', body: payload, headers: { 'stripe-signature': sig } }))).status
+}
+const session = (o: any) => ({ id: o.stripeSessionId, metadata: { orderId: String(o.id), orderNumber: o.orderNumber }, currency: 'inr', amount_total: o.total * 100,
+  payment_status: 'paid', customer_details: { email: 'buyer@example.org', name: 'Buyer' }, payment_intent: 'pi_' + o.id })
+const order = async (extra: any = {}) => { const f = await h.product(10); return { f, o: await f.hold({ stripeSessionId: 'cs_test_' + rnd(), ...extra }) } }
+const status = async (id: number) => (await h.read(id)).status
+
+// ---------- access ----------
+test('only administrators can read or change settings, revisions and audit; nobody can write revisions via the API', async () => {
+  for (const user of [finance, customer, undefined]) {
+    await assert.rejects((p as any).findGlobal({ slug: 'payment-settings', user, overrideAccess: false }))
+    await assert.rejects((p as any).updateGlobal({ slug: 'payment-settings', data: { paymentsEnabled: false }, user, overrideAccess: false }))
+    await assert.rejects((p as any).find({ collection: 'payment-credentials', user, overrideAccess: false }))
+    await assert.rejects((p as any).find({ collection: 'payment-audit', user, overrideAccess: false }))
+  }
+  await (p as any).findGlobal({ slug: 'payment-settings', user: admin, overrideAccess: false })
+  await assert.rejects((p as any).create({ collection: 'payment-credentials', data: { provider: 'stripe', mode: 'test' }, user: admin, overrideAccess: false }))
+})
+
+// ---------- credentials ----------
+test('save Stripe test credentials: encrypted once, never readable, blank keeps, forged revision ignored', async () => {
+  await save({ stripe: { mode: 'test', test: { secretKey: SK_A, webhookSecret: WH_A } } })
+  const revs = await revisions()
+  assert.equal(revs.length, 1)
+  const withSecrets = await (p as any).findByID({ collection: 'payment-credentials', id: revs[0].id, depth: 0, overrideAccess: true, context: { readSecrets: true } })
+  assert.match(withSecrets.secretKeyEnc, /^enc:v1:/)
+  assert.ok(!withSecrets.secretKeyEnc.includes(SK_A))
+  assert.equal(server.revisionSecrets(withSecrets).secretKey, SK_A)
+  assert.equal(revs[0].secretKeyEnc, '') // default reads are blank
+  const asAdmin = await (p as any).findByID({ collection: 'payment-credentials', id: revs[0].id, depth: 0, user: admin, overrideAccess: false })
+  assert.equal(asAdmin.secretKeyEnc, ''); assert.equal(asAdmin.webhookSecretEnc, '')
+  const g = await (p as any).findGlobal({ slug: 'payment-settings', user: admin, overrideAccess: false })
+  assert.equal(g.stripe.test.secretKey, ''); assert.equal(g.stripe.test.secretKeySet, true); assert.equal(g.stripe.test.webhookSecretSet, true)
+  assert.equal(dbContains(SK_A), false); assert.equal(dbContains(WH_A), false)
+  // unrelated edit, blank secret, forged revisionId: nothing changes
+  await save({ stripe: { label: 'Pay online', test: { secretKey: '', revisionId: 999 } } })
+  const s = await settings()
+  assert.equal(s.stripe.label, 'Pay online'); assert.equal(s.stripe.test.revisionId, revs[0].id)
+  assert.equal((await revisions()).length, 1)
+})
+
+test('explicit clear needs confirmation, keeps history, and a blank field is not a clear', async () => {
+  await save({ stripe: { live: { secretKey: 'sk_live_' + rnd(), webhookSecret: 'whsec_' + rnd() } } })
+  const live = (await settings()).stripe.live.revisionId
+  assert.ok(live)
+  await assert.rejects(save({ stripe: { live: { clear: true } } }), /CLEAR/)
+  await save({ stripe: { live: { clear: true, clearConfirm: 'CLEAR' } } })
+  assert.equal((await settings()).stripe.live.revisionId, null)
+  assert.ok((await revisions({ id: { equals: live } })).length === 1) // revision kept for unfinished payments
+})
+
+test('validation: wrong prefix, razorpay active, bad UPI/contact URL, incomplete razorpay, incomplete Stripe', async () => {
+  await assert.rejects(save({ stripe: { test: { secretKey: 'sk_live_' + rnd() } } }), /sk_test_/)
+  await assert.rejects(save({ stripe: { test: { webhookSecret: 'nope' } } }), /whsec_/)
+  await assert.rejects(save({ activeOnlineProvider: 'razorpay' }), /not available yet/)
+  await assert.rejects(save({ upi: { upiId: 'not-a-upi-id' } }), /UPI ID/)
+  await assert.rejects(save({ upi: { enabled: true } }), /payee name/)
+  await assert.rejects(save({ contactButtonUrl: 'javascript:alert(1)' }), /https/)
+  await assert.rejects(save({ razorpay: { enabled: true } }), /Razorpay is enabled/)
+  await assert.rejects(save({ stripe: { enabled: true, mode: 'live', live: { clear: true, clearConfirm: 'CLEAR' } }, legacyEnvCheckout: false }), /not both saved/)
+  await save({ activeOnlineProvider: 'stripe', contactButtonUrl: '/contact', upi: { payeeName: 'Satsuki', upiId: 'satsuki@okaxis' } })
+})
+
+test('razorpay credentials: encrypted, masked, config only', async () => {
+  const rk = 'rzp_test_' + rnd(), rs = rnd(), rw = rnd()
+  await save({ razorpay: { mode: 'test', test: { publicKey: rk, secretKey: rs, webhookSecret: rw } } })
+  assert.equal(dbContains(rs), false); assert.equal(dbContains(rw), false)
+  const s = await settings(); assert.equal(s.razorpay.test.secretKeySet, true); assert.equal(s.razorpay.test.publicKeySet, true)
+  await save({ razorpay: { enabled: true, displayEnabled: true } }) // configured, but never executable
+  assert.equal(server.legacyStatus().ok, true)
+})
+
+test('going live needs GO LIVE and a passed connection test; mode change is audited', async () => {
+  const live = (await settings()).stripe.live
+  assert.equal(live.revisionId, null)
+  await save({ legacyEnvCheckout: false, stripe: { enabled: true, mode: 'test' } }) // cutover with complete test credentials
+  await save({ stripe: { live: { secretKey: 'sk_live_' + rnd(), webhookSecret: 'whsec_' + rnd() } } })
+  await assert.rejects(save({ stripe: { mode: 'live' } }), /GO LIVE/)
+  await assert.rejects(save({ stripe: { mode: 'live', liveConfirm: 'GO LIVE' } }), /connection test/)
+  const id = (await settings()).stripe.live.revisionId
+  await (p as any).update({ collection: 'payment-credentials', id, overrideAccess: true, data: { verifiedAt: new Date().toISOString(), lastTestOk: true } })
+  await save({ stripe: { mode: 'live', liveConfirm: 'GO LIVE' } })
+  assert.equal((await settings()).stripe.mode, 'live')
+  assert.equal((await settings()).stripe.liveConfirm || '', '') // confirmation never persists
+  await save({ stripe: { mode: 'test' } })
+})
+
+// ---------- checkout gate ----------
+test('gate: ready Stripe passes; master OFF, all methods OFF, unselectable or forged methods fail with zero side effects', async () => {
+  const f = await h.product(5)
+  const before = await orderCount()
+  const g = await checkoutGate(p, 'stripe'); assert.ok(g.ok); if (g.ok) assert.equal(g.mode, 'test')
+  assert.ok((await checkoutGate(p, undefined)).ok)
+
+  const attempt = async (method: any) => {
+    const res = await checkout(new Request('http://localhost/store/checkout', { method: 'POST', body: JSON.stringify({ method, items: [{ id: f.prod.id, variantId: f.prod.variants[0].id, quantity: 1 }] }) }))
+    return { status: res.status, body: await res.json() as any }
+  }
+  for (const [method, status, code] of [['razorpay', 409, 'method_unavailable'], ['upi_qr', 409, 'method_unavailable'], ['bogus', 400, 'invalid_method'], [{ x: 1 }, 400, 'invalid_method']] as const) {
+    const r = await attempt(method); assert.equal(r.status, status); assert.equal(r.body.code, code)
+  }
+  await save({ paymentsEnabled: false })
+  for (const method of ['stripe', undefined, 'razorpay']) {
+    const r = await attempt(method)
+    assert.equal(r.status, 503); assert.equal(r.body.code, 'checkout_unavailable')
+    assert.equal(r.body.unavailable.heading, 'Checkout temporarily unavailable')
+    assert.equal(r.body.unavailable.contact.url, '/contact')
+  }
+  await save({ paymentsEnabled: true, stripe: { enabled: false } })
+  assert.equal((await attempt('stripe')).status, 503)
+  assert.equal(await orderCount(), before) // no order created
+  assert.equal(await f.stockNow(), 5) // no stock held
+  await save({ stripe: { enabled: true } }) // re-enable: saved credentials and preferences were preserved
+  assert.ok((await checkoutGate(p, 'stripe')).ok)
+})
+
+test('gate: custom unavailable wording; missing credentials fail closed', async () => {
+  await save({ paymentsEnabled: false, unavailableHeading: 'Closed for now', unavailableMessage: 'Back Monday.', showContactButton: false })
+  const r = await checkoutGate(p, 'stripe')
+  assert.ok(!r.ok && r.status === 503 && r.body.unavailable?.heading === 'Closed for now' && r.body.unavailable.contact === null)
+  await save({ paymentsEnabled: true, showContactButton: true, unavailableHeading: '', unavailableMessage: '' })
+  await save({ stripe: { test: { clear: true, clearConfirm: 'CLEAR' }, enabled: false } })
+  assert.ok(!(await checkoutGate(p, 'stripe')).ok)
+  await save({ stripe: { enabled: true, test: { secretKey: SK_A, webhookSecret: WH_A } } })
+  assert.ok((await checkoutGate(p, 'stripe')).ok)
+})
+
+test('public payment-methods endpoint: safe fields only and no side effects', async () => {
+  await save({ upi: { displayEnabled: true, enabled: true } })
+  const before = await orderCount()
+  const body = await (await methods()).json() as any
+  assert.deepEqual(body.methods.map((m: any) => m.id), ['upi_qr', 'stripe']) // razorpay is not shown (display off)
+  assert.equal(body.methods[0].state, 'coming_soon')
+  assert.equal(body.defaultMethod, 'stripe')
+  const text = JSON.stringify(body)
+  for (const bad of [SK_A, WH_A, 'satsuki@okaxis', 'revision', 'Satsuki']) assert.ok(!text.includes(bad), bad)
+  assert.equal(await orderCount(), before)
+  await save({ upi: { displayEnabled: false, enabled: false } })
+})
+
+// ---------- historical routing, rotation, webhooks ----------
+test('orders keep their own credentials across rotation; same account follows the newest key; other account never used', async () => {
+  const revA = (await settings()).stripe.test.revisionId
+  REV_A = revA
+  const { o } = await order({ paymentRevision: revA, paymentMode: 'test', paymentProvider: 'stripe' })
+  await save({ stripe: { test: { secretKey: SK_B, webhookSecret: WH_B } } })
+  const revB = (await settings()).stripe.test.revisionId
+  REV_B = revB
+  assert.notEqual(revA, revB)
+  assert.equal((await revisions({ id: { equals: revA } }))[0].status, 'superseded')
+  // account unknown on both: exact revision only
+  assert.equal((await server.resolveOrderCredentials(p, o))?.secretKey, SK_A)
+  // same account on both: the newest key of that account serves the old order
+  for (const id of [revA, revB]) await (p as any).update({ collection: 'payment-credentials', id, overrideAccess: true, data: { accountId: 'acct_same' } })
+  assert.equal((await server.resolveOrderCredentials(p, o))?.secretKey, SK_B)
+  // different account: old order stays on its own account
+  await (p as any).update({ collection: 'payment-credentials', id: revB, overrideAccess: true, data: { accountId: 'acct_other' } })
+  assert.equal((await server.resolveOrderCredentials(p, o))?.secretKey, SK_A)
+  // retired revision: nothing resolves
+  await (p as any).update({ collection: 'payment-credentials', id: revA, overrideAccess: true, data: { status: 'retired' } })
+  assert.equal(await server.resolveOrderCredentials(p, o), null)
+  await (p as any).update({ collection: 'payment-credentials', id: revA, overrideAccess: true, data: { status: 'superseded' } })
+})
+
+test('order provider, mode and revision are immutable once set', async () => {
+  const revA = (await revisions())[0].id
+  const { o } = await order({ paymentRevision: revA, paymentMode: 'test', paymentProvider: 'stripe' })
+  await p.update({ collection: 'orders', id: o.id, data: { paymentRevision: 12345, paymentMode: 'live' } as any, context: { stockHandled: true } })
+  const r: any = await h.read(o.id)
+  assert.equal(r.paymentRevision, revA); assert.equal(r.paymentMode, 'test')
+})
+
+test('webhook: verified per revision; wrong secret, wrong account, wrong mode rejected; master OFF does not stop it', async () => {
+  const revA = REV_A, revB = REV_B
+  // A is account acct_same (set earlier), B is acct_other
+  await (p as any).update({ collection: 'payment-credentials', id: revA, overrideAccess: true, data: { accountId: 'acct_same' } })
+  const one = await order({ paymentRevision: revA, paymentMode: 'test', paymentProvider: 'stripe' })
+  assert.equal(await send('whsec_' + rnd(), session(one.o)), 400) // unknown secret
+  assert.equal(await send(WH_B, session(one.o)), 400) // verifies, but belongs to another account
+  assert.equal(await send(LEGACY_WH, session(one.o)), 400) // legacy env secret can not touch a revision order
+  assert.equal(await send(WH_A, session(one.o), { livemode: true }), 400) // live event on a test secret
+  assert.equal(await status(one.o.id), 'awaiting_payment')
+  await save({ paymentsEnabled: false }) // shutdown must not stop webhooks
+  assert.equal(await send(WH_A, session(one.o)), 200)
+  assert.equal(await status(one.o.id), 'paid')
+  assert.equal(await send(WH_A, session(one.o)), 200) // duplicate delivery is harmless
+  await save({ paymentsEnabled: true })
+  // same account, rotated key: the new signing secret is accepted for the older order
+  await (p as any).update({ collection: 'payment-credentials', id: revB, overrideAccess: true, data: { accountId: 'acct_same' } })
+  const two = await order({ paymentRevision: revA, paymentMode: 'test', paymentProvider: 'stripe' })
+  assert.equal(await send(WH_B, session(two.o)), 200)
+  assert.equal(await status(two.o.id), 'paid')
+})
+
+test('legacy orders (no revision) keep working through the environment credentials only', async () => {
+  const { o } = await order()
+  assert.equal((await server.resolveOrderCredentials(p, o))?.secretKey, LEGACY_SK)
+  assert.equal(await server.resolveOrderCredentials(p, { ...o, stripeSessionId: 'cs_live_x' }), null) // never across test/live
+  assert.equal(await send(LEGACY_WH, session(o)), 200)
+  assert.equal(await status(o.id), 'paid')
+})
+
+test('expiry keeps working with checkout shut down and uses each order credentials; unresolved credentials are reported', async () => {
+  await save({ paymentsEnabled: false })
+  const { f, o } = await order({ expiresAt: new Date(Date.now() - 1000).toISOString() })
+  const fake = fakeStripe(o)
+  assert.equal((await expireStaleOrders(p, async () => null)).failed >= 1, true)
+  assert.equal(await f.stockNow(), 8) // credentials missing: the hold is kept, never released blindly
+  assert.equal((await expireStaleOrders(p, async () => fake)).expired >= 1, true)
+  assert.equal(await f.stockNow(), 10)
+  await save({ paymentsEnabled: true })
+})
+
+// ---------- migration ----------
+test('ENV import is idempotent, non-destructive, never prints secrets; backfill maps only provable orders', async () => {
+  // Fresh store state: clear CMS test credentials first so the import has an empty target.
+  await save({ stripe: { test: { clear: true, clearConfirm: 'CLEAR' }, enabled: false }, legacyEnvCheckout: true })
+  const legacyOrders = [await order(), await order({ stripeSessionId: 'cs_live_' + rnd() }), await order({ stripeSessionId: 'cs_' + rnd() })]
+  const r1 = await importLegacyStripeEnv(p, { backfill: true })
+  assert.equal(r1.imported, true); assert.equal(r1.mode, 'test')
+  assert.ok(!JSON.stringify(r1).includes(LEGACY_SK) && !JSON.stringify(r1).includes(LEGACY_WH))
+  assert.equal(dbContains(LEGACY_SK), false)
+  const imported = await revisions({ source: { equals: 'env_import' } })
+  assert.equal(imported.length, 1)
+  const [a, b, c] = await Promise.all(legacyOrders.map((x) => h.read(x.o.id) as any))
+  assert.equal(a.paymentRevision, imported[0].id); assert.equal(a.paymentMode, 'test')
+  assert.equal(b.paymentRevision ?? null, null); assert.equal(b.needsReview, true) // live session vs test env key: flagged, untouched
+  assert.equal(c.paymentRevision ?? null, null); assert.equal(c.needsReview, true) // unprovable mode: flagged
+  const r2 = await importLegacyStripeEnv(p, { backfill: true })
+  assert.equal(r2.imported, false); assert.match(r2.skippedReason || '', /not empty/)
+  assert.equal((await revisions({ source: { equals: 'env_import' } })).length, 1)
+  assert.equal(((await h.read(b.id)) as any).reviewNote, b.reviewNote) // flagged once, not repeated
+  const r3 = await importLegacyStripeEnv(p, { cutover: true })
+  assert.equal(r3.cutover, true)
+  assert.equal((await settings()).legacyEnvCheckout, false)
+  await save({ stripe: { enabled: true } })
+})
+
+test('audit log records switch changes, rotations and clears without any secret', async () => {
+  const { docs } = await (p as any).find({ collection: 'payment-audit', depth: 0, limit: 200, overrideAccess: true })
+  const text = JSON.stringify(docs)
+  assert.ok(docs.some((d: any) => /Master payment switch/.test(d.summary)))
+  assert.ok(docs.some((d: any) => d.action === 'credentials_rotated'))
+  assert.ok(docs.some((d: any) => d.action === 'credentials_cleared'))
+  for (const bad of [SK_A, SK_B, WH_A, WH_B, LEGACY_SK, LEGACY_WH]) assert.ok(!text.includes(bad))
+})

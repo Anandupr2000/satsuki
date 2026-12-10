@@ -76,6 +76,8 @@ export interface Config {
     customers: Customer;
     'email-log': EmailLog;
     'account-setup-tokens': AccountSetupToken;
+    'payment-credentials': PaymentCredential;
+    'payment-audit': PaymentAudit;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -91,6 +93,8 @@ export interface Config {
     customers: CustomersSelect<false> | CustomersSelect<true>;
     'email-log': EmailLogSelect<false> | EmailLogSelect<true>;
     'account-setup-tokens': AccountSetupTokensSelect<false> | AccountSetupTokensSelect<true>;
+    'payment-credentials': PaymentCredentialsSelect<false> | PaymentCredentialsSelect<true>;
+    'payment-audit': PaymentAuditSelect<false> | PaymentAuditSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -105,12 +109,14 @@ export interface Config {
     'home-page': HomePage;
     'email-settings': EmailSetting;
     'account-settings': AccountSetting;
+    'payment-settings': PaymentSetting;
   };
   globalsSelect: {
     'site-settings': SiteSettingsSelect<false> | SiteSettingsSelect<true>;
     'home-page': HomePageSelect<false> | HomePageSelect<true>;
     'email-settings': EmailSettingsSelect<false> | EmailSettingsSelect<true>;
     'account-settings': AccountSettingsSelect<false> | AccountSettingsSelect<true>;
+    'payment-settings': PaymentSettingsSelect<false> | PaymentSettingsSelect<true>;
   };
   locale: null;
   widgets: {
@@ -382,6 +388,18 @@ export interface Order {
   trackingNumber?: string | null;
   paymentMethod?: ('stripe' | 'razorpay' | 'upi_qr') | null;
   /**
+   * Fixed when the payment started. Used to route this order to the right provider account.
+   */
+  paymentProvider?: ('stripe' | 'razorpay' | 'upi_qr') | null;
+  /**
+   * Fixed when the payment started (test or live).
+   */
+  paymentMode?: ('test' | 'live') | null;
+  /**
+   * Credential revision this payment started with (not a secret). Empty on orders from before payment settings moved to the CMS.
+   */
+  paymentRevision?: number | null;
+  /**
    * Amount received, in ₹
    */
   amountPaid?: number | null;
@@ -545,6 +563,66 @@ export interface AccountSetupToken {
   createdAt: string;
 }
 /**
+ * History of saved payment credentials. Secrets are never shown. Kept so unfinished payments can still be completed after a change.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payment-credentials".
+ */
+export interface PaymentCredential {
+  id: number;
+  provider: 'stripe' | 'razorpay';
+  mode: 'test' | 'live';
+  status: 'current' | 'superseded' | 'retired';
+  source?: ('cms' | 'env_import') | null;
+  /**
+   * Razorpay Key ID (not secret).
+   */
+  publicKey?: string | null;
+  secretKeyEnc?: string | null;
+  webhookSecretEnc?: string | null;
+  /**
+   * Last characters of the key, to tell revisions apart.
+   */
+  keyHint?: string | null;
+  /**
+   * Provider account ID learned from a successful connection test. Used to tell key rotation from an account change.
+   */
+  accountId?: string | null;
+  verifiedAt?: string | null;
+  lastTestAt?: string | null;
+  lastTestOk?: boolean | null;
+  lastTestMessage?: string | null;
+  createdByEmail?: string | null;
+  supersededAt?: string | null;
+  retiredAt?: string | null;
+  retiredByEmail?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Change log for payment settings. No secrets are recorded.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payment-audit".
+ */
+export interface PaymentAudit {
+  id: number;
+  action: string;
+  actor?: string | null;
+  summary: string;
+  details?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
@@ -599,6 +677,14 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'account-setup-tokens';
         value: number | AccountSetupToken;
+      } | null)
+    | ({
+        relationTo: 'payment-credentials';
+        value: number | PaymentCredential;
+      } | null)
+    | ({
+        relationTo: 'payment-audit';
+        value: number | PaymentAudit;
       } | null);
   globalSlug?: string | null;
   user:
@@ -790,6 +876,9 @@ export interface OrdersSelect<T extends boolean = true> {
       };
   trackingNumber?: T;
   paymentMethod?: T;
+  paymentProvider?: T;
+  paymentMode?: T;
+  paymentRevision?: T;
   amountPaid?: T;
   paidAt?: T;
   stripeSessionId?: T;
@@ -886,6 +975,43 @@ export interface AccountSetupTokensSelect<T extends boolean = true> {
   expiresAt?: T;
   consumedAt?: T;
   revokedAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payment-credentials_select".
+ */
+export interface PaymentCredentialsSelect<T extends boolean = true> {
+  provider?: T;
+  mode?: T;
+  status?: T;
+  source?: T;
+  publicKey?: T;
+  secretKeyEnc?: T;
+  webhookSecretEnc?: T;
+  keyHint?: T;
+  accountId?: T;
+  verifiedAt?: T;
+  lastTestAt?: T;
+  lastTestOk?: T;
+  lastTestMessage?: T;
+  createdByEmail?: T;
+  supersededAt?: T;
+  retiredAt?: T;
+  retiredByEmail?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payment-audit_select".
+ */
+export interface PaymentAuditSelect<T extends boolean = true> {
+  action?: T;
+  actor?: T;
+  summary?: T;
+  details?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -1286,6 +1412,221 @@ export interface AccountSetting {
   createdAt?: string | null;
 }
 /**
+ * Payment gateways and checkout. Administrators only. Secrets are encrypted and never shown again after saving.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payment-settings".
+ */
+export interface PaymentSetting {
+  id: number;
+  /**
+   * GLOBAL SHUTDOWN. When off, no new checkout can start, whatever each method below says. Your saved settings and credentials are kept; existing unfinished payments, webhooks, expiry and tracking keep working.
+   */
+  paymentsEnabled?: boolean | null;
+  /**
+   * Only one online gateway is active. The store never switches gateway by itself.
+   */
+  activeOnlineProvider?: ('stripe' | 'razorpay') | null;
+  /**
+   * Migration switch. Save your Stripe credentials below (or run npm run payments:import-env), then untick this. After that, environment keys are never used for new checkouts.
+   */
+  legacyEnvCheckout?: boolean | null;
+  unavailableHeading?: string | null;
+  unavailableMessage?: string | null;
+  showContactButton?: boolean | null;
+  contactButtonLabel?: string | null;
+  /**
+   * A path on this site (/…) or an https:// address. Leave blank to use the contact link from Account settings.
+   */
+  contactButtonUrl?: string | null;
+  checkoutText?: {
+    legend?: string | null;
+    comingSoon?: string | null;
+    previewNote?: string | null;
+    loading?: string | null;
+    loadFailed?: string | null;
+    methodChanged?: string | null;
+  };
+  stripe?: {
+    enabled?: boolean | null;
+    displayEnabled?: boolean | null;
+    label?: string | null;
+    description?: string | null;
+    /**
+     * Direct UPI QR is first by default.
+     */
+    order?: number | null;
+    mode?: ('test' | 'live') | null;
+    /**
+     * Needed when switching to live mode or turning live checkout on. The live credentials must pass a connection test first.
+     */
+    liveConfirm?: string | null;
+    test?: {
+      /**
+       * Stripe test key. Leave blank to keep the saved one.
+       */
+      secretKey?: string | null;
+      /**
+       * Shows whether a value is saved. The value itself is never shown.
+       */
+      secretKeySet?: boolean | null;
+      /**
+       * Starts with whsec_. From the webhook endpoint in your Stripe dashboard. Leave blank to keep the saved one.
+       */
+      webhookSecret?: string | null;
+      /**
+       * Shows whether a value is saved. The value itself is never shown.
+       */
+      webhookSecretSet?: boolean | null;
+      /**
+       * Which saved credential revision new checkouts use. Set by the server.
+       */
+      revisionId?: number | null;
+      /**
+       * Stops using them. Older revisions are kept for unfinished payments.
+       */
+      clear?: boolean | null;
+      clearConfirm?: string | null;
+    };
+    live?: {
+      /**
+       * Stripe live key. Leave blank to keep the saved one.
+       */
+      secretKey?: string | null;
+      /**
+       * Shows whether a value is saved. The value itself is never shown.
+       */
+      secretKeySet?: boolean | null;
+      /**
+       * Starts with whsec_. From the webhook endpoint in your Stripe dashboard. Leave blank to keep the saved one.
+       */
+      webhookSecret?: string | null;
+      /**
+       * Shows whether a value is saved. The value itself is never shown.
+       */
+      webhookSecretSet?: boolean | null;
+      /**
+       * Which saved credential revision new checkouts use. Set by the server.
+       */
+      revisionId?: number | null;
+      /**
+       * Stops using them. Older revisions are kept for unfinished payments.
+       */
+      clear?: boolean | null;
+      clearConfirm?: string | null;
+    };
+  };
+  /**
+   * Configuration and credential checks only. Razorpay cannot take payments in this version.
+   */
+  razorpay?: {
+    enabled?: boolean | null;
+    displayEnabled?: boolean | null;
+    label?: string | null;
+    description?: string | null;
+    /**
+     * Direct UPI QR is first by default.
+     */
+    order?: number | null;
+    mode?: ('test' | 'live') | null;
+    test?: {
+      /**
+       * Starts with rzp_test_. Not secret.
+       */
+      publicKey?: string | null;
+      /**
+       * Shows whether a value is saved. The value itself is never shown.
+       */
+      publicKeySet?: boolean | null;
+      /**
+       * Razorpay test key. Leave blank to keep the saved one.
+       */
+      secretKey?: string | null;
+      /**
+       * Shows whether a value is saved. The value itself is never shown.
+       */
+      secretKeySet?: boolean | null;
+      /**
+       * Set in the Razorpay dashboard. Leave blank to keep the saved one.
+       */
+      webhookSecret?: string | null;
+      /**
+       * Shows whether a value is saved. The value itself is never shown.
+       */
+      webhookSecretSet?: boolean | null;
+      /**
+       * Which saved credential revision new checkouts use. Set by the server.
+       */
+      revisionId?: number | null;
+      /**
+       * Stops using them. Older revisions are kept for unfinished payments.
+       */
+      clear?: boolean | null;
+      clearConfirm?: string | null;
+    };
+    live?: {
+      /**
+       * Starts with rzp_live_. Not secret.
+       */
+      publicKey?: string | null;
+      /**
+       * Shows whether a value is saved. The value itself is never shown.
+       */
+      publicKeySet?: boolean | null;
+      /**
+       * Razorpay live key. Leave blank to keep the saved one.
+       */
+      secretKey?: string | null;
+      /**
+       * Shows whether a value is saved. The value itself is never shown.
+       */
+      secretKeySet?: boolean | null;
+      /**
+       * Set in the Razorpay dashboard. Leave blank to keep the saved one.
+       */
+      webhookSecret?: string | null;
+      /**
+       * Shows whether a value is saved. The value itself is never shown.
+       */
+      webhookSecretSet?: boolean | null;
+      /**
+       * Which saved credential revision new checkouts use. Set by the server.
+       */
+      revisionId?: number | null;
+      /**
+       * Stops using them. Older revisions are kept for unfinished payments.
+       */
+      clear?: boolean | null;
+      clearConfirm?: string | null;
+    };
+  };
+  /**
+   * Configuration and preview only. A QR is never shown to shoppers and no order is created for this method yet.
+   */
+  upi?: {
+    enabled?: boolean | null;
+    displayEnabled?: boolean | null;
+    label?: string | null;
+    description?: string | null;
+    /**
+     * Direct UPI QR is first by default.
+     */
+    order?: number | null;
+    payeeName?: string | null;
+    /**
+     * For example name@bank.
+     */
+    upiId?: string | null;
+    /**
+     * PNG, JPEG or WebP. A screenshot or QR never proves a payment.
+     */
+    qrImage?: (number | null) | Media;
+    instructions?: string | null;
+  };
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "site-settings_select".
  */
@@ -1606,6 +1947,115 @@ export interface AccountSettingsSelect<T extends boolean = true> {
         cancelledLine?: T;
         endedLine?: T;
         retryLine?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payment-settings_select".
+ */
+export interface PaymentSettingsSelect<T extends boolean = true> {
+  paymentsEnabled?: T;
+  activeOnlineProvider?: T;
+  legacyEnvCheckout?: T;
+  unavailableHeading?: T;
+  unavailableMessage?: T;
+  showContactButton?: T;
+  contactButtonLabel?: T;
+  contactButtonUrl?: T;
+  checkoutText?:
+    | T
+    | {
+        legend?: T;
+        comingSoon?: T;
+        previewNote?: T;
+        loading?: T;
+        loadFailed?: T;
+        methodChanged?: T;
+      };
+  stripe?:
+    | T
+    | {
+        enabled?: T;
+        displayEnabled?: T;
+        label?: T;
+        description?: T;
+        order?: T;
+        mode?: T;
+        liveConfirm?: T;
+        test?:
+          | T
+          | {
+              secretKey?: T;
+              secretKeySet?: T;
+              webhookSecret?: T;
+              webhookSecretSet?: T;
+              revisionId?: T;
+              clear?: T;
+              clearConfirm?: T;
+            };
+        live?:
+          | T
+          | {
+              secretKey?: T;
+              secretKeySet?: T;
+              webhookSecret?: T;
+              webhookSecretSet?: T;
+              revisionId?: T;
+              clear?: T;
+              clearConfirm?: T;
+            };
+      };
+  razorpay?:
+    | T
+    | {
+        enabled?: T;
+        displayEnabled?: T;
+        label?: T;
+        description?: T;
+        order?: T;
+        mode?: T;
+        test?:
+          | T
+          | {
+              publicKey?: T;
+              publicKeySet?: T;
+              secretKey?: T;
+              secretKeySet?: T;
+              webhookSecret?: T;
+              webhookSecretSet?: T;
+              revisionId?: T;
+              clear?: T;
+              clearConfirm?: T;
+            };
+        live?:
+          | T
+          | {
+              publicKey?: T;
+              publicKeySet?: T;
+              secretKey?: T;
+              secretKeySet?: T;
+              webhookSecret?: T;
+              webhookSecretSet?: T;
+              revisionId?: T;
+              clear?: T;
+              clearConfirm?: T;
+            };
+      };
+  upi?:
+    | T
+    | {
+        enabled?: T;
+        displayEnabled?: T;
+        label?: T;
+        description?: T;
+        order?: T;
+        payeeName?: T;
+        upiId?: T;
+        qrImage?: T;
+        instructions?: T;
       };
   updatedAt?: T;
   createdAt?: T;

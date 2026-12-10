@@ -143,6 +143,17 @@ export const Orders: CollectionConfig = {
             { label: 'UPI QR', value: 'upi_qr' },
           ],
         },
+        {
+          name: 'paymentProvider', access: { read: staffField }, type: 'select',
+          options: [{ label: 'Stripe', value: 'stripe' }, { label: 'Razorpay', value: 'razorpay' }, { label: 'UPI QR', value: 'upi_qr' }],
+          admin: { readOnly: true, description: 'Fixed when the payment started. Used to route this order to the right provider account.' },
+        },
+        {
+          name: 'paymentMode', access: { read: staffField }, type: 'select',
+          options: [{ label: 'Test', value: 'test' }, { label: 'Live', value: 'live' }],
+          admin: { readOnly: true, description: 'Fixed when the payment started (test or live).' },
+        },
+        { name: 'paymentRevision', access: { read: staffField }, type: 'number', admin: { readOnly: true, description: 'Credential revision this payment started with (not a secret). Empty on orders from before payment settings moved to the CMS.' } },
         { name: 'amountPaid', access: { read: staffField }, type: 'number', admin: { readOnly: true, description: 'Amount received, in ₹' } },
         { name: 'paidAt', access: { read: staffField }, type: 'date', admin: { readOnly: true } },
         { name: 'stripeSessionId', access: { read: staffField }, type: 'text', unique: true, index: true, admin: { readOnly: true } },

@@ -1,13 +1,12 @@
-import Stripe from 'stripe'
 import { getPayload } from 'payload'
 import config from '../payload.config'
 import { expireStaleOrders } from '../lib/orderFlow'
+import { stripeForOrder } from '../lib/payments/server'
 
-const key = process.env.STRIPE_SECRET_KEY
-if (!key) throw new Error('STRIPE_SECRET_KEY is required for Stripe expiry')
+// Each order is checked with the credentials it was started with (see lib/payments/server.ts). Needs no STRIPE_* variable.
 const payload = await getPayload({ config })
 try {
-  const result = await expireStaleOrders(payload, new Stripe(key))
+  const result = await expireStaleOrders(payload, (order) => stripeForOrder(payload, order))
   console.log(result)
   if (result.failed) process.exitCode = 1
 } finally {

@@ -5,13 +5,16 @@ import { getCustomer } from '@/lib/customer'
 import { mergeLines, releaseOrderStock, reserveAndCreateOrder } from '@/lib/inventory'
 import { expireStaleOrders, holdMinutes, newOrderNumber } from '@/lib/orderFlow'
 import { pendingCookie } from '@/lib/pendingOrders'
+import { checkoutGate } from '@/lib/payments/checkout'
+import { stripeForOrder } from '@/lib/payments/server'
 
 export async function POST(req: Request) {
-  if (!process.env.STRIPE_SECRET_KEY) {
-    return NextResponse.json({ message: 'Payments are not configured yet.' }, { status: 500 })
-  }
-  const stripe = new Stripe(process.env.STRIPE_SECRET_KEY)
-  const body = (await req.json().catch(() => ({}))) as { items?: { id: number; variantId?: string; quantity: number }[]; createAccount?: unknown }
+  const body = (await req.json().catch(() => ({}))) as { items?: { id: number; variantId?: string; quantity: number }[]; createAccount?: unknown; method?: unknown }
+  const payload = await getPayloadClient()
+  // PAY-01 gate: master switch, readiness and the chosen method are checked FIRST, before any order, stock hold or provider call.
+  const gate = await checkoutGate(payload, body?.method)
+  if (!gate.ok) return NextResponse.json(gate.body, { status: gate.status, headers: { 'Cache-Control': 'no-store' } })
+  const { stripe } = gate
   if (!Array.isArray(body.items) || body.items.length === 0) {
     return NextResponse.json({ message: 'Your bag is empty.' }, { status: 400 })
   }
@@ -20,8 +23,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ message: 'An item in your bag is no longer available.' }, { status: 400 })
   }
 
-  const payload = await getPayloadClient()
-
   // Read before any stock is taken, so a failure here can never leave stock held.
   // A logged-in shopper's account is linked to the order once the payment is confirmed (webhook).
   const customer = await getCustomer()
@@ -29,7 +30,7 @@ export async function POST(req: Request) {
   const wantsAccount = body.createAccount === true && !customer
 
   // Give back stock held by abandoned checkouts before checking availability. Never blocks the shopper.
-  await expireStaleOrders(payload, stripe, 10).catch(() => undefined)
+  await expireStaleOrders(payload, (o) => stripeForOrder(payload, o), 10).catch(() => undefined)
 
   // Photos for the payment page (display only; prices and stock are re-read inside the reservation).
   const display = await payload.find({
@@ -47,6 +48,10 @@ export async function POST(req: Request) {
     orderNumber: newOrderNumber(),
     status: 'awaiting_payment',
     paymentMethod: 'stripe',
+    // Immutable: which provider, mode and credential revision this payment started with (before any session exists).
+    paymentProvider: 'stripe',
+    paymentMode: gate.mode,
+    ...(gate.revisionId != null ? { paymentRevision: gate.revisionId } : {}),
     items,
     total,
     stockReserved: true,

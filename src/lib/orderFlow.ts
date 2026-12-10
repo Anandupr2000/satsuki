@@ -93,7 +93,11 @@ export async function manualConfirmation(payload: Payload, order: any, req: any)
 }
 
 // Do not release a hold while Stripe still accepts payment or a delayed method is pending.
-export async function expireStaleOrders(payload: Payload, stripe: Stripe, limit = 100) {
+// One Stripe client for every order (tests, simple callers) or a resolver that picks the credentials of each order's
+// own provider/mode/account. The resolver form is what the app uses, so a settings change never reroutes old orders.
+export type StripeSource = Stripe | ((order: any) => Promise<Stripe | null>)
+
+export async function expireStaleOrders(payload: Payload, source: StripeSource, limit = 100) {
   const { docs } = await payload.find({ collection: 'orders', depth: 0, limit, sort: 'expiresAt',
     where: { and: [{ status: { equals: 'awaiting_payment' } }, { stockReserved: { equals: true } },
       { paymentMethod: { equals: 'stripe' } }, { expiresAt: { less_than_equal: new Date().toISOString() } }] } })
@@ -101,6 +105,8 @@ export async function expireStaleOrders(payload: Payload, stripe: Stripe, limit 
   for (const order of docs) {
     try {
       if (order.stripeSessionId) {
+        const stripe = typeof source === 'function' ? await source(order) : source
+        if (!stripe) throw new Error('No payment credentials available for this order')
         let session = await stripe.checkout.sessions.retrieve(order.stripeSessionId)
         if (!matches(order, session) || session.payment_status !== 'unpaid') continue
         if (session.status === 'open') session = await stripe.checkout.sessions.expire(session.id)

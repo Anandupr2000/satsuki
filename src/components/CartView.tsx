@@ -4,12 +4,15 @@ import { useState } from 'react'
 import { useCart } from './CartProvider'
 import { useSite } from './SiteProvider'
 import { inr } from '@/lib/format'
+import { PAYMENT_DEFAULTS } from '@/lib/payments/model'
+import { CheckoutUnavailable, PaymentMethods, usePaymentOptions } from './PaymentMethods'
 
 export function CartView() {
   const { items, subtotal, setQty, remove } = useCart()
   const { text } = useSite()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const pay = usePaymentOptions()
 
   async function checkout() {
     setBusy(true)
@@ -18,9 +21,18 @@ export function CartView() {
       const res = await fetch('/store/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ items: items.map((i) => ({ id: i.id, variantId: i.variantId, quantity: i.quantity })) }),
+        // The chosen method is sent so the server can refuse it (never silently swap it) if it is no longer available.
+        body: JSON.stringify({ method: pay.selected, items: items.map((i) => ({ id: i.id, variantId: i.variantId, quantity: i.quantity })) }),
       })
-      const data = await res.json()
+      const data = await res.json().catch(() => ({}))
+      if (res.status === 503 || res.status === 409) {
+        // Same unavailable message as the page shows; refresh so the bag screen matches the server. The bag is kept.
+        const fresh = await pay.refresh()
+        // If the refreshed page already shows the unavailable panel, that is the message; otherwise show the server's.
+        if (res.status === 409 || fresh?.checkoutAvailable !== false) setError(data.message || 'That payment method is not available. Please choose another.')
+        setBusy(false)
+        return
+      }
       if (!res.ok || !data.url) throw new Error(data.message || 'Checkout failed')
       window.location.href = data.url
     } catch (e) {
@@ -62,7 +74,18 @@ export function CartView() {
       <aside className="summary">
         <div className="row"><span>{text.subtotalLabel}</span><strong>{inr(subtotal)}</strong></div>
         <p className="muted">{text.shippingNote}</p>
-        <button className="btn wide" onClick={checkout} disabled={busy}>
+        {!pay.view && !pay.failed && <p className="muted" role="status">{PAYMENT_DEFAULTS.checkoutText.loading}</p>}
+        {pay.failed && (
+          <p className="err" role="alert">
+            {PAYMENT_DEFAULTS.checkoutText.loadFailed} <button className="link" onClick={() => pay.refresh()}>Try again</button>
+          </p>
+        )}
+        {pay.view && !pay.view.checkoutAvailable && <CheckoutUnavailable content={pay.view.unavailable} />}
+        {pay.view && (pay.view.checkoutAvailable || pay.view.preview) && (
+          <PaymentMethods view={pay.view} selected={pay.selected} onSelect={pay.setSelected} notice={pay.notice} />
+        )}
+        {pay.view?.preview && pay.chosen && pay.chosen.state !== 'ready' && <p className="muted" role="status">{pay.view.text.previewNote}</p>}
+        <button className="btn wide" onClick={checkout} disabled={busy || !pay.canPay}>
           {busy ? text.checkoutBusy : text.checkoutButton}
         </button>
         {error && <p className="err" role="alert">{error}</p>}

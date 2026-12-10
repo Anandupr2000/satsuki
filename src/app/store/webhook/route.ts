@@ -1,21 +1,21 @@
 import { NextResponse } from 'next/server'
-import Stripe from 'stripe'
+import type Stripe from 'stripe'
 import { getPayloadClient } from '@/lib/payload'
 import { releaseOrderStock } from '@/lib/inventory'
 import { confirmPayment, findOrderForSession } from '@/lib/orderFlow'
 import { afterOrderCreated } from '@/lib/order'
+import { orderScopeAllows, verifyStripeWebhook } from '@/lib/payments/server'
 
 export async function POST(req: Request) {
-  const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || '')
   const sig = req.headers.get('stripe-signature')
   const raw = await req.text()
+  const payload = await getPayloadClient()
 
-  let event: Stripe.Event
-  try {
-    event = stripe.webhooks.constructEvent(raw, sig || '', process.env.STRIPE_WEBHOOK_SECRET || '')
-  } catch {
-    return NextResponse.json({ message: 'Invalid signature' }, { status: 400 })
-  }
+  // The signature is checked on the raw body against every non-retired signing secret. Only the verified
+  // secret says which mode/account this event belongs to; nothing in the unsigned body picks credentials.
+  const verified = await verifyStripeWebhook(payload, raw, sig).catch(() => null)
+  if (!verified) return NextResponse.json({ message: 'Invalid signature' }, { status: 400 })
+  const { event, candidate } = verified
 
   const type = event.type as string
   const handled = [
@@ -27,12 +27,20 @@ export async function POST(req: Request) {
   if (!handled.includes(type)) return NextResponse.json({ received: true })
 
   const session = event.data.object as Stripe.Checkout.Session
-  const payload = await getPayloadClient()
   const order = await findOrderForSession(payload, session)
   if (!order) {
     // Nothing to attach it to (for example a session from before orders were created first).
     console.warn(`Stripe session ${session.id} has no matching order`)
     return NextResponse.json({ received: true })
+  }
+
+  // Same provider, mode and account as the order started with (or the very same credential revision).
+  if (!(await orderScopeAllows(payload, order, candidate))) {
+    console.warn(`Stripe session ${session.id} rejected: credential scope mismatch`)
+    return NextResponse.json({ message: 'Mismatched payment account' }, { status: 400 })
+  }
+  if (typeof session.livemode === 'boolean' && session.livemode !== (candidate.mode === 'live')) {
+    return NextResponse.json({ message: 'Mismatched payment mode' }, { status: 400 })
   }
 
   if (type === 'checkout.session.completed' || type === 'checkout.session.async_payment_succeeded') {

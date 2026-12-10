@@ -10,6 +10,10 @@
     "generate:importmap": "payload generate:importmap",
     "generate:types": "payload generate:types",
     "orders:expire": "payload run src/scripts/expire-orders.ts",
+    "payments:import-env": "payload run src/scripts/import-payment-env.ts",
+    "test:orders": "node --import tsx --test tests/orders.test.mts",
+    "test:payments": "node --import tsx --test tests/payments-model.test.mts tests/payments.test.mts",
+    "test:all": "node --import tsx --test tests/",
     "seed": "payload run src/seed.ts",
     "seed:variants": "payload run src/seed-variants.ts",
     "rbac:migrate-roles": "payload run src/scripts/rbac-migrate-roles.ts",
@@ -35,7 +39,5 @@
     "typescript": "^5.7.0",
     "@types/nodemailer": "^6.4.17"
   },
-  "engines": {
-    "node": ">=20.9.0"
-  }
+  "engines": { "node": ">=20.9.0" }
 }

@@ -16,6 +16,9 @@ import { SiteSettings } from './globals/SiteSettings'
 import { Customers } from './collections/Customers'
 import { EmailLog } from './collections/EmailLog'
 import { SetupTokens } from './collections/SetupTokens'
+import { PaymentCredentials } from './collections/PaymentCredentials'
+import { PaymentAudit } from './collections/PaymentAudit'
+import { PaymentSettings } from './globals/PaymentSettings'
 import { EmailSettings } from './globals/EmailSettings'
 import { AccountSettings } from './globals/AccountSettings'
 import { secureCollections, secureGlobals } from './lib/secure'
@@ -34,8 +37,8 @@ export default buildConfig({
     importMap: { baseDir: path.resolve(dirname) },
     meta: { titleSuffix: ' — SATSUKI Admin' },
   },
-  collections: secureCollections([Users, Media, Products, Orders, Subscribers, Customers, EmailLog, SetupTokens]),
-  globals: secureGlobals([SiteSettings, HomePage, EmailSettings, AccountSettings]),
+  collections: secureCollections([Users, Media, Products, Orders, Subscribers, Customers, EmailLog, SetupTokens, PaymentCredentials, PaymentAudit]),
+  globals: secureGlobals([SiteSettings, HomePage, EmailSettings, AccountSettings, PaymentSettings]),
   editor: lexicalEditor(),
   secret,
   typescript: { outputFile: path.resolve(dirname, 'payload-types.ts') },

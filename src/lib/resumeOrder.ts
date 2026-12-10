@@ -12,10 +12,12 @@ import { sessionMatchesOrder } from './orderFlow'
 export type ResumeResult = { kind: 'open'; url: string } | { kind: 'done'; sessionId: string } | { kind: 'ended' } | { kind: 'retry' }
 
 type StripeLike = { checkout: { sessions: { retrieve(id: string): Promise<Stripe.Checkout.Session> } } }
+// A client, or a resolver that picks the credentials of the order's own provider/mode/account.
+type StripeSource = StripeLike | ((order: any) => Promise<StripeLike | null>)
 
 export async function resumePayment(
   payload: Payload,
-  stripe: StripeLike,
+  source: StripeSource,
   who: { cookieValue?: string | null; customerId?: string | number | null },
   orderNumber: string,
 ): Promise<ResumeResult> {
@@ -24,6 +26,8 @@ export async function resumePayment(
   if (!order || order.paymentMethod !== 'stripe') return { kind: 'ended' }
   if (!order.stripeSessionId) return { kind: 'retry' }
   try {
+    const stripe = typeof source === 'function' ? await source(order) : source
+    if (!stripe) return { kind: 'retry' }
     const session = await stripe.checkout.sessions.retrieve(order.stripeSessionId)
     if (!sessionMatchesOrder(order, session)) return { kind: 'ended' }
     if (session.status === 'complete') return { kind: 'done', sessionId: session.id }

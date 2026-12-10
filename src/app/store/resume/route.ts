@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server'
-import Stripe from 'stripe'
 import { getPayloadClient } from '@/lib/payload'
 import { getCustomer } from '@/lib/customer'
 import { PENDING_COOKIE, readCookie } from '@/lib/pendingOrders'
 import { resumePayment, resumeTarget } from '@/lib/resumeOrder'
+import { stripeForOrder } from '@/lib/payments/server'
 
 export const dynamic = 'force-dynamic'
 
@@ -14,15 +14,14 @@ export async function GET(req: Request) {
   const go = (path: string) => NextResponse.redirect(new URL(path, origin), 303)
 
   const orderNumber = new URL(req.url).searchParams.get('order') || ''
-  if (!/^SAT-[0-9A-Z-]{1,60}$/.test(orderNumber) || !process.env.STRIPE_SECRET_KEY) {
-    return go(process.env.STRIPE_SECRET_KEY ? '/cart?payment=ended' : '/cart?payment=retry')
-  }
+  if (!/^SAT-[0-9A-Z-]{1,60}$/.test(orderNumber)) return go('/cart?payment=ended')
   try {
     const payload = await getPayloadClient()
     const customer = await getCustomer()
     const result = await resumePayment(
       payload,
-      new Stripe(process.env.STRIPE_SECRET_KEY),
+      // The order's own credentials, even when new checkouts are switched off or the CMS selection has changed.
+      (order) => stripeForOrder(payload, order),
       { cookieValue: readCookie(req.headers.get('cookie'), PENDING_COOKIE), customerId: customer?.id ?? null },
       orderNumber,
     )

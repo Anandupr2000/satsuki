@@ -11,6 +11,7 @@ function extendOrders(orders: CollectionConfig): CollectionConfig {
     'stripeSessionId', 'stripePaymentIntentId', 'stockReserved', 'stockReleasedAt', 'expiresAt',
     'statusHistory', 'linkVersion', 'orderReceivedEmailAt',
     'accountOptIn', 'accountOptInAt', 'accountOptInHandledAt',
+    'paymentProvider', 'paymentMode', 'paymentRevision',
   ])
   function protect(fields: Field[]): Field[] {
     return fields.map((field: any) => {
@@ -66,6 +67,10 @@ function extendOrders(orders: CollectionConfig): CollectionConfig {
     const by = req?.user?.email || 'system'
     const current = originalDoc?.statusHistory || []
     data.statusHistory = current
+    // Once set, the provider/mode/credential revision of a payment can never be changed (routing safety).
+    if (operation === 'update' && originalDoc) {
+      for (const k of ['paymentProvider', 'paymentMode', 'paymentRevision']) if (originalDoc[k] != null) data[k] = originalDoc[k]
+    }
     if (operation === 'create') {
       data.statusHistory = [...current, { status: data.status || 'awaiting_payment', at: now, by: 'system' }]
     } else if (data.status && originalDoc && data.status !== originalDoc.status) {
