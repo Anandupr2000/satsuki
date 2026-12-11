@@ -111,7 +111,7 @@ export function releaseOrderStock(payload: Payload, id: number,
   data: { status: 'cancelled' | 'expired' | 'payment_failed'; needsReview?: boolean }) {
   return atomic(payload, async req => {
     const order: any = await payload.findByID({ collection: 'orders', id, depth: 0, req })
-    if (!order.stockReserved || wasPaid(order) || order.status !== 'awaiting_payment' || order.paymentMethod !== 'stripe') return false
+    if (!order.stockReserved || wasPaid(order) || order.status !== 'awaiting_payment' || !['stripe', 'upi_qr'].includes(order.paymentMethod)) return false
     await restoreOrderStock(payload, order, req)
     await payload.update({ collection: 'orders', id, req, depth: 0, context: { stockHandled: true },
       data: { ...data, stockReserved: false, stockReleasedAt: new Date().toISOString() } as any })

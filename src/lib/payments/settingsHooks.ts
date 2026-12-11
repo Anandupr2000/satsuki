@@ -3,7 +3,7 @@
 import { APIError } from 'payload'
 import {
   type CredRef, type Mode, type Provider, type Settings,
-  isAllowedQrMime, isValidUpiId, normalizeSettings, safeUrl, validateCredentialFormat,
+  isAllowedQrMime, isValidUpiId, normalizeOrder, normalizeSettings, safeUrl, validateCredentialFormat,
 } from './model'
 import { createRevision, loadRevision, recordAudit, revisionSecrets } from './server'
 
@@ -32,6 +32,14 @@ export async function paymentSettingsBeforeChange({ data, req, originalDoc }: an
   const actor: string | undefined = req.user?.email
   const audit: { action: string; summary: string; details?: Record<string, unknown> }[] = []
   const refs: Record<Provider, Record<Mode, CredRef>> = { stripe: { test: { ...prev.creds.stripe.test }, live: { ...prev.creds.stripe.live } }, razorpay: { test: { ...prev.creds.razorpay.test }, live: { ...prev.creds.razorpay.live } } }
+
+  // ---- display order: every method exactly once (drag-and-drop list) ----
+  if (Array.isArray(input.methodOrder)) {
+    const ids = input.methodOrder.map((r: any) => r?.method)
+    if (new Set(ids).size !== ids.length || ids.some((i: unknown) => !['upi_qr', 'stripe', 'razorpay'].includes(i as string)))
+      fail('Each payment method can appear only once in the order list.')
+    data.methodOrder = normalizeOrder(ids).map((method) => ({ method }))
+  }
 
   // ---- credentials: encrypt once, new revision on change, explicit confirmed clear, blank keeps ----
   for (const [provider, mode] of SETS) {
@@ -111,6 +119,7 @@ export async function paymentSettingsBeforeChange({ data, req, originalDoc }: an
 
   // ---- audit (no secrets) ----
   const diff = (name: string, a: unknown, b: unknown, fmt: (v: any) => string = String) => { if (a !== b) audit.push({ action: 'setting_changed', summary: `${name}: ${fmt(a)} → ${fmt(b)}` }) }
+  if (prev.methodOrder.join() !== final.methodOrder.join()) audit.push({ action: 'setting_changed', summary: `Checkout method order: ${prev.methodOrder.join(', ')} → ${final.methodOrder.join(', ')}` })
   diff('Master payment switch', prev.paymentsEnabled, final.paymentsEnabled, onOff)
   diff('Active online gateway', prev.activeOnlineProvider, final.activeOnlineProvider)
   diff('Legacy environment checkout', prev.legacyEnvCheckout, final.legacyEnvCheckout, onOff)

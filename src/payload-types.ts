@@ -400,6 +400,15 @@ export interface Order {
    */
   paymentRevision?: number | null;
   /**
+   * Typed by the shopper after paying by UPI QR. Check it against your bank statement (amount and reference) before marking the order Paid. A reference alone is not proof.
+   */
+  upiReference?: string | null;
+  upiReferenceAt?: string | null;
+  /**
+   * How many times the shopper submitted a reference (limited).
+   */
+  upiAttempts?: number | null;
+  /**
    * Amount received, in ₹
    */
   amountPaid?: number | null;
@@ -879,6 +888,9 @@ export interface OrdersSelect<T extends boolean = true> {
   paymentProvider?: T;
   paymentMode?: T;
   paymentRevision?: T;
+  upiReference?: T;
+  upiReferenceAt?: T;
+  upiAttempts?: T;
   amountPaid?: T;
   paidAt?: T;
   stripeSessionId?: T;
@@ -1439,6 +1451,17 @@ export interface PaymentSetting {
    * A path on this site (/…) or an https:// address. Leave blank to use the contact link from Account settings.
    */
   contactButtonUrl?: string | null;
+  upiPage?: {
+    heading?: string | null;
+    scanHelp?: string | null;
+    openAppLabel?: string | null;
+    referenceLabel?: string | null;
+    referenceHelp?: string | null;
+    submitLabel?: string | null;
+    receivedHeading?: string | null;
+    receivedBody?: string | null;
+    expiredNote?: string | null;
+  };
   checkoutText?: {
     legend?: string | null;
     comingSoon?: string | null;
@@ -1447,15 +1470,24 @@ export interface PaymentSetting {
     loadFailed?: string | null;
     methodChanged?: string | null;
   };
+  /**
+   * Drag the rows to change the order shoppers see at checkout (top = first). Each method must appear once. Use the settings below to enable or show a method.
+   */
+  methodOrder?:
+    | {
+        method: 'upi_qr' | 'stripe' | 'razorpay';
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Choose a method to see and edit its settings. Switching this does not change which methods are live.
+   */
+  configureMethod?: ('stripe' | 'razorpay' | 'upi_qr') | null;
   stripe?: {
     enabled?: boolean | null;
     displayEnabled?: boolean | null;
     label?: string | null;
     description?: string | null;
-    /**
-     * Direct UPI QR is first by default.
-     */
-    order?: number | null;
     mode?: ('test' | 'live') | null;
     /**
      * Needed when switching to live mode or turning live checkout on. The live credentials must pass a connection test first.
@@ -1524,10 +1556,6 @@ export interface PaymentSetting {
     displayEnabled?: boolean | null;
     label?: string | null;
     description?: string | null;
-    /**
-     * Direct UPI QR is first by default.
-     */
-    order?: number | null;
     mode?: ('test' | 'live') | null;
     test?: {
       /**
@@ -1601,27 +1629,31 @@ export interface PaymentSetting {
     };
   };
   /**
-   * Configuration and preview only. A QR is never shown to shoppers and no order is created for this method yet.
+   * Shoppers pay to this UPI ID by scanning a QR made for their order (exact amount and order number). Money is only recorded once your staff confirm it in the order screen.
    */
   upi?: {
     enabled?: boolean | null;
     displayEnabled?: boolean | null;
     label?: string | null;
     description?: string | null;
-    /**
-     * Direct UPI QR is first by default.
-     */
-    order?: number | null;
     payeeName?: string | null;
     /**
      * For example name@bank.
      */
     upiId?: string | null;
     /**
-     * PNG, JPEG or WebP. A screenshot or QR never proves a payment.
+     * PNG, JPEG or WebP. Not shown to shoppers: each shopper gets a QR generated for their own order. A screenshot never proves a payment.
      */
     qrImage?: (number | null) | Media;
     instructions?: string | null;
+    /**
+     * Stock is held this long after checkout. If no reference arrives, the order expires and stock is released.
+     */
+    payHoldMinutes?: number | null;
+    /**
+     * Time for your staff to check the bank statement. Use 0 to NEVER expire these orders automatically: they stay reserved until you mark them Paid or Cancel them (check the orders flagged for review every day, because stock stays held). Any other number lets the order expire after that many hours; an expired order can still be confirmed by hand later.
+     */
+    verifyHoldHours?: number | null;
   };
   updatedAt?: string | null;
   createdAt?: string | null;
@@ -1965,6 +1997,19 @@ export interface PaymentSettingsSelect<T extends boolean = true> {
   showContactButton?: T;
   contactButtonLabel?: T;
   contactButtonUrl?: T;
+  upiPage?:
+    | T
+    | {
+        heading?: T;
+        scanHelp?: T;
+        openAppLabel?: T;
+        referenceLabel?: T;
+        referenceHelp?: T;
+        submitLabel?: T;
+        receivedHeading?: T;
+        receivedBody?: T;
+        expiredNote?: T;
+      };
   checkoutText?:
     | T
     | {
@@ -1975,6 +2020,13 @@ export interface PaymentSettingsSelect<T extends boolean = true> {
         loadFailed?: T;
         methodChanged?: T;
       };
+  methodOrder?:
+    | T
+    | {
+        method?: T;
+        id?: T;
+      };
+  configureMethod?: T;
   stripe?:
     | T
     | {
@@ -1982,7 +2034,6 @@ export interface PaymentSettingsSelect<T extends boolean = true> {
         displayEnabled?: T;
         label?: T;
         description?: T;
-        order?: T;
         mode?: T;
         liveConfirm?: T;
         test?:
@@ -2015,7 +2066,6 @@ export interface PaymentSettingsSelect<T extends boolean = true> {
         displayEnabled?: T;
         label?: T;
         description?: T;
-        order?: T;
         mode?: T;
         test?:
           | T
@@ -2051,11 +2101,12 @@ export interface PaymentSettingsSelect<T extends boolean = true> {
         displayEnabled?: T;
         label?: T;
         description?: T;
-        order?: T;
         payeeName?: T;
         upiId?: T;
         qrImage?: T;
         instructions?: T;
+        payHoldMinutes?: T;
+        verifyHoldHours?: T;
       };
   updatedAt?: T;
   createdAt?: T;

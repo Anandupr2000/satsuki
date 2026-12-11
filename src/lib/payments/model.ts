@@ -11,8 +11,10 @@ export const METHOD_IDS: MethodId[] = ['upi_qr', 'stripe', 'razorpay']
 export const CAPABILITIES: Record<MethodId, { label: string; executable: boolean; kind: 'online' | 'direct' }> = {
   stripe: { label: 'Stripe', executable: true, kind: 'online' },
   razorpay: { label: 'Razorpay', executable: false, kind: 'online' },
-  upi_qr: { label: 'Direct UPI QR', executable: false, kind: 'direct' },
+  upi_qr: { label: 'Direct UPI QR', executable: true, kind: 'direct' },
 }
+
+export const DEFAULT_METHOD_ORDER: MethodId[] = ['upi_qr', 'stripe', 'razorpay']
 
 export const PAYMENT_DEFAULTS = {
   paymentsEnabled: true,
@@ -34,28 +36,54 @@ export const PAYMENT_DEFAULTS = {
     loadFailed: 'We could not check payment options. Please try again.',
     methodChanged: 'The payment method you chose is no longer available. Please choose another.',
   },
-  stripe: { enabled: true, displayEnabled: true, label: 'Card, UPI and net banking', description: 'Pay securely on Stripe.', order: 2, mode: 'test' as Mode },
-  razorpay: { enabled: false, displayEnabled: false, label: 'Razorpay', description: 'Cards, UPI and net banking through Razorpay.', order: 3, mode: 'test' as Mode },
-  upi: { enabled: false, displayEnabled: false, label: 'Pay by UPI QR', description: 'Scan a QR code with any UPI app.', order: 1, payeeName: '', upiId: '', instructions: '' },
+  stripe: { enabled: true, displayEnabled: true, label: 'Card, UPI and net banking', description: 'Pay securely on Stripe.', mode: 'test' as Mode },
+  razorpay: { enabled: false, displayEnabled: false, label: 'Razorpay', description: 'Cards, UPI and net banking through Razorpay.', mode: 'test' as Mode },
+  upi: { enabled: false, displayEnabled: false, label: 'Pay by UPI QR', description: 'Scan a QR code with any UPI app.', payeeName: '', upiId: '', instructions: '', verifyHoldHours: 24, payHoldMinutes: 30 },
+  upiPage: {
+    heading: 'Pay with UPI',
+    scanHelp: 'Scan this QR code with any UPI app. The amount and order number are already filled in.',
+    openAppLabel: 'Open my UPI app',
+    referenceLabel: 'UPI reference number (UTR)',
+    referenceHelp: 'After paying, enter the 12-digit reference shown in your UPI app under the payment details.',
+    submitLabel: 'I have paid',
+    receivedHeading: 'Payment reference received',
+    receivedBody: 'We will confirm your order once we see the payment in our bank account. This can take some time.',
+    expiredNote: 'This payment window has ended. If you already paid, contact us with your order number.',
+  },
 }
 
 export type CredRef = { revisionId: number | null; secretSet: boolean; webhookSet: boolean; publicSet: boolean }
-type MethodBase = { enabled: boolean; displayEnabled: boolean; label: string; description: string; order: number }
+type MethodBase = { enabled: boolean; displayEnabled: boolean; label: string; description: string }
 export type Settings = {
+  /** Shopper-facing order, set by dragging rows in the CMS. Always contains every method exactly once. */
+  methodOrder: MethodId[]
   paymentsEnabled: boolean
   activeOnlineProvider: Provider
   legacyEnvCheckout: boolean
   unavailable: typeof PAYMENT_DEFAULTS.unavailable
   checkoutText: typeof PAYMENT_DEFAULTS.checkoutText
+  upiPage: typeof PAYMENT_DEFAULTS.upiPage
   stripe: MethodBase & { mode: Mode }
   razorpay: MethodBase & { mode: Mode }
-  upi: MethodBase & { payeeName: string; upiId: string; instructions: string; qrImage: { id: number; url: string; mimeType: string } | null }
+  upi: MethodBase & { payeeName: string; upiId: string; instructions: string; verifyHoldHours: number; payHoldMinutes: number; qrImage: { id: number; url: string; mimeType: string } | null }
   creds: Record<Provider, Record<Mode, CredRef>>
 }
 
+const num = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) ? v : d)
 const str = (v: unknown, d: string) => (typeof v === 'string' && v.trim() ? v.trim() : d)
 const bool = (v: unknown, d: boolean) => (typeof v === 'boolean' ? v : d)
-const num = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) ? v : d)
+/** Accepts CMS array rows ({method}) or plain ids; drops unknown/duplicate entries and appends any missing method. */
+export function normalizeOrder(raw: unknown): MethodId[] {
+  const out: MethodId[] = []
+  if (Array.isArray(raw)) {
+    for (const r of raw) {
+      const id = typeof r === 'string' ? r : (r as any)?.method
+      if ((METHOD_IDS as string[]).includes(id) && !out.includes(id)) out.push(id)
+    }
+  }
+  for (const id of DEFAULT_METHOD_ORDER) if (!out.includes(id)) out.push(id)
+  return out
+}
 const mode = (v: unknown, d: Mode): Mode => (v === 'live' || v === 'test' ? v : d)
 const ref = (raw: any): CredRef => ({
   revisionId: Number.isInteger(raw?.revisionId) && raw.revisionId > 0 ? raw.revisionId : null,
@@ -72,11 +100,12 @@ export function normalizeSettings(raw: any): Settings {
     const r = raw?.[key]
     const d = D[key]
     return { enabled: bool(r?.enabled, d.enabled), displayEnabled: bool(r?.displayEnabled, d.displayEnabled), label: str(r?.label, d.label),
-      description: str(r?.description, d.description), order: num(r?.order, d.order), mode: mode(r?.mode, d.mode) }
+      description: str(r?.description, d.description), mode: mode(r?.mode, d.mode) }
   }
   const upi = raw?.upi
   const qr = upi?.qrImage && typeof upi.qrImage === 'object' ? upi.qrImage : null
   return {
+    methodOrder: normalizeOrder(raw?.methodOrder),
     paymentsEnabled: bool(raw?.paymentsEnabled, D.paymentsEnabled),
     activeOnlineProvider: raw?.activeOnlineProvider === 'razorpay' ? 'razorpay' : 'stripe',
     legacyEnvCheckout: bool(raw?.legacyEnvCheckout, D.legacyEnvCheckout),
@@ -92,12 +121,15 @@ export function normalizeSettings(raw: any): Settings {
       previewNote: str(t?.previewNote, D.checkoutText.previewNote), loading: str(t?.loading, D.checkoutText.loading),
       loadFailed: str(t?.loadFailed, D.checkoutText.loadFailed), methodChanged: str(t?.methodChanged, D.checkoutText.methodChanged),
     },
+    upiPage: Object.fromEntries(Object.entries(D.upiPage).map(([k, d]) => [k, str(raw?.upiPage?.[k], d)])) as typeof D.upiPage,
     stripe: method('stripe'),
     razorpay: method('razorpay'),
     upi: {
       enabled: bool(upi?.enabled, D.upi.enabled), displayEnabled: bool(upi?.displayEnabled, D.upi.displayEnabled),
-      label: str(upi?.label, D.upi.label), description: str(upi?.description, D.upi.description), order: num(upi?.order, D.upi.order),
+      label: str(upi?.label, D.upi.label), description: str(upi?.description, D.upi.description),
       payeeName: str(upi?.payeeName, ''), upiId: str(upi?.upiId, ''), instructions: str(upi?.instructions, ''),
+      verifyHoldHours: Math.min(720, Math.max(0, Math.round(num(upi?.verifyHoldHours, D.upi.verifyHoldHours)))), // 0 = never expire after a reference is sent
+      payHoldMinutes: Math.min(1440, Math.max(10, Math.round(num(upi?.payHoldMinutes, D.upi.payHoldMinutes)))),
       qrImage: qr && Number.isInteger(qr.id) ? { id: qr.id, url: String(qr.url || ''), mimeType: String(qr.mimeType || '') } : null,
     },
     creds: {
@@ -174,8 +206,7 @@ export function computeAvailability(s: Settings, legacy: LegacyStripe): Availabi
 }
 
 export function sortedMethodIds(s: Settings): MethodId[] {
-  const o: Record<MethodId, number> = { upi_qr: s.upi.order, stripe: s.stripe.order, razorpay: s.razorpay.order }
-  return [...METHOD_IDS].sort((a, b) => o[a] - o[b] || METHOD_IDS.indexOf(a) - METHOD_IDS.indexOf(b))
+  return [...s.methodOrder]
 }
 
 // ---------- public (shopper-facing) view ----------

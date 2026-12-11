@@ -78,7 +78,7 @@ export async function manualConfirmation(payload: Payload, order: any, req: any)
     reserved = await withStockLock(() => retakeStock(payload, order, req))
     if (!reserved) notes.push('Confirmed by hand. Stock unavailable, check fulfilment before shipping.')
   }
-  if (!order.stripePaymentIntentId && !order.paymentResponse) notes.push('Confirmed by hand. No payment-provider record on this order.')
+  if (!order.stripePaymentIntentId && !order.paymentResponse && !order.upiReference) notes.push('Confirmed by hand. No payment-provider record on this order.')
   if (order.status === 'cancelled') notes.push('Confirmed by hand after the order was cancelled.')
   const now = new Date().toISOString()
   return {
@@ -100,7 +100,7 @@ export type StripeSource = Stripe | ((order: any) => Promise<Stripe | null>)
 export async function expireStaleOrders(payload: Payload, source: StripeSource, limit = 100) {
   const { docs } = await payload.find({ collection: 'orders', depth: 0, limit, sort: 'expiresAt',
     where: { and: [{ status: { equals: 'awaiting_payment' } }, { stockReserved: { equals: true } },
-      { paymentMethod: { equals: 'stripe' } }, { expiresAt: { less_than_equal: new Date().toISOString() } }] } })
+      { paymentMethod: { in: ['stripe', 'upi_qr'] } }, { expiresAt: { less_than_equal: new Date().toISOString() } }] } })
   let expired = 0, failed = 0
   for (const order of docs) {
     try {
@@ -112,7 +112,8 @@ export async function expireStaleOrders(payload: Payload, source: StripeSource, 
         if (session.status === 'open') session = await stripe.checkout.sessions.expire(session.id)
         if (session.status !== 'expired' || session.payment_status !== 'unpaid') continue
       }
-      if (await releaseOrderStock(payload, order.id, { status: 'expired' })) expired++
+      // A UPI order that expires after the shopper submitted a reference may still have been paid: flag it for review.
+      if (await releaseOrderStock(payload, order.id, { status: 'expired', ...(order.upiReference ? { needsReview: true } : {}) })) expired++
     } catch (error) {
       failed++
       console.error('Expiry failed for order', order.id, error instanceof Error ? error.message : 'Unknown error')

@@ -115,6 +115,6 @@ export async function findUnfinishedOrders(
     orderNumber: o.orderNumber as string,
     expiresAt: new Date(o.expiresAt).toISOString(),
     secondsLeft: Math.max(0, Math.floor((new Date(o.expiresAt).getTime() - now) / 1000)),
-    resumable: o.paymentMethod === 'stripe' && Boolean(o.stripeSessionId),
+    resumable: o.paymentMethod === 'upi_qr' || (o.paymentMethod === 'stripe' && Boolean(o.stripeSessionId)),
   }))
 }

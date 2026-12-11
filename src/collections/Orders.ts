@@ -56,6 +56,14 @@ export const Orders: CollectionConfig = {
       },
     ],
     afterChange: [
+      // A UPI QR order confirmed by staff: send the usual receipt once (the durable "sent" marker prevents repeats).
+      async ({ doc, previousDoc, req }) => {
+        if (doc?.paymentMethod === 'upi_qr' && !wasPaid(previousDoc || {}) && wasPaid(doc) && doc.confirmedVia === 'manual') {
+          // Loaded on demand: lib/order reaches the Payload client, which imports this config.
+          import('../lib/order').then((m) => m.afterOrderCreated(req.payload, doc)).catch((e: unknown) => console.error('UPI receipt failed', e instanceof Error ? e.message : e))
+        }
+        return doc
+      },
       async ({ doc, previousDoc, req }) => {
         if (req.context?.stockHandled) return doc
         if (previousDoc?.stockReserved && !doc.stockReserved) {
@@ -154,6 +162,10 @@ export const Orders: CollectionConfig = {
           admin: { readOnly: true, description: 'Fixed when the payment started (test or live).' },
         },
         { name: 'paymentRevision', access: { read: staffField }, type: 'number', admin: { readOnly: true, description: 'Credential revision this payment started with (not a secret). Empty on orders from before payment settings moved to the CMS.' } },
+        { name: 'upiReference', label: 'UPI reference (UTR) from the shopper', access: { read: staffField }, type: 'text', index: true,
+          admin: { readOnly: true, description: 'Typed by the shopper after paying by UPI QR. Check it against your bank statement (amount and reference) before marking the order Paid. A reference alone is not proof.' } },
+        { name: 'upiReferenceAt', access: { read: staffField }, type: 'date', admin: { readOnly: true } },
+        { name: 'upiAttempts', access: { read: staffField }, type: 'number', defaultValue: 0, admin: { readOnly: true, description: 'How many times the shopper submitted a reference (limited).' } },
         { name: 'amountPaid', access: { read: staffField }, type: 'number', admin: { readOnly: true, description: 'Amount received, in ₹' } },
         { name: 'paidAt', access: { read: staffField }, type: 'date', admin: { readOnly: true } },
         { name: 'stripeSessionId', access: { read: staffField }, type: 'text', unique: true, index: true, admin: { readOnly: true } },

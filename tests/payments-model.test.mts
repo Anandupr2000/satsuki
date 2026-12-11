@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   PAYMENT_DEFAULTS, buildPublicView, computeAvailability, isAllowedQrMime, isValidUpiId, normalizeSettings,
-  safeUrl, sessionIdMode, sortedMethodIds, stripeKeyMode, unavailableContent, validateCredentialFormat,
+  normalizeOrder, safeUrl, sessionIdMode, sortedMethodIds, stripeKeyMode, unavailableContent, validateCredentialFormat,
 } from '../src/lib/payments/model.ts'
 
 const ref = { revisionId: 1, secretSet: true, webhookSet: true, publicSet: true }
@@ -38,14 +38,17 @@ test('no ready method: all individual switches off, or only preview-only methods
   const previewOnly = ready({
     stripe: { enabled: false },
     razorpay: { enabled: true, displayEnabled: true, test: { revisionId: 2, secretKeySet: true, webhookSecretSet: true, publicKeySet: true } },
-    upi: { enabled: true, displayEnabled: true, payeeName: 'Satsuki', upiId: 'satsuki@okbank' },
+    upi: { enabled: true, displayEnabled: true, payeeName: 'Satsuki' }, // no UPI ID yet: incomplete
   })
   const a = computeAvailability(previewOnly, NO_LEGACY)
   assert.equal(a.methods.razorpay.configured, true)
   assert.equal(a.methods.razorpay.ready, false) // configured is not executable
-  assert.equal(a.methods.upi_qr.configured, true)
+  assert.equal(a.methods.upi_qr.configured, false)
   assert.equal(a.methods.upi_qr.ready, false)
   assert.equal(a.checkoutAvailable, false)
+  const upiOnly = computeAvailability(ready({ stripe: { enabled: false }, upi: { enabled: true, displayEnabled: true, payeeName: 'Satsuki', upiId: 'satsuki@okbank' } }), NO_LEGACY)
+  assert.equal(upiOnly.methods.upi_qr.ready, true) // direct UPI QR is executable once complete
+  assert.deepEqual(upiOnly.checkoutMethods, ['upi_qr'])
 })
 
 test('an unfinished method can never replace Stripe; razorpay active leaves nothing ready', () => {
@@ -74,15 +77,15 @@ test('public view: only safe presentation data, ordering and states', () => {
   const a = computeAvailability(s, NO_LEGACY)
   const pub = buildPublicView(s, a, false, '/contact')
   assert.deepEqual(pub.methods.map((m) => m.id), ['upi_qr', 'stripe', 'razorpay'])
-  assert.deepEqual(pub.methods.map((m) => m.state), ['coming_soon', 'ready', 'coming_soon'])
-  assert.deepEqual(pub.methods.map((m) => m.selectable), [false, true, false])
-  assert.equal(pub.defaultMethod, 'stripe')
+  assert.deepEqual(pub.methods.map((m) => m.state), ['ready', 'ready', 'coming_soon'])
+  assert.deepEqual(pub.methods.map((m) => m.selectable), [true, true, false])
+  assert.equal(pub.defaultMethod, 'upi_qr') // UPI is first in the order and now ready
   const text = JSON.stringify(pub)
   for (const bad of ['Secret Payee', 'secret@okbank', 'qr.png', 'revision', 'secretKey', 'webhook', 'mode']) assert.ok(!text.includes(bad), bad)
   const prev = buildPublicView(s, a, true, '/contact')
   assert.deepEqual(prev.methods.map((m) => m.selectable), [true, true, true]) // visual selection only
-  assert.equal(prev.methods[0].qrPreviewUrl, '/api/media/file/qr.png')
-  assert.equal(prev.defaultMethod, 'stripe') // preview never makes a non-ready method the payable default
+  assert.equal(prev.methods[0].qrPreviewUrl, '/api/media/file/qr.png') // preview only; the public view above had none
+  assert.equal(prev.defaultMethod, 'upi_qr') // preview never makes a non-ready method the payable default
 })
 
 test('hidden methods are not shown; UPI becomes the default once it is ready', () => {
@@ -122,4 +125,34 @@ test('UPI id, QR type, key prefixes and session modes', () => {
 test('defaults object covers every wording key the admin shows', () => {
   for (const k of ['legend', 'comingSoon', 'previewNote', 'loading', 'loadFailed', 'methodChanged']) assert.ok((PAYMENT_DEFAULTS.checkoutText as any)[k])
   assert.ok(ref)
+})
+
+test('method order comes from the drag-and-drop list; bad rows are repaired, never lost', () => {
+  assert.deepEqual(normalizeOrder(undefined), ['upi_qr', 'stripe', 'razorpay'])
+  assert.deepEqual(normalizeOrder([{ method: 'razorpay' }, { method: 'stripe' }]), ['razorpay', 'stripe', 'upi_qr'])
+  assert.deepEqual(normalizeOrder([{ method: 'stripe' }, { method: 'stripe' }, { method: 'nope' }, 'upi_qr']), ['stripe', 'upi_qr', 'razorpay'])
+  const s = ready({ methodOrder: [{ method: 'stripe' }, { method: 'upi_qr' }, { method: 'razorpay' }], upi: { displayEnabled: true } })
+  assert.deepEqual(sortedMethodIds(s), ['stripe', 'upi_qr', 'razorpay'])
+  assert.deepEqual(buildPublicView(s, computeAvailability(s, NO_LEGACY), false, '').methods.map((m) => m.id), ['stripe', 'upi_qr'])
+})
+
+test('UPI helpers: link, UTR, details validation', async () => {
+  const { buildUpiUri, parseUtr, maskUtr, validateDetails } = await import('../src/lib/upi.ts')
+  const uri = buildUpiUri({ upiId: 'satsuki@okaxis', payeeName: 'Satsuki & Co', amount: 1499, orderNumber: 'SAT-1-ABC' })
+  assert.match(uri, /^upi:\/\/pay\?pa=satsuki%40okaxis&pn=Satsuki%20%26%20Co&am=1499\.00&cu=INR&tn=Order%20SAT-1-ABC&tr=SAT-1-ABC$/)
+  assert.equal(parseUtr('4251 8765 4321'), '425187654321'); assert.equal(parseUtr('12345'), null); assert.equal(parseUtr('12345678901a'), null); assert.equal(parseUtr(5 as any), null)
+  assert.equal(maskUtr('425187654321'), '••••••••4321')
+  const ok = validateDetails({ name: ' Asha  K ', email: 'ASHA@Example.org', phone: '+91 98765-43210', line1: '12 Lake Rd', city: 'Kochi', state: 'Kerala', postalCode: '682001' })
+  assert.ok(ok.ok && ok.value.phone === '+919876543210' && ok.value.email === 'asha@example.org' && ok.value.name === 'Asha K')
+  for (const bad of [{ phone: '12345' }, { email: 'nope' }, { postalCode: '012345' }, { name: '' }, { line1: 'x' }]) {
+    assert.equal(validateDetails({ name: 'Asha K', email: 'a@b.co', phone: '9876543210', line1: '12 Lake Rd', city: 'Kochi', state: 'Kerala', postalCode: '682001', ...bad }).ok, false)
+  }
+})
+
+test('UPI hold settings: bounds, and 0 means never expire after a reference', () => {
+  assert.equal(normalizeSettings({}).upi.verifyHoldHours, 24)
+  assert.equal(normalizeSettings({ upi: { verifyHoldHours: 0 } }).upi.verifyHoldHours, 0)
+  assert.equal(normalizeSettings({ upi: { verifyHoldHours: 9999 } }).upi.verifyHoldHours, 720)
+  assert.equal(normalizeSettings({ upi: { payHoldMinutes: 1 } }).upi.payHoldMinutes, 10)
+  assert.equal(normalizeSettings({}).upi.payHoldMinutes, 30)
 })

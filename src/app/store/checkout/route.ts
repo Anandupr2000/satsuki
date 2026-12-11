@@ -7,14 +7,15 @@ import { expireStaleOrders, holdMinutes, newOrderNumber } from '@/lib/orderFlow'
 import { pendingCookie } from '@/lib/pendingOrders'
 import { checkoutGate } from '@/lib/payments/checkout'
 import { stripeForOrder } from '@/lib/payments/server'
+import { validateDetails } from '@/lib/upi'
+import { createUpiOrder } from '@/lib/upiOrder'
 
 export async function POST(req: Request) {
-  const body = (await req.json().catch(() => ({}))) as { items?: { id: number; variantId?: string; quantity: number }[]; createAccount?: unknown; method?: unknown }
+  const body = (await req.json().catch(() => ({}))) as { items?: { id: number; variantId?: string; quantity: number }[]; createAccount?: unknown; method?: unknown; details?: unknown }
   const payload = await getPayloadClient()
   // PAY-01 gate: master switch, readiness and the chosen method are checked FIRST, before any order, stock hold or provider call.
   const gate = await checkoutGate(payload, body?.method)
   if (!gate.ok) return NextResponse.json(gate.body, { status: gate.status, headers: { 'Cache-Control': 'no-store' } })
-  const { stripe } = gate
   if (!Array.isArray(body.items) || body.items.length === 0) {
     return NextResponse.json({ message: 'Your bag is empty.' }, { status: 400 })
   }
@@ -42,6 +43,21 @@ export async function POST(req: Request) {
 
   const origin = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'
   const expiresAt = new Date(Date.now() + holdMinutes() * 60_000)
+
+  if (gate.method === 'upi_qr') {
+    // Direct UPI QR: the shopper's contact and delivery details are typed here (no payment page collects them).
+    const details = validateDetails(body.details)
+    if (!details.ok) return NextResponse.json({ code: 'invalid_details', message: details.message }, { status: 400 })
+    const d = details.value
+    const upiExpiresAt = new Date(Date.now() + gate.upi.payHoldMinutes * 60_000)
+    const made = await createUpiOrder(payload, lines, d, { expiresAt: upiExpiresAt, customerId: customer?.id ?? null, wantsAccount })
+    if (!made.ok) return NextResponse.json({ message: made.message }, { status: made.status })
+    const res = NextResponse.json({ url: `/pay/upi/${encodeURIComponent(made.order.orderNumber)}` })
+    const cookie = pendingCookie(req.headers.get('cookie'), made.order.orderNumber, upiExpiresAt.getTime(), origin.startsWith('https'))
+    res.cookies.set(cookie.name, cookie.value, cookie.options)
+    return res
+  }
+  const stripe = gate.stripe
 
   // Take the stock and create the order in one step. From here on the shopper's units are held.
   const reserved = await reserveAndCreateOrder(payload, lines, (items, total) => ({

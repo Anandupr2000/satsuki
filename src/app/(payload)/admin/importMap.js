@@ -24,8 +24,8 @@ import { BoldFeatureClient as BoldFeatureClient_e70f5e05f09f93e00b997edb1ef0c864
 import { ItalicFeatureClient as ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { ConfirmPaidDialog as ConfirmPaidDialog_36f2b97687f1a72ee499ce7ebaf3229d } from '../../../components/admin/ConfirmPaidDialog'
 import { EmailTest as EmailTest_a30a65c5f2455ea25d8d209ec7da4449 } from '../../../components/admin/EmailTest'
-import { PaymentPanel as PaymentPanel_8b1f0c2d5e7a4f93a6d1c0b2e4f68a17 } from '../../../components/admin/PaymentPanel'
 import { PlaceholderNote as PlaceholderNote_0952a473eb4371098fef66860346fcf9 } from '../../../components/admin/PlaceholderNote'
+import { PaymentPanel as PaymentPanel_9dfb989d6c3ab29e9b018f5e9f0fa9a0 } from '../../../components/admin/PaymentPanel'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 
 /** @type import('payload').ImportMap */
@@ -56,7 +56,7 @@ export const importMap = {
   "@payloadcms/richtext-lexical/client#ItalicFeatureClient": ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "/components/admin/ConfirmPaidDialog#ConfirmPaidDialog": ConfirmPaidDialog_36f2b97687f1a72ee499ce7ebaf3229d,
   "/components/admin/EmailTest#EmailTest": EmailTest_a30a65c5f2455ea25d8d209ec7da4449,
-  "/components/admin/PaymentPanel#PaymentPanel": PaymentPanel_8b1f0c2d5e7a4f93a6d1c0b2e4f68a17,
   "/components/admin/PlaceholderNote#PlaceholderNote": PlaceholderNote_0952a473eb4371098fef66860346fcf9,
+  "/components/admin/PaymentPanel#PaymentPanel": PaymentPanel_9dfb989d6c3ab29e9b018f5e9f0fa9a0,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1
 }

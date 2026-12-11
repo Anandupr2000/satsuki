@@ -1,6 +1,6 @@
 import type { Field, GlobalConfig } from 'payload'
 import { adminOnly } from '../lib/access'
-import { PAYMENT_DEFAULTS as D } from '../lib/payments/model'
+import { DEFAULT_METHOD_ORDER, PAYMENT_DEFAULTS as D } from '../lib/payments/model'
 import { paymentSettingsAfterChange, paymentSettingsBeforeChange } from '../lib/payments/settingsHooks'
 
 // Secret inputs are write-only: the save hook encrypts them into a credential revision and stores nothing here.
@@ -29,12 +29,11 @@ const credSet = (provider: 'stripe' | 'razorpay', mode: 'test' | 'live'): Field 
   }
 }
 
-const presentation = (d: { label: string; description: string; order: number }): Field[] => [
+const presentation = (d: { label: string; description: string }): Field[] => [
   { name: 'enabled', label: 'Enabled (accept payments with this method)', type: 'checkbox', defaultValue: false },
   { name: 'displayEnabled', label: 'Show at checkout', type: 'checkbox', defaultValue: false },
   { name: 'label', label: 'Shopper-facing name', type: 'text', defaultValue: d.label },
   { name: 'description', label: 'Shopper-facing description', type: 'textarea', defaultValue: d.description },
-  { name: 'order', label: 'Display order (lowest first)', type: 'number', defaultValue: d.order, admin: { description: 'Direct UPI QR is first by default.' } },
 ]
 
 export const PaymentSettings: GlobalConfig = {
@@ -60,26 +59,41 @@ export const PaymentSettings: GlobalConfig = {
         { name: 'showContactButton', label: 'Show contact button when unavailable', type: 'checkbox', defaultValue: D.unavailable.showContactButton },
         { name: 'contactButtonLabel', label: 'Contact button label', type: 'text', defaultValue: D.unavailable.contactButtonLabel },
         { name: 'contactButtonUrl', label: 'Contact button link', type: 'text', admin: { description: 'A path on this site (/…) or an https:// address. Leave blank to use the contact link from Account settings.' } },
+        { name: 'upiPage', label: 'UPI payment page wording', type: 'group', fields: Object.entries(D.upiPage).map(([n, v]) => ({ name: n, type: n.endsWith('Body') || n.endsWith('Help') || n === 'scanHelp' || n === 'expiredNote' ? 'textarea' : 'text', defaultValue: v }) as Field) },
         { name: 'checkoutText', label: 'Checkout wording', type: 'group', fields: Object.entries(D.checkoutText).map(([n, v]) => ({ name: n, type: 'text', defaultValue: v }) as Field) },
       ] },
-      { label: 'Stripe', fields: [{ name: 'stripe', type: 'group', fields: [
+      { label: 'Methods', fields: [
+        {
+          name: 'methodOrder', label: 'Payment methods order', type: 'array', minRows: 3, maxRows: 3,
+          labels: { singular: 'Method', plural: 'Methods' },
+          defaultValue: DEFAULT_METHOD_ORDER.map((method) => ({ method })),
+          admin: { initCollapsed: false, description: 'Drag the rows to change the order shoppers see at checkout (top = first). Each method must appear once. Use the settings below to enable or show a method.' },
+          fields: [{ name: 'method', type: 'select', required: true, options: [{ label: 'Direct UPI QR', value: 'upi_qr' }, { label: 'Stripe', value: 'stripe' }, { label: 'Razorpay', value: 'razorpay' }] }],
+        },
+        { name: 'configureMethod', label: 'Configure payment method', type: 'select', defaultValue: 'stripe',
+          options: [{ label: 'Stripe', value: 'stripe' }, { label: 'Razorpay (configuration only)', value: 'razorpay' }, { label: 'Direct UPI QR', value: 'upi_qr' }],
+          admin: { description: 'Choose a method to see and edit its settings. Switching this does not change which methods are live.' } },
+        { name: 'stripe', type: 'group', admin: { condition: (_: any, sib: any) => sib?.configureMethod === 'stripe' }, fields: [
         ...presentation(D.stripe).map((f: any) => (f.name === 'enabled' || f.name === 'displayEnabled' ? { ...f, defaultValue: true } : f)),
         { name: 'mode', label: 'Mode', type: 'select', defaultValue: 'test', options: [{ label: 'Test (no real money)', value: 'test' }, { label: 'Live (real payments)', value: 'live' }] },
         { name: 'liveConfirm', label: 'Type GO LIVE to confirm taking real payments', type: 'text', admin: { description: 'Needed when switching to live mode or turning live checkout on. The live credentials must pass a connection test first.' } },
         credSet('stripe', 'test'), credSet('stripe', 'live'),
-      ] }] },
-      { label: 'Razorpay', fields: [{ name: 'razorpay', type: 'group', admin: { description: 'Configuration and credential checks only. Razorpay cannot take payments in this version.' }, fields: [
+      ] },
+        { name: 'razorpay', type: 'group', admin: { condition: (_: any, sib: any) => sib?.configureMethod === 'razorpay', description: 'Configuration and credential checks only. Razorpay cannot take payments in this version.' }, fields: [
         ...presentation(D.razorpay),
         { name: 'mode', label: 'Mode', type: 'select', defaultValue: 'test', options: [{ label: 'Test', value: 'test' }, { label: 'Live', value: 'live' }] },
         credSet('razorpay', 'test'), credSet('razorpay', 'live'),
-      ] }] },
-      { label: 'Direct UPI QR', fields: [{ name: 'upi', type: 'group', admin: { description: 'Configuration and preview only. A QR is never shown to shoppers and no order is created for this method yet.' }, fields: [
+      ] },
+        { name: 'upi', type: 'group', admin: { condition: (_: any, sib: any) => sib?.configureMethod === 'upi_qr', description: 'Shoppers pay to this UPI ID by scanning a QR made for their order (exact amount and order number). Money is only recorded once your staff confirm it in the order screen.' }, fields: [
         ...presentation(D.upi),
         { name: 'payeeName', label: 'Payee (merchant) name', type: 'text' },
         { name: 'upiId', label: 'UPI ID', type: 'text', admin: { description: 'For example name@bank.' } },
-        { name: 'qrImage', label: 'QR image (optional)', type: 'upload', relationTo: 'media', admin: { description: 'PNG, JPEG or WebP. A screenshot or QR never proves a payment.' } },
-        { name: 'instructions', label: 'Instructions for the shopper', type: 'textarea' },
-      ] }] },
+        { name: 'qrImage', label: 'Your own QR image (preview only)', type: 'upload', relationTo: 'media', admin: { description: 'PNG, JPEG or WebP. Not shown to shoppers: each shopper gets a QR generated for their own order. A screenshot never proves a payment.' } },
+        { name: 'instructions', label: 'Extra instructions for the shopper (optional)', type: 'textarea' },
+        { name: 'payHoldMinutes', label: 'Minutes the shopper has to pay and send the reference', type: 'number', defaultValue: D.upi.payHoldMinutes, min: 10, max: 1440, admin: { description: 'Stock is held this long after checkout. If no reference arrives, the order expires and stock is released.' } },
+        { name: 'verifyHoldHours', label: 'Hours to keep the order after the shopper sends a reference', type: 'number', defaultValue: D.upi.verifyHoldHours, min: 0, max: 720, admin: { description: 'Time for your staff to check the bank statement. Use 0 to NEVER expire these orders automatically: they stay reserved until you mark them Paid or Cancel them (check the orders flagged for review every day, because stock stays held). Any other number lets the order expire after that many hours; an expired order can still be confirmed by hand later.' } },
+      ] },
+      ] },
     ] },
   ],
 }

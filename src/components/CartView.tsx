@@ -5,6 +5,7 @@ import { useCart } from './CartProvider'
 import { useSite } from './SiteProvider'
 import { inr } from '@/lib/format'
 import { PAYMENT_DEFAULTS } from '@/lib/payments/model'
+import { EMPTY_UPI_DETAILS, UpiDetailsForm, upiDetailsFilled, type UpiDetails } from './UpiDetailsForm'
 import { CheckoutUnavailable, PaymentMethods, usePaymentOptions } from './PaymentMethods'
 
 export function CartView() {
@@ -13,6 +14,8 @@ export function CartView() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const pay = usePaymentOptions()
+  const [details, setDetails] = useState<UpiDetails>(EMPTY_UPI_DETAILS)
+  const needsDetails = pay.selected === 'upi_qr'
 
   async function checkout() {
     setBusy(true)
@@ -22,7 +25,7 @@ export function CartView() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         // The chosen method is sent so the server can refuse it (never silently swap it) if it is no longer available.
-        body: JSON.stringify({ method: pay.selected, items: items.map((i) => ({ id: i.id, variantId: i.variantId, quantity: i.quantity })) }),
+        body: JSON.stringify({ method: pay.selected, ...(needsDetails ? { details } : {}), items: items.map((i) => ({ id: i.id, variantId: i.variantId, quantity: i.quantity })) }),
       })
       const data = await res.json().catch(() => ({}))
       if (res.status === 503 || res.status === 409) {
@@ -84,8 +87,9 @@ export function CartView() {
         {pay.view && (pay.view.checkoutAvailable || pay.view.preview) && (
           <PaymentMethods view={pay.view} selected={pay.selected} onSelect={pay.setSelected} notice={pay.notice} />
         )}
+        {needsDetails && pay.canPay && <UpiDetailsForm value={details} onChange={setDetails} />}
         {pay.view?.preview && pay.chosen && pay.chosen.state !== 'ready' && <p className="muted" role="status">{pay.view.text.previewNote}</p>}
-        <button className="btn wide" onClick={checkout} disabled={busy || !pay.canPay}>
+        <button className="btn wide" onClick={checkout} disabled={busy || !pay.canPay || (needsDetails && !upiDetailsFilled(details))}>
           {busy ? text.checkoutBusy : text.checkoutButton}
         </button>
         {error && <p className="err" role="alert">{error}</p>}

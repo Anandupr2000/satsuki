@@ -179,8 +179,8 @@ test('public payment-methods endpoint: safe fields only and no side effects', as
   const before = await orderCount()
   const body = await (await methods()).json() as any
   assert.deepEqual(body.methods.map((m: any) => m.id), ['upi_qr', 'stripe']) // razorpay is not shown (display off)
-  assert.equal(body.methods[0].state, 'coming_soon')
-  assert.equal(body.defaultMethod, 'stripe')
+  assert.equal(body.methods[0].state, 'ready') // direct UPI QR is complete (payee and UPI ID saved earlier)
+  assert.equal(body.defaultMethod, 'upi_qr')
   const text = JSON.stringify(body)
   for (const bad of [SK_A, WH_A, 'satsuki@okaxis', 'revision', 'Satsuki']) assert.ok(!text.includes(bad), bad)
   assert.equal(await orderCount(), before)
@@ -283,6 +283,64 @@ test('ENV import is idempotent, non-destructive, never prints secrets; backfill 
   assert.equal(r3.cutover, true)
   assert.equal((await settings()).legacyEnvCheckout, false)
   await save({ stripe: { enabled: true } })
+})
+
+test('drag-and-drop order is saved, drives checkout order, rejects duplicates, and is audited', async () => {
+  await assert.rejects(save({ methodOrder: [{ method: 'stripe' }, { method: 'stripe' }, { method: 'upi_qr' }] }), /only once/)
+  await save({ methodOrder: [{ method: 'stripe' }, { method: 'razorpay' }, { method: 'upi_qr' }], upi: { displayEnabled: true }, razorpay: { displayEnabled: true } })
+  const body = await (await methods()).json() as any
+  assert.deepEqual(body.methods.map((m: any) => m.id), ['stripe', 'razorpay', 'upi_qr'])
+  await save({ methodOrder: [{ method: 'upi_qr' }, { method: 'stripe' }, { method: 'razorpay' }], upi: { displayEnabled: false }, razorpay: { displayEnabled: false } })
+  const { docs } = await (p as any).find({ collection: 'payment-audit', depth: 0, limit: 200, overrideAccess: true })
+  assert.ok(docs.some((d: any) => /Checkout method order/.test(d.summary)))
+})
+
+test('UPI QR: order is held, reference recorded, never auto-paid, staff confirmation sends the receipt, expiry releases', async () => {
+  const { createUpiOrder, recordUpiReference } = await import('../src/lib/upiOrder.ts')
+  const { buildUpiUri } = await import('../src/lib/upi.ts')
+  await save({ upi: { enabled: true, displayEnabled: true, payeeName: 'Satsuki', upiId: 'satsuki@okaxis', verifyHoldHours: 6 } })
+  assert.ok((await checkoutGate(p, 'upi_qr')).ok)
+  const f = await h.product(10)
+  const d = { name: 'Asha K', email: 'asha@example.org', phone: '+919876543210', line1: '12 Lake Rd', line2: '', city: 'Kochi', state: 'Kerala', postalCode: '682001' }
+  const made: any = await createUpiOrder(p, [{ id: f.prod.id, variantId: f.prod.variants[0].id, quantity: 2 }] as any, d, { expiresAt: new Date(Date.now() + 60_000) })
+  assert.ok(made.ok)
+  const o: any = await h.read(made.order.id)
+  assert.equal(o.status, 'awaiting_payment'); assert.equal(o.paymentMethod, 'upi_qr'); assert.equal(o.stockReserved, true)
+  assert.equal(o.customerEmail, 'asha@example.org'); assert.equal(o.shippingAddress.postalCode, '682001')
+  assert.equal(await f.stockNow(), 8)
+  assert.match(buildUpiUri({ upiId: 'satsuki@okaxis', payeeName: 'Satsuki', amount: o.total, orderNumber: o.orderNumber }), new RegExp(`am=${o.total}\\.00`))
+  // reference: recorded, hold extended, still unpaid
+  const r: any = await recordUpiReference(p, o, '425187654321', 6)
+  assert.ok(r.ok && r.masked.endsWith('4321'))
+  const after: any = await h.read(o.id)
+  assert.equal(after.status, 'awaiting_payment'); assert.equal(after.upiReference, '425187654321'); assert.equal(after.needsReview, true)
+  assert.ok(new Date(after.expiresAt).getTime() > Date.now() + 5 * 3600_000)
+  // 0 hours = never auto-expire after a reference: expiry is pushed years away, the stock stays held
+  const never: any = await createUpiOrder(p, [{ id: f.prod.id, variantId: f.prod.variants[0].id, quantity: 1 }] as any, d, { expiresAt: new Date(Date.now() + 60_000) })
+  assert.ok(((await recordUpiReference(p, await h.read(never.order.id), '777777777777', 0)) as any).ok)
+  assert.ok(new Date(((await h.read(never.order.id)) as any).expiresAt).getTime() > Date.now() + 3 * 365 * 24 * 3600_000)
+  // the same reference cannot be claimed by another order
+  const f2 = await h.product(10)
+  const other: any = await createUpiOrder(p, [{ id: f2.prod.id, variantId: f2.prod.variants[0].id, quantity: 1 }] as any, d, { expiresAt: new Date(Date.now() + 60_000) })
+  const dup: any = await recordUpiReference(p, await h.read(other.order.id), '425187654321', 6)
+  assert.equal(dup.ok, false); assert.equal(dup.status, 409)
+  // attempts are limited
+  for (const u of ['111111111111', '222222222222']) assert.ok(((await recordUpiReference(p, await h.read(o.id), u, 6)) as any).ok)
+  assert.equal(((await recordUpiReference(p, await h.read(o.id), '333333333333', 6)) as any).status, 429)
+  // staff confirmation: paid by hand, stock stays held, no provider-record warning because a reference exists
+  await p.update({ collection: 'orders', id: o.id, data: { status: 'paid' } as any, user: admin, overrideAccess: false })
+  const paid: any = await h.read(o.id)
+  assert.equal(paid.status, 'paid'); assert.equal(paid.confirmedVia, 'manual'); assert.equal(paid.stockReserved, true)
+  assert.ok(!/No payment-provider record/.test(paid.reviewNote || ''))
+  // an unconfirmed UPI order past its hold gives the stock back and is flagged when a reference had been sent
+  const stale: any = await h.read(other.order.id)
+  await p.update({ collection: 'orders', id: stale.id, data: { expiresAt: new Date(Date.now() - 1000).toISOString(), upiReference: '999999999999' } as any, context: { stockHandled: true } })
+  assert.ok((await expireStaleOrders(p, async () => null)).expired >= 1)
+  const gone: any = await h.read(stale.id)
+  assert.equal(gone.status, 'expired'); assert.equal(gone.stockReserved, false); assert.equal(gone.needsReview, true)
+  assert.equal(await f2.stockNow(), 10)
+  await save({ upi: { enabled: false, displayEnabled: false } })
+  assert.equal((await checkoutGate(p, 'upi_qr')).ok, false) // switched off: refused again
 })
 
 test('audit log records switch changes, rotations and clears without any secret', async () => {

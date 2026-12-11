@@ -7,6 +7,7 @@ import { contactFallback, loadState, stripeForNewCheckout } from './server'
 
 export type Gate =
   | { ok: true; method: 'stripe'; stripe: Stripe; mode: Mode; revisionId: number | null }
+  | { ok: true; method: 'upi_qr'; upi: { upiId: string; payeeName: string; verifyHoldHours: number; payHoldMinutes: number } }
   | { ok: false; status: number; body: { code: string; message: string; unavailable?: ReturnType<typeof unavailableContent> } }
 
 export async function checkoutGate(payload: Payload, requested: unknown): Promise<Gate> {
@@ -25,6 +26,11 @@ export async function checkoutGate(payload: Payload, requested: unknown): Promis
   else if (typeof requested !== 'string' || !(METHOD_IDS as string[]).includes(requested)) return { ok: false, status: 400, body: { code: 'invalid_method', message: 'Choose a payment method.' } }
   else if (!state.availability.checkoutMethods.includes(requested as MethodId)) return { ok: false, status: 409, body: { code: 'method_unavailable', message: 'That payment method is not available. Please choose another.' } }
   else method = requested as MethodId
+  if (method === 'upi_qr') {
+    // Direct UPI QR: no provider credentials, the payee comes from the saved settings only.
+    const u = state.settings.upi
+    return { ok: true, method: 'upi_qr', upi: { upiId: u.upiId, payeeName: u.payeeName, verifyHoldHours: u.verifyHoldHours, payHoldMinutes: u.payHoldMinutes } }
+  }
   if (method !== 'stripe') return { ok: false, status: 409, body: { code: 'method_unavailable', message: 'That payment method is not available. Please choose another.' } }
 
   const s = await stripeForNewCheckout(payload, state.settings)

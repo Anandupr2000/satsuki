@@ -12,6 +12,8 @@ export function ConfirmPaidDialog({ path }: { path?: string }) {
   const { id } = useDocumentInfo()
   const status = useField<string>({ path: path || 'status' })
   const paidAt = useField<string>({ path: 'paidAt' })
+  const utr = useField<string>({ path: 'upiReference' })
+  const total = useField<number>({ path: 'total' })
   const [confirmed, setConfirmed] = useState(false)
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDialogElement>(null)
@@ -68,6 +70,11 @@ export function ConfirmPaidDialog({ path }: { path?: string }) {
       <p style={{ margin: '0 0 0.5rem' }}>
         Only do this once you have checked that the money has actually arrived (in the payment dashboard or the bank).
       </p>
+      {utr.value && (
+        <p style={{ margin: '0 0 0.5rem' }} data-testid="confirm-paid-utr">
+          UPI reference from the shopper: <strong>{utr.value}</strong>. Look for this exact reference and the amount ₹{total.value} in your bank statement. The reference alone is not proof.
+        </p>
+      )}
       <p style={{ margin: '0 0 1rem' }}>
         When you press Save, the order is marked paid, the stock is held again if it had been given back, and your name and
         the time are recorded. The shopper will see the order as processed.
