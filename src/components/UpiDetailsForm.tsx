@@ -1,16 +1,16 @@
 'use client'
-import styles from './PaymentMethods.module.css'
+import styles from './UpiDetailsForm.module.css'
 
 export type UpiDetails = { name: string; email: string; phone: string; line1: string; line2: string; city: string; state: string; postalCode: string }
 export const EMPTY_UPI_DETAILS: UpiDetails = { name: '', email: '', phone: '', line1: '', line2: '', city: '', state: '', postalCode: '' }
 export const upiDetailsFilled = (d: UpiDetails) => Boolean(d.name.trim() && d.email.trim() && d.phone.trim() && d.line1.trim() && d.city.trim() && d.state.trim() && d.postalCode.trim())
 
-const FIELDS: { key: keyof UpiDetails; label: string; type?: string; auto: string; required?: boolean; mode?: 'numeric' | 'tel' | 'email' }[] = [
+const FIELDS: { key: keyof UpiDetails; label: string; type?: string; auto: string; required?: boolean; full?: boolean; mode?: 'numeric' | 'tel' | 'email' }[] = [
   { key: 'name', label: 'Full name', auto: 'name', required: true },
-  { key: 'email', label: 'Email', type: 'email', auto: 'email', required: true, mode: 'email' },
   { key: 'phone', label: 'Mobile number', type: 'tel', auto: 'tel', required: true, mode: 'tel' },
-  { key: 'line1', label: 'Address', auto: 'address-line1', required: true },
-  { key: 'line2', label: 'Apartment, landmark (optional)', auto: 'address-line2' },
+  { key: 'email', label: 'Email', type: 'email', auto: 'email', required: true, mode: 'email', full: true },
+  { key: 'line1', label: 'Address', type:"text-area", auto: 'address-line1', required: true, full: true },
+  { key: 'line2', label: 'Apartment, landmark', auto: 'address-line2', full: true },
   { key: 'city', label: 'City', auto: 'address-level2', required: true },
   { key: 'state', label: 'State', auto: 'address-level1', required: true },
   { key: 'postalCode', label: 'PIN code', auto: 'postal-code', required: true, mode: 'numeric' },
@@ -19,18 +19,27 @@ const FIELDS: { key: keyof UpiDetails; label: string; type?: string; auto: strin
 /** Contact and delivery details for UPI orders (the payment page of other methods collects them itself). India only. */
 export function UpiDetailsForm({ value, onChange }: { value: UpiDetails; onChange: (v: UpiDetails) => void }) {
   return (
-    <fieldset className={styles.group}>
-      <legend className={styles.legend}>Delivery details</legend>
-      {FIELDS.map((f) => (
-        <label key={f.key} style={{ display: 'grid', gap: '0.25rem' }}>
-          <span>{f.label}</span>
-          <input
-            name={f.key} type={f.type || 'text'} autoComplete={f.auto} inputMode={f.mode} required={f.required} value={value[f.key]}
-            onChange={(e) => onChange({ ...value, [f.key]: e.target.value })}
-          />
-        </label>
-      ))}
-      <p className={styles.note}>We deliver within India only.</p>
-    </fieldset>
+    <section className={styles.card} aria-labelledby="delivery-details-heading">
+      <h2 id="delivery-details-heading" className={styles.title}>Delivery details</h2>
+      <p className={styles.hint}>Where should we send your order? We deliver within India only.</p>
+      <div className={styles.grid}>
+        {FIELDS.map((f) => (
+          <label key={f.key} className={`${styles.field} ${f.full ? styles.full : ''}`}>
+            <span>{f.label}{!f.required && <span className={styles.opt}> (optional)</span>}</span>
+            {
+              (!!f.type && f.type == "text-area")?
+
+              <textarea name={f.key} autoComplete={f.auto} inputMode={f.mode} required={f.required}
+                value={value[f.key]} onChange={(e) => onChange({ ...value, [f.key]: e.target.value })} rows={10}
+              />
+              :
+              <input name={f.key} type={f.type || 'text'} autoComplete={f.auto} inputMode={f.mode} required={f.required}
+                value={value[f.key]} onChange={(e) => onChange({ ...value, [f.key]: e.target.value })}
+              />
+            }
+          </label>
+        ))}
+      </div>
+    </section>
   )
 }

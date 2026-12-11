@@ -221,3 +221,4 @@ address { font-style: normal; line-height: 1.7; }
   .step .dot { top: 50%; left: 0; transform: translateY(-50%); }
   .order-list li { grid-template-columns: 1fr auto; }
 }.order-contact { margin: .5rem 0 0; }
+.order-number{ font-family: monospace; font-size: 34px; }

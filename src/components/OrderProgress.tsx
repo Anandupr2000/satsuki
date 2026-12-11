@@ -9,7 +9,7 @@ export function OrderProgress({ view, t, contactUrl, contactLabel }: { view: Ord
   return (
     <div className="order-page">
       <header className="order-head">
-        <h1 className="page-title">{t.title} {view.orderNumber}</h1>
+        <h1 className="page-title order-title">{t.title} <span className="order-number">{view.orderNumber}</span></h1>
         <p className="muted">{t.placedOn} {date(view.placedAt)} · <strong>{view.statusLabel}</strong></p>
       </header>
 

@@ -1584,3 +1584,18 @@ Sandbox as in Part AD3 (the shared files laid over my copy, with sandbox-only st
 | 119 | T19b: reminder component with per-order countdown, own CSS | `UnfinishedOrderToast.tsx`, `.module.css` | ✅ `tsc` clean; browser run passed |
 | 120 | T19c: reminder mounted in the layout | `layout.tsx` (patch) | ✅ `tsc` clean; browser run passed |
 | 121 | T20: Stripe Back link returns to the bag marked cancelled; reminder shows cancelled, ended and retry lines | `checkout/route.ts`, `UnfinishedOrderToast.tsx` | 🟡 notices tested in a browser; the real Stripe Back link not run |
+
+
+implemented UPI QR payment :
+but getting :
+POST /admin/collections/orders/3 200 in 89ms (next.js: 13ms, application-code: 77ms)
+  └─ ƒ <inline action>({"args":{"checkForStaleData":true,"collectionSlug":"orders","docPermissions":"[Object]","...":"12 items not stringified"},"name":"form-state"}) in 59ms src/app/(payload)/layout.tsx
+ PATCH /api/orders/3?depth=0&fallback-locale=null 200 in 221ms (next.js: 13ms, application-code: 208ms)
+ POST /api/orders/access/3 200 in 17ms (next.js: 2.0ms, application-code: 15ms)
+ POST /api/orders/access/3 200 in 10ms (next.js: 1.4ms, application-code: 8ms)
+ POST /admin/collections/orders/3 200 in 34ms (next.js: 13ms, application-code: 21ms)
+  └─ ƒ <inline action>({"args":{"collectionSlug":"orders","data":"[Object]","docPermissions":"[Object]","...":"10 items not stringified"},"name":"form-state"}) in 10mssrc/app/(payload)/layout.tsx
+
+upon editing order from http://localhost:3000/admin/collections/orders/3
+
+i tried to change the status - awaiting to paid and the toast appeared with submitting, not proceeding. 

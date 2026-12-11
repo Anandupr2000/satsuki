@@ -1,5 +1,6 @@
 'use client'
 import { useState } from 'react'
+import styles from './PayUpi.module.css'
 
 type Text = { referenceLabel: string; referenceHelp: string; submitLabel: string; receivedHeading: string; receivedBody: string }
 
@@ -10,6 +11,7 @@ export function UpiReferenceForm({ orderNumber, text, initialMasked }: { orderNu
   const [value, setValue] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const digits = value.replace(/\D/g, '')
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
@@ -27,8 +29,8 @@ export function UpiReferenceForm({ orderNumber, text, initialMasked }: { orderNu
 
   if (masked && !editing) {
     return (
-      <div role="status">
-        <h2>{text.receivedHeading}</h2>
+      <div className={styles.done} role="status">
+        <h3>{text.receivedHeading}</h3>
         <p>{text.receivedBody}</p>
         <p className="muted">Reference {masked}</p>
         <button type="button" className="link" onClick={() => setEditing(true)}>Entered it wrongly? Change it</button>
@@ -37,11 +39,12 @@ export function UpiReferenceForm({ orderNumber, text, initialMasked }: { orderNu
   }
   return (
     <form onSubmit={submit} noValidate>
-      <label htmlFor="upi-ref"><strong>{text.referenceLabel}</strong></label>
-      <p id="upi-ref-help" className="muted">{text.referenceHelp}</p>
-      <input id="upi-ref" name="reference" inputMode="numeric" autoComplete="off" maxLength={20} value={value} onChange={(e) => setValue(e.target.value)} aria-describedby="upi-ref-help upi-ref-err" aria-invalid={Boolean(error)} required />
+      <label htmlFor="upi-ref" className={styles.label}>{text.referenceLabel}</label>
+      <p id="upi-ref-help" className={styles.help}>{text.referenceHelp}</p>
+      <input id="upi-ref" name="reference" className={styles.ref} inputMode="numeric" autoComplete="off" placeholder="000000000000" maxLength={20} value={value} onChange={(e) => setValue(e.target.value)} aria-describedby="upi-ref-help upi-ref-err" aria-invalid={Boolean(error)} required />
       <p id="upi-ref-err" className="err" role="alert">{error}</p>
-      <button className="btn wide" type="submit" disabled={busy || value.replace(/\D/g, '').length < 12}>{text.submitLabel}</button>
+      <button className={`btn wide ${styles.submit}`} type="submit" disabled={busy || digits.length < 12}>{busy ? 'Saving…' : text.submitLabel}</button>
+      {digits.length > 0 && digits.length < 12 && <p className={styles.help}>{12 - digits.length} more digits needed.</p>}
     </form>
   )
 }

@@ -55,6 +55,7 @@ export function CartView() {
 
   return (
     <div className="cart">
+      <div>
       <ul className="cart-lines">
         {items.map((i) => (
           <li key={i.key}>
@@ -74,6 +75,8 @@ export function CartView() {
           </li>
         ))}
       </ul>
+      {needsDetails && pay.canPay && <UpiDetailsForm value={details} onChange={setDetails} />}
+      </div>
       <aside className="summary">
         <div className="row"><span>{text.subtotalLabel}</span><strong>{inr(subtotal)}</strong></div>
         <p className="muted">{text.shippingNote}</p>
@@ -87,11 +90,11 @@ export function CartView() {
         {pay.view && (pay.view.checkoutAvailable || pay.view.preview) && (
           <PaymentMethods view={pay.view} selected={pay.selected} onSelect={pay.setSelected} notice={pay.notice} />
         )}
-        {needsDetails && pay.canPay && <UpiDetailsForm value={details} onChange={setDetails} />}
         {pay.view?.preview && pay.chosen && pay.chosen.state !== 'ready' && <p className="muted" role="status">{pay.view.text.previewNote}</p>}
         <button className="btn wide" onClick={checkout} disabled={busy || !pay.canPay || (needsDetails && !upiDetailsFilled(details))}>
           {busy ? text.checkoutBusy : text.checkoutButton}
         </button>
+        {needsDetails && pay.canPay && !upiDetailsFilled(details) && <p className="muted small">Fill in your delivery details to continue.</p>}
         {error && <p className="err" role="alert">{error}</p>}
       </aside>
     </div>
