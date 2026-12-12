@@ -22,7 +22,8 @@ function Toast({ text }: { text: Text }) {
   const [now, setNow] = useState(() => Date.now())
 
   // The thank-you page is where a paid order lands; never remind about an order that was just paid.
-  const quiet = pathname.startsWith('/order-complete')
+  // It is also hidden on the payment page itself: the shopper is already where the reminder would send them.
+  const quiet = pathname.startsWith('/order-complete') || pathname.startsWith('/pay/')
 
   const load = useCallback(async (signal?: AbortSignal) => {
     try {

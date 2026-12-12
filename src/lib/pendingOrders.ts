@@ -46,7 +46,11 @@ export function readCookie(header: string | null | undefined, name: string) {
   if (!header) return null
   for (const part of header.split(';')) {
     const i = part.indexOf('=')
-    if (i > 0 && part.slice(0, i).trim() === name) return part.slice(i + 1).trim()
+    if (i > 0 && part.slice(0, i).trim() === name) {
+      const raw = part.slice(i + 1).trim()
+      // Next.js stores the value URL-encoded (":" becomes "%3A"); cookies().get() decodes it, a raw header does not.
+      try { return decodeURIComponent(raw) } catch { return raw }
+    }
   }
   return null
 }
