@@ -222,3 +222,23 @@ address { font-style: normal; line-height: 1.7; }
   .order-list li { grid-template-columns: 1fr auto; }
 }.order-contact { margin: .5rem 0 0; }
 .order-number{ font-family: monospace; font-size: 34px; }
+
+/* ===== Transactional pages (bag, pay, order tracking): plain, readable, app-like rather than ornamental ===== */
+.tx h1, .tx h2, .tx h3 { font-family: var(--body); font-weight: 600; letter-spacing: -0.01em; line-height: 1.25; }
+.tx .page-title { font-size: clamp(1.75rem, 3.2vw, 2.4rem); margin-bottom: 1.5rem; }
+.tx .btn, .tx .btn-outline { display: inline-flex; align-items: center; justify-content: center; min-height: 3rem; padding: 0.8rem 1.5rem; border-radius: 10px; font-size: 1rem; font-weight: 600; letter-spacing: 0.01em; text-transform: none; text-align: center; }
+.tx .btn.wide { width: 100%; }
+.tx input:not([type='radio']):not([type='checkbox']), .tx select, .tx textarea { width: 100%; min-height: 3rem; padding: 0.7rem 0.9rem; border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent); border-radius: 10px; background: #fff; color: var(--ink); font: inherit; font-size: 1rem; }
+.tx .link-box input { width: auto; }
+.tx input:focus-visible, .tx select:focus-visible, .tx textarea:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; border-color: var(--brand); }
+.tx .cart { grid-template-columns: minmax(0, 1fr) 24rem; }
+.tx .summary { background: #fff; border-radius: 14px; box-shadow: 0 1px 2px rgba(63, 42, 28, 0.06), 0 8px 24px rgba(63, 42, 28, 0.06); }
+.tx .cart-info a { font-family: var(--body); font-size: 1.1rem; font-weight: 600; }
+.tx .order-notice, .tx .order-cta { background: #fff; border-radius: 12px; }
+.tx .order-title { font-size: clamp(1.75rem, 3.2vw, 2.4rem); margin-bottom: 0.5rem; }
+.tx .order-number { display: block; margin-top: 0.35rem; font-size: 1rem; font-weight: 500; letter-spacing: 0.04em; color: var(--muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.tx .step-label { font-family: var(--body); font-size: 1rem; font-weight: 600; }
+.tx .order-grid h2 { font-size: 1.15rem; }
+.tx .err { color: #9b2c1f; }
+@media (min-width: 901px) { .tx .summary { position: sticky; top: 6.5rem; } }
+@media (max-width: 900px) { .tx .cart { grid-template-columns: 1fr; } }
