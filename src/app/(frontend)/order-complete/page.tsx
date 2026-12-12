@@ -26,7 +26,7 @@ export default async function OrderComplete({ searchParams }: { searchParams: Pr
   const view = order && toCustomerOrderView(order, tracking, { mask: true })
   if (!view || view.closed || !view.steps[1].done) {
     return (
-      <section className="section empty order-done">
+      <section className="section empty order-done tx">
         <h1 className="page-title">{view?.statusLabel || (session_id ? tracking.statusProcessing : tracking.title)}</h1>
         {session_id && <p role="status">{view?.notice || s.processing}</p>}
         {view?.contactPrompt && <ContactLink text={tracking.cancelledContactText} label={general.contactLabel} url={general.contactUrl} />}
@@ -37,7 +37,7 @@ export default async function OrderComplete({ searchParams }: { searchParams: Pr
   }
 
   return (
-    <section className="section empty order-done">
+    <section className="section empty order-done tx">
       <ClearCart />
       <h1 className="page-title">{s.title}</h1>
       <p>{s.body}</p>

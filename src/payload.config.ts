@@ -18,6 +18,7 @@ import { EmailLog } from './collections/EmailLog'
 import { SetupTokens } from './collections/SetupTokens'
 import { PaymentCredentials } from './collections/PaymentCredentials'
 import { PaymentAudit } from './collections/PaymentAudit'
+import { PaymentProofs } from './collections/PaymentProofs'
 import { PaymentSettings } from './globals/PaymentSettings'
 import { EmailSettings } from './globals/EmailSettings'
 import { AccountSettings } from './globals/AccountSettings'
@@ -37,7 +38,7 @@ export default buildConfig({
     importMap: { baseDir: path.resolve(dirname) },
     meta: { titleSuffix: ' — SATSUKI Admin' },
   },
-  collections: secureCollections([Users, Media, Products, Orders, Subscribers, Customers, EmailLog, SetupTokens, PaymentCredentials, PaymentAudit]),
+  collections: secureCollections([Users, Media, Products, Orders, Subscribers, Customers, EmailLog, SetupTokens, PaymentCredentials, PaymentAudit, PaymentProofs]),
   globals: secureGlobals([SiteSettings, HomePage, EmailSettings, AccountSettings, PaymentSettings]),
   editor: lexicalEditor(),
   secret,

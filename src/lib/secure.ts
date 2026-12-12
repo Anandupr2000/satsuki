@@ -11,7 +11,7 @@ function extendOrders(orders: CollectionConfig): CollectionConfig {
     'stripeSessionId', 'stripePaymentIntentId', 'stockReserved', 'stockReleasedAt', 'expiresAt',
     'statusHistory', 'linkVersion', 'orderReceivedEmailAt',
     'accountOptIn', 'accountOptInAt', 'accountOptInHandledAt',
-    'paymentProvider', 'paymentMode', 'paymentRevision', 'upiReference', 'upiReferenceAt', 'upiAttempts',
+    'paymentProvider', 'paymentMode', 'paymentRevision', 'upiReference', 'upiReferenceAt', 'upiAttempts', 'upiProof',
   ])
   function protect(fields: Field[]): Field[] {
     return fields.map((field: any) => {

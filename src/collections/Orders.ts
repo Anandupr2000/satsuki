@@ -164,6 +164,7 @@ export const Orders: CollectionConfig = {
         { name: 'paymentRevision', access: { read: staffField }, type: 'number', admin: { readOnly: true, description: 'Credential revision this payment started with (not a secret). Empty on orders from before payment settings moved to the CMS.' } },
         { name: 'upiReference', label: 'UPI reference (UTR) from the shopper', access: { read: staffField }, type: 'text', index: true,
           admin: { readOnly: true, description: 'Typed by the shopper after paying by UPI QR. Check it against your bank statement (amount and reference) before marking the order Paid. A reference alone is not proof.' } },
+        { name: 'upiProof', label: 'Payment screenshot (from the shopper)', access: { read: staffField }, type: 'upload', relationTo: 'payment-proofs', admin: { readOnly: true, description: 'Supporting evidence only. Always check the bank statement.' } },
         { name: 'upiReferenceAt', access: { read: staffField }, type: 'date', admin: { readOnly: true } },
         { name: 'upiAttempts', access: { read: staffField }, type: 'number', defaultValue: 0, admin: { readOnly: true, description: 'How many times the shopper submitted a reference (limited).' } },
         { name: 'amountPaid', access: { read: staffField }, type: 'number', admin: { readOnly: true, description: 'Amount received, in ₹' } },

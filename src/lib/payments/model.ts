@@ -38,13 +38,13 @@ export const PAYMENT_DEFAULTS = {
   },
   stripe: { enabled: true, displayEnabled: true, label: 'Card, UPI and net banking', description: 'Pay securely on Stripe.', mode: 'test' as Mode },
   razorpay: { enabled: false, displayEnabled: false, label: 'Razorpay', description: 'Cards, UPI and net banking through Razorpay.', mode: 'test' as Mode },
-  upi: { enabled: false, displayEnabled: false, label: 'Pay by UPI QR', description: 'Scan a QR code with any UPI app.', payeeName: '', upiId: '', instructions: '', verifyHoldHours: 24, payHoldMinutes: 30 },
+  upi: { enabled: false, displayEnabled: false, label: 'Pay by UPI QR', description: 'Scan a QR code with any UPI app.', payeeName: '', upiId: '', instructions: '', verifyHoldHours: 24, payHoldMinutes: 30, proofMode: 'optional' as 'off' | 'optional' | 'required' },
   upiPage: {
     heading: 'Pay with UPI',
     scanHelp: 'Scan this QR code with any UPI app. The amount and order number are already filled in.',
     openAppLabel: 'Open my UPI app',
-    referenceLabel: 'UPI reference number (UTR)',
-    referenceHelp: 'After paying, enter the 12-digit reference shown in your UPI app under the payment details.',
+    referenceLabel: 'UPI transaction ID (UTR)',
+    referenceHelp: 'After paying, open the payment details in your UPI app and enter the 12-digit UPI transaction ID (also called UTR or reference number). In Google Pay use the "UPI transaction ID", not the "Google transaction ID".',
     submitLabel: 'I have paid',
     receivedHeading: 'Payment reference received',
     receivedBody: 'We will confirm your order once we see the payment in our bank account. This can take some time.',
@@ -65,7 +65,7 @@ export type Settings = {
   upiPage: typeof PAYMENT_DEFAULTS.upiPage
   stripe: MethodBase & { mode: Mode }
   razorpay: MethodBase & { mode: Mode }
-  upi: MethodBase & { payeeName: string; upiId: string; instructions: string; verifyHoldHours: number; payHoldMinutes: number; qrImage: { id: number; url: string; mimeType: string } | null }
+  upi: MethodBase & { payeeName: string; upiId: string; instructions: string; verifyHoldHours: number; payHoldMinutes: number; proofMode: 'off' | 'optional' | 'required'; qrImage: { id: number; url: string; mimeType: string } | null }
   creds: Record<Provider, Record<Mode, CredRef>>
 }
 
@@ -129,6 +129,7 @@ export function normalizeSettings(raw: any): Settings {
       label: str(upi?.label, D.upi.label), description: str(upi?.description, D.upi.description),
       payeeName: str(upi?.payeeName, ''), upiId: str(upi?.upiId, ''), instructions: str(upi?.instructions, ''),
       verifyHoldHours: Math.min(720, Math.max(0, Math.round(num(upi?.verifyHoldHours, D.upi.verifyHoldHours)))), // 0 = never expire after a reference is sent
+      proofMode: upi?.proofMode === 'off' || upi?.proofMode === 'required' ? upi.proofMode : 'optional',
       payHoldMinutes: Math.min(1440, Math.max(10, Math.round(num(upi?.payHoldMinutes, D.upi.payHoldMinutes)))),
       qrImage: qr && Number.isInteger(qr.id) ? { id: qr.id, url: String(qr.url || ''), mimeType: String(qr.mimeType || '') } : null,
     },

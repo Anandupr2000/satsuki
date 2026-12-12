@@ -315,6 +315,17 @@ test('UPI QR: order is held, reference recorded, never auto-paid, staff confirma
   const after: any = await h.read(o.id)
   assert.equal(after.status, 'awaiting_payment'); assert.equal(after.upiReference, '425187654321'); assert.equal(after.needsReview, true)
   assert.ok(new Date(after.expiresAt).getTime() > Date.now() + 5 * 3600_000)
+  // screenshot: required mode refuses a reference until a real image is attached; fake images are refused
+  const { saveUpiProof } = await import('../src/lib/upiProof.ts')
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64)])
+  const need: any = await createUpiOrder(p, [{ id: f.prod.id, variantId: f.prod.variants[0].id, quantity: 1 }] as any, d, { expiresAt: new Date(Date.now() + 60_000) })
+  const needDoc: any = await h.read(need.order.id)
+  assert.equal(((await recordUpiReference(p, needDoc, '555555555555', 6, true)) as any).code, 'proof_required')
+  assert.equal(((await saveUpiProof(p, needDoc, Buffer.from('<svg/>'))) as any).ok, false)
+  assert.equal(((await saveUpiProof(p, needDoc, png)) as any).ok, true)
+  const withProof: any = await h.read(need.order.id)
+  assert.ok(withProof.upiProof); assert.equal(withProof.status, 'awaiting_payment') // a screenshot never confirms payment
+  assert.ok(((await recordUpiReference(p, withProof, '555555555555', 6, true)) as any).ok)
   // 0 hours = never auto-expire after a reference: expiry is pushed years away, the stock stays held
   const never: any = await createUpiOrder(p, [{ id: f.prod.id, variantId: f.prod.variants[0].id, quantity: 1 }] as any, d, { expiresAt: new Date(Date.now() + 60_000) })
   assert.ok(((await recordUpiReference(p, await h.read(never.order.id), '777777777777', 0)) as any).ok)

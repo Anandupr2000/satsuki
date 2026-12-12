@@ -34,8 +34,9 @@ export type RecordResult =
   | { ok: false; status: number; code: string; message: string }
 
 /** Saves the shopper's UTR and extends the hold so staff can check the bank. Never marks the order paid. */
-export async function recordUpiReference(payload: Payload, order: any, utr: string, holdHours: number): Promise<RecordResult> {
+export async function recordUpiReference(payload: Payload, order: any, utr: string, holdHours: number, requireProof = false): Promise<RecordResult> {
   if (order.paymentMethod !== 'upi_qr' || order.status !== 'awaiting_payment') return { ok: false, status: 404, code: 'not_found', message: 'This payment window has ended or the order was not found.' }
+  if (requireProof && !order.upiProof) return { ok: false, status: 400, code: 'proof_required', message: 'Please add your payment screenshot first.' }
   if ((order.upiAttempts || 0) >= MAX_UPI_ATTEMPTS) return { ok: false, status: 429, code: 'too_many', message: 'Too many reference changes. Please contact us with your order number.' }
   const dup = await payload.find({ collection: 'orders', depth: 0, limit: 1, where: { and: [{ upiReference: { equals: utr } }, { id: { not_equals: order.id } }] } })
   if (dup.docs.length) return { ok: false, status: 409, code: 'reference_used', message: 'This reference was already submitted for another order. Check the number or contact us.' }

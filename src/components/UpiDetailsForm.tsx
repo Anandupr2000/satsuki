@@ -34,8 +34,8 @@ export function UpiDetailsForm({ value, onChange }: { value: UpiDetails; onChang
               />
               :
               <input name={f.key} type={f.type || 'text'} autoComplete={f.auto} inputMode={f.mode} required={f.required}
-                value={value[f.key]} onChange={(e) => onChange({ ...value, [f.key]: e.target.value })}
-              />
+              value={value[f.key]} onChange={(e) => onChange({ ...value, [f.key]: e.target.value })}
+            />
             }
           </label>
         ))}

@@ -11,7 +11,7 @@ export async function generateMetadata() {
 export default async function CartPage() {
   const site = await getSite()
   return (
-    <section className="section">
+    <section className="section tx">
       <h1 className="page-title">{site.text.cartTitle}</h1>
       <CartView />
     </section>

@@ -27,7 +27,7 @@ export default async function TrackPage({ params, searchParams }: Props) {
   const hasAccount = hasActiveAccount(order)
 
   return (
-    <section className="section">
+    <section className="section tx">
       <OrderProgress view={view} t={s.tracking} contactUrl={s.general.contactUrl} contactLabel={s.general.contactLabel} />
       <div className="order-cta">
         {hasAccount ? (

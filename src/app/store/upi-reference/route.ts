@@ -39,7 +39,7 @@ export async function POST(req: Request) {
     .find((o) => o.orderNumber === orderNumber)
   if (!order) return json({ message: 'This payment window has ended or the order was not found.' }, 404)
   const settings = await loadSettings(payload)
-  const result = await recordUpiReference(payload, order, utr, settings?.upi.verifyHoldHours ?? 24)
+  const result = await recordUpiReference(payload, order, utr, settings?.upi.verifyHoldHours ?? 24, settings?.upi.proofMode === 'required')
   if (!result.ok) return json({ code: result.code, message: result.message }, result.status)
   return json({ ok: true, masked: result.masked, attemptsLeft: result.attemptsLeft })
 }
