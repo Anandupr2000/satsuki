@@ -43,9 +43,9 @@ before(async () => {
   payload = await getPayload({ config })
   const media = await payload.create({ collection: 'media', data: { alt: 'x' }, filePath: resolve('public/satsuki-logo.png') } as any)
   product = await payload.create({ collection: 'products', data: { title: 'Test suit', status: 'published', price: 100, stock: 5, images: [media.id] } as any })
-  staff = await payload.create({ collection: 'users', data: { email: 'staff@x.com', password: 'Passw0rd!staff', role: 'admin' } as any })
+  staff = await payload.create({ collection: 'users', context: { staffService: true, generatedSecret: true }, data: { email: 'staff@x.com', password: 'Tq7#vLm9-Xe2!staff', role: 'admin' } as any })
   staffUser = { ...staff, collection: 'users' }
-  shopper = await payload.create({ collection: 'customers', data: { email: 'shop@x.com', password: 'Passw0rd!shop', name: 'S', emailVerified: true } as any })
+  shopper = await payload.create({ collection: 'customers', data: { email: 'shop@x.com', password: 'Tq7#vLm9-Xe2!shop', name: 'S', emailVerified: true } as any })
 })
 after(async () => { try { await payload?.destroy?.() } catch {} ; rmSync(dir, { recursive: true, force: true }) })
 

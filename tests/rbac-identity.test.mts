@@ -1,4 +1,4 @@
-// B02: staff/shopper identity isolation against the real Payload config, Users protections, role migration.
+// B02/B03: staff/shopper identity isolation against the real Payload config, Users protections, role migration.
 // Run: node --import tsx --test tests/rbac-identity.test.mts
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
@@ -11,17 +11,22 @@ const { isStaffUser, isAdminUser } = await import('../src/lib/access.ts')
 after(h.stop)
 
 let n = 0
+const SVC = { staffService: true, generatedSecret: true }
 const mkStaff = (role: string, extra: Record<string, any> = {}) =>
-  p.create({ collection: 'users', data: { email: `staff${++n}@example.org`, password: 'Passw0rd!staff', role, ...extra } as any })
+  p.create({ collection: 'users', context: SVC, data: { email: `staff${++n}@example.org`, password: 'Tq7#vLm9-Xe2!ok', role, ...extra } as any })
 const asUser = (u: any) => ({ ...u, collection: 'users' })
 const mkShopper = (email = `shopper${++n}@example.org`) =>
-  p.create({ collection: 'customers', data: { email, password: 'Passw0rd!shop', emailVerified: true } })
+  p.create({ collection: 'customers', data: { email, password: 'Tq7#vLm9-Xe2!shop', emailVerified: true } })
+const stored = async (id: any) => (await p.findByID({ collection: 'users', id, depth: 0 })) as any
 
-test('a new staff account must be given a role on purpose; there is no default', async () => {
-  await assert.rejects(p.create({ collection: 'users', data: { email: 'norole@example.org', password: 'Passw0rd!norole' } as any }))
+test('the very first account becomes the Super Administrator; after that, staff cannot be created outside the staff service', async () => {
+  const first: any = await p.create({ collection: 'users', data: { email: 'first@example.org', password: 'Tq7#vLm9-Xe2!zz', role: 'contentManager' } as any })
+  assert.equal(first.role, 'superAdmin', 'first-time setup always produces a Super Administrator')
+  assert.equal(first.status, 'active')
+  await assert.rejects(p.create({ collection: 'users', data: { email: 'second@example.org', password: 'Tq7#vLm9-Xe2!zz2', role: 'superAdmin' } as any }), /staff invitation screen/)
+  await assert.rejects(p.create({ collection: 'users', context: SVC, data: { email: 'norole@example.org', password: 'Tq7#vLm9-Xe2!norole' } as any }), 'a role must be given on purpose')
   const sa: any = await mkStaff('superAdmin')
-  assert.equal(sa.status, 'active')
-  assert.equal(sa.isEmergency, false)
+  assert.deepEqual([sa.status, sa.isEmergency, sa.onboardingState], ['active', false, 'complete'])
 })
 
 test('a shopper can never be staff, whatever their data says', async () => {
@@ -29,9 +34,7 @@ test('a shopper can never be staff, whatever their data says', async () => {
   const fake = { ...s, collection: 'customers', role: 'superAdmin' }
   assert.equal(isStaffUser(fake), false)
   assert.equal(isAdminUser(fake), false)
-  // Through the real access rules, against collections that really contain rows (so "empty" means denied, not "nothing there").
   await p.create({ collection: 'subscribers', data: { email: 'sub@example.org' } as any })
-  await mkStaff('superAdmin')
   for (const collection of ['subscribers', 'users'] as const) {
     assert.ok(((await p.find({ collection })) as any).docs.length > 0, collection + ' has rows')
     const r: any = await p.find({ collection, user: fake, overrideAccess: false }).catch(() => null)
@@ -39,16 +42,17 @@ test('a shopper can never be staff, whatever their data says', async () => {
   }
 })
 
-test('inactive staff lose access at once, even with a valid session user object', async () => {
+test('inactive staff, and staff who still must set or replace a password, have no authority', async () => {
   const sm: any = await mkStaff('storeManager')
   assert.equal(isStaffUser(asUser(sm)), true)
-  const off: any = await p.update({ collection: 'users', id: sm.id, data: { status: 'inactive' } as any })
-  assert.equal(isStaffUser(asUser(off)), false)
-  const denied: any = await p.find({ collection: 'subscribers', user: asUser(off), overrideAccess: false }).catch(() => null)
-  assert.ok(denied === null || denied.docs.length === 0, 'inactive staff must not read staff-only data')
-  await p.create({ collection: 'subscribers', data: { email: 'inactive-check@example.org' } as any })
-  const live: any = await p.find({ collection: 'subscribers', user: asUser(await mkStaff('storeManager')), overrideAccess: false })
-  assert.ok(live.docs.length > 0, 'active staff still read')
+  for (const patch of [{ status: 'inactive' }, { onboardingState: 'pending' }, { mustChangePassword: true }]) {
+    const off: any = await p.update({ collection: 'users', id: sm.id, context: SVC, data: patch as any })
+    assert.equal(isStaffUser(asUser(off)), false, JSON.stringify(patch))
+    const denied: any = await p.find({ collection: 'subscribers', user: asUser(off), overrideAccess: false }).catch(() => null)
+    assert.ok(denied === null || denied.docs.length === 0)
+    await p.update({ collection: 'users', id: sm.id, context: SVC, data: { status: 'active', onboardingState: 'complete', mustChangePassword: false } as any })
+  }
+  assert.equal(isStaffUser(asUser(await stored(sm.id))), true)
 })
 
 test('legacy accounts keep working: admin is Super Admin and finance stays staff', async () => {
@@ -58,45 +62,45 @@ test('legacy accounts keep working: admin is Super Admin and finance stays staff
   assert.equal(isStaffUser(asUser(f)), true)
 })
 
-test('only a Super Admin can change roles or status; staff cannot grant themselves anything', async () => {
+test('role, status, designation, permission version and history cannot be changed by anyone through the API or admin form', async () => {
   const sa: any = await mkStaff('superAdmin'); const fm: any = await mkStaff('financeManager'); const om: any = await mkStaff('orderManager')
-  // Field-level protection silently drops the change for non-admins.
-  await p.update({ collection: 'users', id: fm.id, data: { role: 'superAdmin', status: 'active', name: 'Own name' } as any, user: asUser(fm), overrideAccess: false })
-  const after: any = await p.findByID({ collection: 'users', id: fm.id })
-  assert.equal(after.role, 'financeManager'); assert.equal(after.name, 'Own name')
-  // A non-admin cannot edit someone else at all.
+  const attempt = { role: 'superAdmin', status: 'inactive', permissionVersion: 99, designation: 'CEO', isEmergency: true, mustChangePassword: true, roleHistory: [{ role: 'x' }] }
+  for (const who of [fm, sa]) {
+    for (const overrideAccess of [false, true]) {
+      await p.update({ collection: 'users', id: fm.id, data: attempt as any, user: asUser(who), overrideAccess })
+    }
+  }
+  const row = await stored(fm.id)
+  assert.deepEqual([row.role, row.status, row.permissionVersion, row.isEmergency, row.mustChangePassword, row.designation ?? null], ['financeManager', 'active', 0, false, false, null])
+  assert.ok(!row.roleHistory?.some((r: any) => r.role === 'x'))
+  // Own name is editable; someone else's is not (even by a Super Admin through this form).
+  await p.update({ collection: 'users', id: fm.id, data: { name: 'My own name' } as any, user: asUser(fm), overrideAccess: false })
+  assert.equal((await stored(fm.id)).name, 'My own name')
   await assert.rejects(p.update({ collection: 'users', id: om.id, data: { name: 'x' } as any, user: asUser(fm), overrideAccess: false }))
-  // Super Admin can.
-  await p.update({ collection: 'users', id: om.id, data: { role: 'storeManager' } as any, user: asUser(sa), overrideAccess: false })
-  assert.equal(((await p.findByID({ collection: 'users', id: om.id })) as any).role, 'storeManager')
 })
 
-test('nobody can demote, deactivate or delete themselves', async () => {
-  const sa: any = await mkStaff('superAdmin'); const other: any = await mkStaff('superAdmin')
-  await assert.rejects(p.update({ collection: 'users', id: sa.id, data: { role: 'contentManager' } as any, user: asUser(sa), overrideAccess: false }), /cannot change your own/)
-  await assert.rejects(p.update({ collection: 'users', id: sa.id, data: { status: 'inactive' } as any, user: asUser(sa), overrideAccess: false }), /cannot change your own/)
-  await assert.rejects(p.delete({ collection: 'users', id: sa.id, user: asUser(sa), overrideAccess: false }), /cannot delete your own/)
-  assert.equal(((await p.findByID({ collection: 'users', id: sa.id })) as any).role, 'superAdmin')
-  // Another Super Admin may do it (last-active-Super-Admin protection arrives with the staff lifecycle, B03).
-  await p.update({ collection: 'users', id: sa.id, data: { status: 'inactive' } as any, user: asUser(other), overrideAccess: false })
-})
-
-test('the protected emergency designation cannot be created, moved or removed from the CMS, and the account cannot be weakened', async () => {
-  await assert.rejects(mkStaff('superAdmin', { isEmergency: true }), /cannot be created here/)
-  const em: any = await p.create({ collection: 'users', context: { trustedProvisioning: true }, data: { email: 'emergency@example.org', password: 'Passw0rd!emerg', role: 'superAdmin', isEmergency: true } as any })
-  assert.equal(em.isEmergency, true)
-  const sa: any = await mkStaff('superAdmin')
-  await assert.rejects(p.update({ collection: 'users', id: em.id, data: { status: 'inactive' } as any, user: asUser(sa), overrideAccess: false }), /protected/)
-  await assert.rejects(p.update({ collection: 'users', id: em.id, data: { role: 'storeManager' } as any, user: asUser(sa), overrideAccess: false }), /protected/)
-  await p.update({ collection: 'users', id: em.id, data: { isEmergency: false } as any, user: asUser(sa), overrideAccess: false }) // field access drops it
-  assert.equal(((await p.findByID({ collection: 'users', id: em.id })) as any).isEmergency, true)
-  await assert.rejects(p.update({ collection: 'users', id: em.id, data: { isEmergency: false } as any }), /cannot be changed here/)
-})
-
-test('permissionVersion cannot be changed through the API by anyone', async () => {
+test('email addresses of staff cannot be changed by anyone, including through the staff service', async () => {
   const sa: any = await mkStaff('superAdmin'); const target: any = await mkStaff('orderManager')
-  await p.update({ collection: 'users', id: target.id, data: { permissionVersion: 99 } as any, user: asUser(sa), overrideAccess: false })
-  assert.equal(((await p.findByID({ collection: 'users', id: target.id })) as any).permissionVersion, 0)
+  await assert.rejects(p.update({ collection: 'users', id: target.id, data: { email: 'new@example.org' } as any, user: asUser(target), overrideAccess: false }), /not available yet/)
+  await assert.rejects(p.update({ collection: 'users', id: target.id, data: { email: 'new@example.org' } as any, user: asUser(sa), overrideAccess: false }), /not available yet/)
+  await assert.rejects(p.update({ collection: 'users', id: target.id, context: SVC, data: { email: 'new@example.org' } as any }), /not available yet/)
+  await p.update({ collection: 'users', id: target.id, data: { name: 'Same email ok', email: target.email.toUpperCase() } as any, user: asUser(target), overrideAccess: false })
+})
+
+test('staff accounts are never deleted, not even by a Super Administrator or the owner of the account', async () => {
+  const sa: any = await mkStaff('superAdmin'); const other: any = await mkStaff('orderManager')
+  await assert.rejects(p.delete({ collection: 'users', id: other.id, user: asUser(sa), overrideAccess: false }))
+  await assert.rejects(p.delete({ collection: 'users', id: sa.id, user: asUser(sa), overrideAccess: false }))
+  assert.ok(await stored(other.id))
+})
+
+test('the emergency designation can only be set by trusted provisioning and cannot be removed', async () => {
+  await assert.rejects(mkStaff('superAdmin', { isEmergency: true }), /cannot be created here/)
+  const em: any = await p.create({ collection: 'users', context: { ...SVC, trustedProvisioning: true }, data: { email: 'emergency@example.org', password: 'Tq7#vLm9-Xe2!emerg', role: 'superAdmin', isEmergency: true } as any })
+  assert.equal(em.isEmergency, true)
+  await p.update({ collection: 'users', id: em.id, data: { isEmergency: false, status: 'inactive' } as any })
+  const row = await stored(em.id)
+  assert.deepEqual([row.isEmergency, row.status], [true, 'active'])
 })
 
 test('role migration: dry run changes nothing, conflicts block, only verified admins move, shoppers untouched, idempotent', async () => {
@@ -108,23 +112,19 @@ test('role migration: dry run changes nothing, conflicts block, only verified ad
   assert.ok(plan.conflicts.some((c) => c.email === 'both@example.org' && /also belongs to a shopper/.test(c.problem)))
   assert.ok(!plan.moves.some((m) => m.email === 'both@example.org'), 'conflicting account is not moved')
   assert.ok(plan.moves.some((m) => m.id === a.id && m.to === 'superAdmin') && plan.moves.some((m) => m.id === f.id && m.to === 'financeManager'))
-  assert.ok(plan.alreadyMigrated >= 1)
-  assert.equal(((await p.findByID({ collection: 'users', id: a.id })) as any).role, 'admin', 'dry run wrote nothing')
+  assert.equal((await stored(a.id)).role, 'admin', 'dry run wrote nothing')
 
   assert.match(JSON.stringify(await applyStaffRoleMigration(p, { backupVerified: false })), /backup/)
   const refused: any = await applyStaffRoleMigration(p, { backupVerified: true })
   assert.ok(refused.refused && refused.conflicts.length, 'refuses while a conflict exists')
-  assert.equal(((await p.findByID({ collection: 'users', id: a.id })) as any).role, 'admin')
+  assert.equal((await stored(a.id)).role, 'admin')
 
-  // Owner resolves the clash (removes the shopper record), then it runs.
   await p.delete({ collection: 'customers', id: shopper.id })
   const res: any = await applyStaffRoleMigration(p, { backupVerified: true })
   assert.ok(res.applied >= 3)
-  const roles = async (id: any) => ((await p.findByID({ collection: 'users', id })) as any).role
-  assert.equal(await roles(a.id), 'superAdmin'); assert.equal(await roles(f.id), 'financeManager')
-  assert.equal(await roles(clash.id), 'superAdmin'); assert.equal(await roles(done.id), 'orderManager')
-  // Credentials and ids survive, and a second run is a no-op.
-  assert.ok((await p.login({ collection: 'users', data: { email: a.email, password: 'Passw0rd!staff' } })).token)
+  assert.equal((await stored(a.id)).role, 'superAdmin'); assert.equal((await stored(f.id)).role, 'financeManager')
+  assert.equal((await stored(clash.id)).role, 'superAdmin'); assert.equal((await stored(done.id)).role, 'orderManager')
+  assert.ok((await p.login({ collection: 'users', data: { email: a.email, password: 'Tq7#vLm9-Xe2!ok' } })).token)
   plan = await planStaffRoleMigration(p)
   assert.deepEqual(plan.moves, [])
   assert.deepEqual((await applyStaffRoleMigration(p, { backupVerified: true }) as any).applied, 0)

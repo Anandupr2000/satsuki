@@ -72,7 +72,7 @@ test('T21 CMS wording is respected for the cancelled state', () => {
 
 test('T21 an expired order cannot be resumed, for the browser that started it or the account', async () => {
   const { hold } = await h.product(10)
-  const shopper = await p.create({ collection: 'customers', data: { email: 'resume@example.org', password: 'Passw0rd!resume', emailVerified: true } })
+  const shopper = await p.create({ collection: 'customers', data: { email: 'resume@example.org', password: 'Tq7#vLm9-Xe2!resume', emailVerified: true } })
   const order = await hold({ stripeSessionId: 'cs_exp_3', startedByCustomer: shopper.id })
   await p.update({ collection: 'orders', id: order.id, data: { expiresAt: past() }, context: { stockHandled: true } })
   await expireStaleOrders(p, fakeStripe(order), 10)
@@ -84,7 +84,7 @@ test('T21 an expired order cannot be resumed, for the browser that started it or
 
 test('T21 guest private link and account view both show the cancelled order, with privacy kept', async () => {
   const { hold } = await h.product(10)
-  const shopper = await p.create({ collection: 'customers', data: { email: 'view@example.org', password: 'Passw0rd!view', emailVerified: true } })
+  const shopper = await p.create({ collection: 'customers', data: { email: 'view@example.org', password: 'Tq7#vLm9-Xe2!view', emailVerified: true } })
   const order = await hold({ stripeSessionId: 'cs_exp_4', paidAt: undefined })
   // The same order seen as a guest (masked) and as the owner (full) comes from one function.
   const closed = await p.update({ collection: 'orders', id: order.id, data: { status: 'expired' }, context: { stockHandled: true } })
@@ -141,7 +141,7 @@ test('T22 the four steps and where each status sits (Packed reads as Order proce
 
 test('T22 staff can walk an order to Delivered and the shopper dates follow the history', async () => {
   const { hold } = await h.product(10)
-  const staff = await p.create({ collection: 'users', data: { email: 'ops@example.org', password: 'Passw0rd!ops', role: 'finance' } })
+  const staff = await p.create({ collection: 'users', context: { staffService: true, generatedSecret: true }, data: { email: 'ops@example.org', password: 'Tq7#vLm9-Xe2!ops', role: 'finance' } })
   const user = { ...staff, collection: 'users' }
   const order = await hold({})
   await p.update({ collection: 'orders', id: order.id, data: { status: 'paid', paidAt: new Date().toISOString() }, context: { stockHandled: true } })

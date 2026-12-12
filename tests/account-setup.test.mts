@@ -33,7 +33,7 @@ async function paidOrder(extra: Record<string, any> = {}, paid = true) {
   return p.update({ collection: 'orders', id: order.id, data: { status: 'paid', paidAt: new Date().toISOString(), amountPaid: order.total }, context: { stockHandled: true } })
 }
 const mkCustomer = (e = email(), extra: Record<string, any> = {}) =>
-  p.create({ collection: 'customers', data: { email: e, password: 'Passw0rd!' + n, emailVerified: false, ...extra } })
+  p.create({ collection: 'customers', data: { email: e, password: 'Tq7#vLm9-Xe2!' + n, emailVerified: false, ...extra } })
 const tokenRows = async () => (await p.find({ collection: 'account-setup-tokens', limit: 200, depth: 0 })).docs as any[]
 
 // ---------------- T23 ----------------
@@ -110,7 +110,7 @@ test('T23 shoppers, visitors and finance staff cannot read, make or change codes
   const c = await mkCustomer(); const o = await paidOrder()
   const { token } = await tok.issueSetupToken(p, { purpose: 'email_setup', customerId: c.id, orderId: o.id })
   const shopper = { ...c, collection: 'customers' }
-  const finance = { ...(await p.create({ collection: 'users', data: { email: email(), password: 'Passw0rd!f', role: 'finance' } })), collection: 'users' }
+  const finance = { ...(await p.create({ collection: 'users', context: { staffService: true, generatedSecret: true }, data: { email: email(), password: 'Tq7#vLm9-Xe2!f', role: 'finance' } })), collection: 'users' }
   for (const user of [undefined, shopper, finance]) {
     await assert.rejects(p.find({ collection: 'account-setup-tokens', user, overrideAccess: false }), undefined, 'read')
     await assert.rejects(p.create({ collection: 'account-setup-tokens', user, overrideAccess: false, data: { tokenHash: 'x', purpose: 'email_setup', customer: c.id, order: o.id, expiresAt: new Date().toISOString() } } as any), undefined, 'create')
@@ -193,7 +193,7 @@ test('T24 two consenting orders at once for one email still give one account; th
 
 test('T24 an existing unverified account is never duplicated, taken over, attached or given a new password', async () => {
   const buyer = email()
-  const existing = await mkCustomer(buyer, { emailVerified: false, password: 'Known-Passw0rd!' })
+  const existing = await mkCustomer(buyer, { emailVerified: false, password: 'Known-Tq7#vLm9-Xe2!' })
   const o = await paidOrder({ customerEmail: buyer, accountOptIn: true })
   await afterOrderCreated(p, o)
   const after = await h.read(o.id)
@@ -201,7 +201,7 @@ test('T24 an existing unverified account is never duplicated, taken over, attach
   assert.ok(after.accountOptInHandledAt)
   const row: any = await p.findByID({ collection: 'customers', id: existing.id, depth: 0 })
   assert.deepEqual([row.emailVerified, row.passwordSet, row.accountOrigin], [false, true, 'self_registered'])
-  const login: any = await p.login({ collection: 'customers', data: { email: buyer, password: 'Known-Passw0rd!' } })
+  const login: any = await p.login({ collection: 'customers', data: { email: buyer, password: 'Known-Tq7#vLm9-Xe2!' } })
   assert.ok(login.token, 'the original password still works: nothing was overwritten')
 })
 

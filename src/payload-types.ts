@@ -78,6 +78,10 @@ export interface Config {
     'account-setup-tokens': AccountSetupToken;
     'payment-credentials': PaymentCredential;
     'payment-audit': PaymentAudit;
+    'payment-proofs': PaymentProof;
+    'staff-tokens': StaffToken;
+    'staff-sessions': StaffSession;
+    'auth-throttle': AuthThrottle;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -95,6 +99,10 @@ export interface Config {
     'account-setup-tokens': AccountSetupTokensSelect<false> | AccountSetupTokensSelect<true>;
     'payment-credentials': PaymentCredentialsSelect<false> | PaymentCredentialsSelect<true>;
     'payment-audit': PaymentAuditSelect<false> | PaymentAuditSelect<true>;
+    'payment-proofs': PaymentProofsSelect<false> | PaymentProofsSelect<true>;
+    'staff-tokens': StaffTokensSelect<false> | StaffTokensSelect<true>;
+    'staff-sessions': StaffSessionsSelect<false> | StaffSessionsSelect<true>;
+    'auth-throttle': AuthThrottleSelect<false> | AuthThrottleSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -171,22 +179,41 @@ export interface CustomerAuthOperations {
 export interface User {
   id: number;
   name?: string | null;
+  phone?: string | null;
+  photo?: (number | null) | Media;
   /**
-   * Only Super Administrators can change roles. An account with no valid role has no access.
+   * Changed only through the staff role action (needs a reason).
    */
-  role: 'superAdmin' | 'storeManager' | 'financeManager' | 'orderManager' | 'contentManager' | 'admin' | 'finance';
+  role?:
+    ('superAdmin' | 'storeManager' | 'financeManager' | 'orderManager' | 'contentManager' | 'admin' | 'finance') | null;
+  /**
+   * Optional job title.
+   */
+  designation?: string | null;
   /**
    * Inactive accounts cannot use the CMS. History is kept; accounts are never deleted.
    */
-  status: 'active' | 'inactive';
-  /**
-   * Set only by secure provisioning. Always an active Super Administrator.
-   */
+  status?: ('active' | 'inactive') | null;
+  onboardingState?: ('complete' | 'pending') | null;
+  mustChangePassword?: boolean | null;
+  tempPasswordExpiresAt?: string | null;
+  tempPasswordFingerprint?: string | null;
   isEmergency?: boolean | null;
-  /**
-   * Published permission version this account was last issued under.
-   */
   permissionVersion?: number | null;
+  createdBy?: (number | null) | User;
+  lastLoginAt?: string | null;
+  /**
+   * Every role this person has held, who set it and why.
+   */
+  roleHistory?:
+    | {
+        role?: string | null;
+        at?: string | null;
+        by?: string | null;
+        reason?: string | null;
+        id?: string | null;
+      }[]
+    | null;
   updatedAt: string;
   createdAt: string;
   email: string;
@@ -195,8 +222,6 @@ export interface User {
   salt?: string | null;
   hash?: string | null;
   resetPasswordRequestedAt?: string | null;
-  loginAttempts?: number | null;
-  lockUntil?: string | null;
   sessions?:
     | {
         id: string;
@@ -405,6 +430,10 @@ export interface Order {
    * Typed by the shopper after paying by UPI QR. Check it against your bank statement (amount and reference) before marking the order Paid. A reference alone is not proof.
    */
   upiReference?: string | null;
+  /**
+   * Supporting evidence only. Always check the bank statement.
+   */
+  upiProof?: (number | null) | PaymentProof;
   upiReferenceAt?: string | null;
   /**
    * How many times the shopper submitted a reference (limited).
@@ -489,6 +518,28 @@ export interface Order {
     | null;
   updatedAt: string;
   createdAt: string;
+}
+/**
+ * Screenshots from shoppers. Supporting evidence only: always check the bank statement.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payment-proofs".
+ */
+export interface PaymentProof {
+  id: number;
+  orderNumber?: string | null;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  focalX?: number | null;
+  focalY?: number | null;
+  sizes?: {};
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -634,6 +685,56 @@ export interface PaymentAudit {
   createdAt: string;
 }
 /**
+ * Hashed one-time codes for staff invitations and password resets. The codes themselves are never stored.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "staff-tokens".
+ */
+export interface StaffToken {
+  id: number;
+  tokenHash: string;
+  purpose: 'staff_invite' | 'staff_reset';
+  user: number | User;
+  expiresAt: string;
+  consumedAt?: string | null;
+  revokedAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Tracks staff activity so idle sessions end after 60 minutes (12 hours at most).
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "staff-sessions".
+ */
+export interface StaffSession {
+  id: number;
+  sid: string;
+  user: number | User;
+  lastActivityAt: string;
+  revokedAt?: string | null;
+  permissionVersion?: number | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Counters for failed staff sign-ins by account and by network address. Keys are hashed.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "auth-throttle".
+ */
+export interface AuthThrottle {
+  id: number;
+  key: string;
+  kind: 'account' | 'ip' | 'reset-email' | 'reset-ip';
+  count: number;
+  windowStart?: string | null;
+  cooldownUntil?: string | null;
+  lastAttemptAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
@@ -696,6 +797,22 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'payment-audit';
         value: number | PaymentAudit;
+      } | null)
+    | ({
+        relationTo: 'payment-proofs';
+        value: number | PaymentProof;
+      } | null)
+    | ({
+        relationTo: 'staff-tokens';
+        value: number | StaffToken;
+      } | null)
+    | ({
+        relationTo: 'staff-sessions';
+        value: number | StaffSession;
+      } | null)
+    | ({
+        relationTo: 'auth-throttle';
+        value: number | AuthThrottle;
       } | null);
   globalSlug?: string | null;
   user:
@@ -755,10 +872,28 @@ export interface PayloadMigration {
  */
 export interface UsersSelect<T extends boolean = true> {
   name?: T;
+  phone?: T;
+  photo?: T;
   role?: T;
+  designation?: T;
   status?: T;
+  onboardingState?: T;
+  mustChangePassword?: T;
+  tempPasswordExpiresAt?: T;
+  tempPasswordFingerprint?: T;
   isEmergency?: T;
   permissionVersion?: T;
+  createdBy?: T;
+  lastLoginAt?: T;
+  roleHistory?:
+    | T
+    | {
+        role?: T;
+        at?: T;
+        by?: T;
+        reason?: T;
+        id?: T;
+      };
   updatedAt?: T;
   createdAt?: T;
   email?: T;
@@ -767,8 +902,6 @@ export interface UsersSelect<T extends boolean = true> {
   salt?: T;
   hash?: T;
   resetPasswordRequestedAt?: T;
-  loginAttempts?: T;
-  lockUntil?: T;
   sessions?:
     | T
     | {
@@ -893,6 +1026,7 @@ export interface OrdersSelect<T extends boolean = true> {
   paymentMode?: T;
   paymentRevision?: T;
   upiReference?: T;
+  upiProof?: T;
   upiReferenceAt?: T;
   upiAttempts?: T;
   amountPaid?: T;
@@ -1028,6 +1162,66 @@ export interface PaymentAuditSelect<T extends boolean = true> {
   actor?: T;
   summary?: T;
   details?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payment-proofs_select".
+ */
+export interface PaymentProofsSelect<T extends boolean = true> {
+  orderNumber?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  url?: T;
+  thumbnailURL?: T;
+  filename?: T;
+  mimeType?: T;
+  filesize?: T;
+  width?: T;
+  height?: T;
+  focalX?: T;
+  focalY?: T;
+  sizes?: T | {};
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "staff-tokens_select".
+ */
+export interface StaffTokensSelect<T extends boolean = true> {
+  tokenHash?: T;
+  purpose?: T;
+  user?: T;
+  expiresAt?: T;
+  consumedAt?: T;
+  revokedAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "staff-sessions_select".
+ */
+export interface StaffSessionsSelect<T extends boolean = true> {
+  sid?: T;
+  user?: T;
+  lastActivityAt?: T;
+  revokedAt?: T;
+  permissionVersion?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "auth-throttle_select".
+ */
+export interface AuthThrottleSelect<T extends boolean = true> {
+  key?: T;
+  kind?: T;
+  count?: T;
+  windowStart?: T;
+  cooldownUntil?: T;
+  lastAttemptAt?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -1651,6 +1845,10 @@ export interface PaymentSetting {
     qrImage?: (number | null) | Media;
     instructions?: string | null;
     /**
+     * The screenshot is stored privately for staff. It helps you find the payment, but never confirms it: always check the bank statement.
+     */
+    proofMode?: ('off' | 'optional' | 'required') | null;
+    /**
      * Stock is held this long after checkout. If no reference arrives, the order expires and stock is released.
      */
     payHoldMinutes?: number | null;
@@ -2109,6 +2307,7 @@ export interface PaymentSettingsSelect<T extends boolean = true> {
         upiId?: T;
         qrImage?: T;
         instructions?: T;
+        proofMode?: T;
         payHoldMinutes?: T;
         verifyHoldHours?: T;
       };

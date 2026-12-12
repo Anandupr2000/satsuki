@@ -67,7 +67,12 @@ export const PaymentSettings: GlobalConfig = {
           name: 'methodOrder', label: 'Payment methods order', type: 'array', minRows: 3, maxRows: 3,
           labels: { singular: 'Method', plural: 'Methods' },
           defaultValue: DEFAULT_METHOD_ORDER.map((method) => ({ method })),
-          admin: { initCollapsed: false, description: 'Drag the rows to change the order shoppers see at checkout (top = first). Each method must appear once. Use the settings below to enable or show a method.' },
+          admin: {
+            initCollapsed: false,
+            description: 'Drag the rows to change the order shoppers see at checkout (top = first). Each method must appear once. Use the settings below to enable or show a method.',
+            // Flat, non-collapsible rows (drag handle + select box) instead of Payload's collapsible array rows.
+            components: { Field: '/components/admin/MethodOrderField#MethodOrderField' },
+          },
           fields: [{ name: 'method', type: 'select', required: true, options: [{ label: 'Direct UPI QR', value: 'upi_qr' }, { label: 'Stripe', value: 'stripe' }, { label: 'Razorpay', value: 'razorpay' }] }],
         },
         { name: 'configureMethod', label: 'Configure payment method', type: 'select', defaultValue: 'stripe',

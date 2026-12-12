@@ -43,7 +43,7 @@ const shopper = await p.create({
 })
 const user = { ...shopper, collection: 'customers' } as const
 const staff = await p.create({
-  collection: 'users',
+  collection: 'users', context: { staffService: true, generatedSecret: true },
   data: { email: 'finance@example.org', password: randomUUID(), role: 'finance' },
 })
 const finance = { ...staff, collection: 'users' } as const

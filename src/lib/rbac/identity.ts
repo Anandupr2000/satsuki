@@ -25,6 +25,8 @@ export type StaffIdentity = { id: string | number; role: Role; permissionVersion
 export function staffIdentity(user: any): StaffIdentity | null {
   if (!user || user.collection !== 'users') return null
   if (isInactive(user)) return null
+  // Onboarding unfinished, or a temporary/first-use password still has to be replaced: no authority until then.
+  if (user.onboardingState === 'pending' || user.mustChangePassword === true) return null
   const role = resolveRole(user.role)
   if (!role) return null
   return { id: user.id, role, permissionVersion: Number(user.permissionVersion ?? 0) }

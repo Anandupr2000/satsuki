@@ -1,0 +1,52 @@
+'use client'
+import { useState } from 'react'
+
+// One small form for the staff pages (accept invitation, forgot, reset, temporary password). Posts to /api/users/*.
+type Mode = 'accept' | 'forgot' | 'reset' | 'temporary'
+const CFG: Record<Mode, { path: string; button: string; done: string }> = {
+  accept: { path: '/api/users/accept-invite', button: 'Save password and finish', done: 'Your account is ready. You can sign in now.' },
+  forgot: { path: '/api/users/forgot-password', button: 'Send reset link', done: 'If that email belongs to an active staff account, a reset link is on its way.' },
+  reset: { path: '/api/users/reset-password', button: 'Save new password', done: 'Your password has been changed. Sign in with the new one.' },
+  temporary: { path: '/api/users/change-temporary-password', button: 'Choose my password', done: 'Your password is set. Sign in with it now.' },
+}
+
+export function StaffAuthForm({ mode, token }: { mode: Mode; token?: string }) {
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const cfg = CFG[mode]
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const f = new FormData(e.currentTarget)
+    const password = String(f.get('password') ?? '')
+    if (mode !== 'forgot' && password !== String(f.get('confirm') ?? '')) return setMsg({ ok: false, text: 'The two passwords do not match.' })
+    setBusy(true); setMsg(null)
+    const body: Record<string, string> = mode === 'forgot' ? { email: String(f.get('email') ?? '') } : { password }
+    if (token) body.token = token
+    if (mode === 'temporary') { body.email = String(f.get('email') ?? ''); body.temporaryPassword = String(f.get('temporaryPassword') ?? '') }
+    if (mode === 'accept' && f.get('name')) body.name = String(f.get('name'))
+    try {
+      const r = await fetch(cfg.path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin' })
+      const j = await r.json().catch(() => ({}))
+      if (r.ok && j.ok !== false) setMsg({ ok: true, text: cfg.done })
+      else setMsg({ ok: false, text: (j.problems && j.problems.join(' ')) || (j.reason === 'invalid' ? 'This link or code is no longer valid.' : 'Something went wrong. Please try again.') })
+    } catch { setMsg({ ok: false, text: 'Could not reach the server. Please try again.' }) }
+    setBusy(false)
+  }
+  return (
+    <form onSubmit={submit} className="auth-form">
+      {mode === 'accept' && <div className="field"><label htmlFor="name">Your name</label><input id="name" name="name" autoComplete="name" /></div>}
+      {(mode === 'forgot' || mode === 'temporary') && <div className="field"><label htmlFor="email">Email</label><input id="email" name="email" type="email" required autoComplete="username" /></div>}
+      {mode === 'temporary' && <div className="field"><label htmlFor="temporaryPassword">Temporary password</label><input id="temporaryPassword" name="temporaryPassword" type="password" required autoComplete="current-password" /></div>}
+      {mode !== 'forgot' && (
+        <>
+          <div className="field"><label htmlFor="password">New password</label><input id="password" name="password" type="password" required minLength={12} autoComplete="new-password" /></div>
+          <p className="muted" style={{ margin: '-0.5rem 0 0', fontSize: '0.9rem' }}>At least 12 characters with an uppercase letter, a lowercase letter, a number and a symbol.</p>
+          <div className="field"><label htmlFor="confirm">Repeat the password</label><input id="confirm" name="confirm" type="password" required minLength={12} autoComplete="new-password" /></div>
+        </>
+      )}
+      <p role="status" className={msg?.ok ? 'ok' : 'err'} style={{ minHeight: '1.5rem', margin: 0 }}>{msg?.text ?? ''}</p>
+      <button className="btn wide" disabled={busy || msg?.ok === true}>{busy ? 'Please wait' : cfg.button}</button>
+      {msg?.ok && mode !== 'forgot' && <p><a href="/admin/login">Go to sign in</a></p>}
+    </form>
+  )
+}

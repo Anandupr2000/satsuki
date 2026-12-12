@@ -45,6 +45,7 @@ export const REASON_REQUIRED_ACTIONS: ReadonlySet<string> = new Set([
   'order.cancel', 'order.shipping.correct', 'order.tracking.correct', 'finance.correct',
   'audit.export', 'staff.credentials.change',
   'payment.master.switch', 'payment.gateway.switch', 'store.availability.set',
+  'staff.resetPassword.admin', 'staff.superAdmin.appoint',
 ])
 
 export const MIN_REASON_LENGTH = 5
@@ -136,4 +137,13 @@ export class MemoryAuditSink implements AuditSink {
   private events: AuditEvent[] = []
   async append(event: AuditEvent) { this.events.push(Object.freeze({ ...event }) as AuditEvent) }
   list(): readonly AuditEvent[] { return [...this.events] }
+}
+
+/**
+ * Best-effort recording for events that must NOT block people from signing in or recovering access
+ * (successful/failed sign-ins, self-service resets). Mandatory audits use `recordAudit`, which fails closed.
+ * Returns whether the event was stored.
+ */
+export async function tryAudit(actor: any, input: AuditInput, ctx?: { req?: unknown }): Promise<boolean> {
+  try { await recordAudit(actor, input, ctx); return true } catch { return false }
 }

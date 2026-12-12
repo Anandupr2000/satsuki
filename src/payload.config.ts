@@ -20,6 +20,8 @@ import { PaymentCredentials } from './collections/PaymentCredentials'
 import { PaymentAudit } from './collections/PaymentAudit'
 import { PaymentProofs } from './collections/PaymentProofs'
 import { PaymentSettings } from './globals/PaymentSettings'
+
+import { AuthThrottle, StaffSessions, StaffTokens } from './collections/StaffSecurity'
 import { EmailSettings } from './globals/EmailSettings'
 import { AccountSettings } from './globals/AccountSettings'
 import { secureCollections, secureGlobals } from './lib/secure'
@@ -37,8 +39,9 @@ export default buildConfig({
     user: Users.slug,
     importMap: { baseDir: path.resolve(dirname) },
     meta: { titleSuffix: ' — SATSUKI Admin' },
+    components: { providers: ['/components/admin/SessionWatcher#SessionWatcher'] },
   },
-  collections: secureCollections([Users, Media, Products, Orders, Subscribers, Customers, EmailLog, SetupTokens, PaymentCredentials, PaymentAudit, PaymentProofs]),
+  collections: secureCollections([Users, Media, Products, Orders, Subscribers, Customers, EmailLog, SetupTokens, PaymentCredentials, PaymentAudit, PaymentProofs, StaffTokens, StaffSessions, AuthThrottle]),
   globals: secureGlobals([SiteSettings, HomePage, EmailSettings, AccountSettings, PaymentSettings]),
   editor: lexicalEditor(),
   secret,

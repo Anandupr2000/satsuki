@@ -51,7 +51,7 @@ export async function applyStaffRoleMigration(payload: Payload, opts: { backupVe
   let applied = 0
   await atomic(payload, async (req) => {
     for (const m of plan.moves) {
-      await payload.update({ collection: 'users', id: m.id, depth: 0, req, overrideAccess: true, data: { role: m.to, status: 'active' } as any })
+      await payload.update({ collection: 'users', id: m.id, depth: 0, req, overrideAccess: true, context: { staffService: true }, data: { role: m.to, status: 'active' } as any })
       applied++
     }
   })

@@ -138,7 +138,7 @@ test('going live needs GO LIVE and a passed connection test; mode change is audi
 test('gate: ready Stripe passes; master OFF, all methods OFF, unselectable or forged methods fail with zero side effects', async () => {
   const f = await h.product(5)
   const before = await orderCount()
-  const g = await checkoutGate(p, 'stripe'); assert.ok(g.ok); if (g.ok) assert.equal(g.mode, 'test')
+  const g = await checkoutGate(p, 'stripe'); assert.ok(g.ok && g.method === 'stripe'); if (g.ok && g.method === 'stripe') assert.equal(g.mode, 'test')
   assert.ok((await checkoutGate(p, undefined)).ok)
 
   const attempt = async (method: any) => {
