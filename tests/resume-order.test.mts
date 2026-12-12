@@ -44,7 +44,7 @@ before(async () => {
   payload = await getPayload({ config })
   const media = await payload.create({ collection: 'media', data: { alt: 'x' }, filePath: resolve('public/satsuki-logo.png') } as any)
   product = await payload.create({ collection: 'products', data: { title: 'Test suit', status: 'published', price: 100, stock: 100, images: [media.id] } as any })
-  alice = await payload.create({ collection: 'customers', data: { email: 'alice@x.com', password: 'Passw0rd!alice', name: 'A', emailVerified: true } as any })
+  alice = await payload.create({ collection: 'customers', data: { email: 'alice@x.com', password: 'Tq7#vLm9-Xe2!alice', name: 'A', emailVerified: true } as any })
 })
 after(async () => { try { await payload?.destroy?.() } catch {} ; rmSync(dir, { recursive: true, force: true }) })
 

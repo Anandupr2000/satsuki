@@ -30,7 +30,7 @@ export function UpiDetailsForm({ value, onChange }: { value: UpiDetails; onChang
               (!!f.type && f.type == "text-area")?
 
               <textarea name={f.key} autoComplete={f.auto} inputMode={f.mode} required={f.required}
-                value={value[f.key]} onChange={(e) => onChange({ ...value, [f.key]: e.target.value })} rows={10}
+                value={value[f.key]} onChange={(e) => onChange({ ...value, [f.key]: e.target.value })} rows={5}
               />
               :
               <input name={f.key} type={f.type || 'text'} autoComplete={f.auto} inputMode={f.mode} required={f.required}
