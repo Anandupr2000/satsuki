@@ -97,6 +97,12 @@ h1, h2, h3 { font-family: var(--display); font-weight: 400; line-height: 1.05; m
 .summary { background: var(--band); border: 1px solid var(--line); padding: 1.75rem; display: grid; gap: 1rem; }
 .summary .row { display: flex; justify-content: space-between; font-size: 1.1rem; }
 .summary p { margin: 0; }
+.account-optin { display: grid; grid-template-columns: auto 1fr; column-gap: 0.75rem; row-gap: 0.25rem; align-items: start; }
+.account-optin input { width: 1.25rem; height: 1.25rem; margin: 0.1rem 0 0; accent-color: var(--brand); cursor: pointer; }
+.account-optin input:disabled { cursor: not-allowed; }
+.account-optin input:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.account-optin label { font-weight: 600; line-height: 1.4; cursor: pointer; }
+.account-optin p { grid-column: 2; line-height: 1.45; }
 .empty { text-align: center; display: grid; gap: 1.25rem; justify-items: center; }
 
 /* Footer */

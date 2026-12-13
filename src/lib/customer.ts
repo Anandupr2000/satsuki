@@ -37,20 +37,34 @@ export async function findCustomerByEmail(payload: any, email: string) {
   return res.docs.find((c: any) => String(c.email).toLowerCase() === e) || null
 }
 
-/** Links every guest order with this email to the account. Call only for a verified email. */
-export async function linkGuestOrders(payload: any, customerId: number | string, email: string) {
+/** Links every guest order with this email to the account. Call only for a verified email.
+ *  Options (T25): `req` joins a transaction the caller already holds; `bumpLinkVersion` raises each linked order's
+ *  linkVersion so its old private tracking link stops working. Both default to the earlier behaviour. */
+export async function linkGuestOrders(
+  payload: any,
+  customerId: number | string,
+  email: string,
+  opts: { req?: any; bumpLinkVersion?: boolean } = {},
+) {
+  const { req, bumpLinkVersion = false } = opts
   const e = email.trim().toLowerCase()
   const res = await payload.find({
     collection: 'orders',
     where: { customerEmail: { like: e } },
     limit: 500,
     depth: 0,
+    ...(req ? { req } : {}),
   })
   let linked = 0
   for (const o of res.docs) {
     if (String(o.customerEmail).toLowerCase() !== e) continue
     if (o.customer || !wasPaid(o)) continue
-    await payload.update({ collection: 'orders', id: o.id, data: { customer: customerId, customerType: 'account' } })
+    await payload.update({
+      collection: 'orders',
+      id: o.id,
+      data: { customer: customerId, customerType: 'account', ...(bumpLinkVersion ? { linkVersion: (o.linkVersion ?? 1) + 1 } : {}) },
+      ...(req ? { req, depth: 0, context: { stockHandled: true } } : {}),
+    })
     linked++
   }
   return linked

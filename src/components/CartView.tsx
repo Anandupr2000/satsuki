@@ -8,11 +8,27 @@ import { PAYMENT_DEFAULTS } from '@/lib/payments/model'
 import { EMPTY_UPI_DETAILS, UpiDetailsForm, upiDetailsFilled, type UpiDetails } from './UpiDetailsForm'
 import { CheckoutUnavailable, PaymentMethods, usePaymentOptions } from './PaymentMethods'
 
-export function CartView() {
+type BagLine = { id: number; variantId?: string; quantity: number }
+
+/**
+ * Body for POST /store/checkout. createAccount is a real boolean and is added only for a logged-out shopper who
+ * ticked the box; the server re-checks everything (login state, existing account, payment) and stays authoritative.
+ */
+export function buildCheckoutBody(o: { method: unknown; details?: UpiDetails; needsDetails: boolean; items: BagLine[]; isSignedIn: boolean; createAccount: boolean }) {
+  return {
+    method: o.method,
+    ...(o.needsDetails ? { details: o.details } : {}),
+    ...(!o.isSignedIn && o.createAccount === true ? { createAccount: true } : {}),
+    items: o.items.map((i) => ({ id: i.id, variantId: i.variantId, quantity: i.quantity })),
+  }
+}
+
+export function CartView({ isSignedIn = false }: { isSignedIn?: boolean }) {
   const { items, subtotal, setQty, remove } = useCart()
   const { text } = useSite()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [createAccount, setCreateAccount] = useState(false)
   const pay = usePaymentOptions()
   const [details, setDetails] = useState<UpiDetails>(EMPTY_UPI_DETAILS)
   const needsDetails = pay.selected === 'upi_qr'
@@ -25,7 +41,7 @@ export function CartView() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         // The chosen method is sent so the server can refuse it (never silently swap it) if it is no longer available.
-        body: JSON.stringify({ method: pay.selected, ...(needsDetails ? { details } : {}), items: items.map((i) => ({ id: i.id, variantId: i.variantId, quantity: i.quantity })) }),
+        body: JSON.stringify(buildCheckoutBody({ method: pay.selected, details, needsDetails, items, isSignedIn, createAccount })),
       })
       const data = await res.json().catch(() => ({}))
       if (res.status === 503 || res.status === 409) {
@@ -91,6 +107,13 @@ export function CartView() {
           <PaymentMethods view={pay.view} selected={pay.selected} onSelect={pay.setSelected} notice={pay.notice} />
         )}
         {pay.view?.preview && pay.chosen && pay.chosen.state !== 'ready' && <p className="muted" role="status">{pay.view.text.previewNote}</p>}
+        {!isSignedIn && (
+          <div className="account-optin">
+            <input id="cart-account-optin" type="checkbox" checked={createAccount} onChange={(e) => setCreateAccount(e.target.checked)} disabled={busy} aria-describedby="cart-account-optin-note" />
+            <label htmlFor="cart-account-optin">{text.cartAccountOptInLabel}</label>
+            <p id="cart-account-optin-note" className="muted small">{text.cartAccountOptInDescription}</p>
+          </div>
+        )}
         <button className="btn wide" onClick={checkout} disabled={busy || !pay.canPay || (needsDetails && !upiDetailsFilled(details))}>
           {busy ? text.checkoutBusy : text.checkoutButton}
         </button>

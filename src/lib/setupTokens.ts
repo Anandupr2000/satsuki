@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import type { Payload } from 'payload'
-import { atomic } from './inventory'
+import { atomic, wasPaid } from './inventory'
 import { hashSetupToken } from './orderToken'
 
 /**
@@ -80,18 +80,62 @@ export async function checkSetupToken(payload: Payload, purpose: SetupPurpose, t
   return found ? found.grant : null
 }
 
+/** Uses the code up inside a transaction the CALLER already holds (req.transactionID, e.g. from atomic()).
+ *  It never opens a transaction of its own, so it can never nest one: with no open transaction it throws.
+ *  The code is consumed together with whatever else the caller writes, and is restored if the caller rolls back. */
+export async function consumeSetupTokenIn(payload: Payload, req: any, purpose: SetupPurpose, token: string, expect: SetupExpectation = {}, now = Date.now()) {
+  if (!req?.transactionID) throw new Error('consumeSetupTokenIn needs an open transaction')
+  const found = await lookup(payload, req, purpose, token, expect, now)
+  if (!found) return null
+  await payload.update({
+    collection: 'account-setup-tokens' as any, req, id: found.row.id, depth: 0, context: { stockHandled: true },
+    data: { consumedAt: new Date(now).toISOString() } as any,
+  })
+  return found.grant
+}
+
 /** Uses the code up. Returns what it was bound to, or null for anything wrong: unknown, wrong purpose or
  *  order or customer, expired, cancelled, or already used. A second call with the same code always gets null. */
 export async function consumeSetupToken(payload: Payload, purpose: SetupPurpose, token: string, expect: SetupExpectation = {}, now = Date.now()) {
-  return atomic(payload, async (req) => {
-    const found = await lookup(payload, req, purpose, token, expect, now)
-    if (!found) return null
-    await payload.update({
-      collection: 'account-setup-tokens' as any, req, id: found.row.id, depth: 0, context: { stockHandled: true },
-      data: { consumedAt: new Date(now).toISOString() } as any,
-    })
-    return found.grant
-  })
+  return atomic(payload, (req) => consumeSetupTokenIn(payload, req, purpose, token, expect, now))
+}
+
+/** Same as revokeSetupTokens, inside a transaction the caller already holds. */
+export async function revokeSetupTokensIn(payload: Payload, req: any, where: { customerId: Id; orderId?: Id; purpose?: SetupPurpose }) {
+  if (!req?.transactionID) throw new Error('revokeSetupTokensIn needs an open transaction')
+  const and: any[] = [{ customer: { equals: where.customerId } }, { consumedAt: { exists: false } }, { revokedAt: { exists: false } }]
+  if (where.orderId != null) and.push({ order: { equals: where.orderId } })
+  if (where.purpose) and.push({ purpose: { equals: where.purpose } })
+  const res: any = await payload.update({ collection: 'account-setup-tokens' as any, req, depth: 0, context: { stockHandled: true }, where: { and } as any, data: { revokedAt: new Date().toISOString() } as any })
+  return Array.isArray(res?.docs) ? res.docs.length : 0
+}
+
+const sameEmail = (a: unknown, b: unknown) => {
+  const x = String(a ?? '').trim().toLowerCase()
+  return x !== '' && x === String(b ?? '').trim().toLowerCase()
+}
+
+/** T25. Loads the customer and order a code is bound to and returns them only if the account may still be activated:
+ *  the order is the paid, un-refunded, still-guest order the shopper opted in on, it belongs to this customer with the
+ *  same email, and the customer is an order-made account that has not chosen a password. Anything else gives null.
+ *  Pass `req` to read inside the caller's transaction; omit it for a plain read (the page). Changes nothing. */
+export async function loadSetupSubject(payload: Payload, req: any, grant: SetupGrant) {
+  try {
+    const opts = req ? { req } : {}
+    const customer: any = await payload.findByID({ collection: 'customers', id: grant.customerId, depth: 0, ...opts } as any)
+    const order: any = await payload.findByID({ collection: 'orders', id: grant.orderId, depth: 0, ...opts } as any)
+    if (!customer || !order) return null
+    if (String(customer.id) !== String(grant.customerId) || String(order.id) !== String(grant.orderId)) return null
+    if (!order.customer || String(idOf(order.customer)) !== String(customer.id)) return null
+    if (!sameEmail(order.customerEmail, customer.email)) return null
+    if (order.accountOptIn !== true || !order.accountOptInHandledAt) return null
+    if (!wasPaid(order) || order.status === 'refunded') return null
+    if (order.customerType !== 'guest') return null
+    if (customer.accountOrigin !== 'order_opt_in' || customer.passwordSet !== false || customer.setupCompletedAt) return null
+    return { customer, order }
+  } catch {
+    return null
+  }
 }
 
 /** Cancels every unused code for a customer (and, optionally, one order or one purpose). */

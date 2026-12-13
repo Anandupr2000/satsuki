@@ -1659,6 +1659,19 @@ export interface AccountSetting {
     weakPassword?: string | null;
     requestNew?: string | null;
   };
+  setup?: {
+    title?: string | null;
+    intro?: string | null;
+    passwordLabel?: string | null;
+    confirmLabel?: string | null;
+    passwordHint?: string | null;
+    button?: string | null;
+    busy?: string | null;
+    mismatch?: string | null;
+    invalidLink?: string | null;
+    error?: string | null;
+    loginLink?: string | null;
+  };
   verify?: {
     successTitle?: string | null;
     successText?: string | null;
@@ -2214,6 +2227,21 @@ export interface AccountSettingsSelect<T extends boolean = true> {
         invalidLink?: T;
         weakPassword?: T;
         requestNew?: T;
+      };
+  setup?:
+    | T
+    | {
+        title?: T;
+        intro?: T;
+        passwordLabel?: T;
+        confirmLabel?: T;
+        passwordHint?: T;
+        button?: T;
+        busy?: T;
+        mismatch?: T;
+        invalidLink?: T;
+        error?: T;
+        loginLink?: T;
       };
   verify?:
     | T

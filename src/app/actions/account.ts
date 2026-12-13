@@ -4,6 +4,9 @@ import { redirect } from 'next/navigation'
 import { getPayloadClient } from '@/lib/payload'
 import { getAccountSettings } from '@/lib/accountText'
 import { verifyOrderToken } from '@/lib/orderToken'
+import { atomic } from '@/lib/inventory'
+import { checkPassword } from '@/lib/rbac/passwordPolicy'
+import { consumeSetupTokenIn, loadSetupSubject, revokeSetupTokensIn } from '@/lib/setupTokens'
 import {
   clearAuthCookie,
   findCustomerByEmail,
@@ -137,6 +140,61 @@ export async function resetAction(_p: FormState, fd: FormData): Promise<FormStat
   }
   if (result?.token) await setAuthCookie(payload, result.token)
   redirect('/account')
+}
+
+class SetupRefused extends Error {}
+class SetupWeak extends Error {}
+
+/**
+ * T25. Chooses a password for an account made from an order, from the emailed link.
+ * Everything is re-checked here (nothing from the page is trusted) and happens in ONE transaction: the code is consumed
+ * and the account activated together, or neither happens. The request lock serialises two simultaneous submissions, so
+ * the second finds the code already used. It never signs the shopper in: they are sent to the normal login page.
+ */
+export async function setupPasswordAction(_p: FormState, fd: FormData): Promise<FormState> {
+  const t = (await getAccountSettings()).setup
+  const token = String(fd.get('token') ?? '').trim()
+  const password = String(fd.get('password') ?? '')
+  const confirm = String(fd.get('confirm') ?? '')
+  if (password !== confirm) return { message: t.mismatch }
+  // Same password policy as staff (lib/rbac/passwordPolicy). Checked first without account details, then again inside
+  // the transaction with the account's email and name, so a password built from them is refused too.
+  const policy = await checkPassword(password)
+  if (!policy.ok) return { message: policy.problems.join(' ') }
+
+  const payload = await getPayloadClient()
+  let done = false
+  try {
+    done = await atomic(payload, async (req) => {
+      const grant = await consumeSetupTokenIn(payload, req, 'email_setup', token)
+      if (!grant) return false
+      const subject = await loadSetupSubject(payload, req, grant)
+      if (!subject) throw new SetupRefused() // rolls back, so the code is not used up by an account that cannot activate
+      const { customer, order } = subject
+      const again = await checkPassword(password, { email: customer.email, name: customer.name })
+      if (!again.ok) throw new SetupWeak(again.problems.join(' ')) // rolls back, so the code is not used up
+      const now = new Date().toISOString()
+      // Every call below carries `req` (one transaction) and stockHandled (the Orders hooks must not take the lock again).
+      await payload.update({
+        collection: 'customers', id: customer.id, req, depth: 0, context: { stockHandled: true },
+        data: { password, passwordSet: true, setupCompletedAt: now, emailVerified: true },
+      })
+      await payload.update({
+        collection: 'orders', id: order.id, req, depth: 0, context: { stockHandled: true },
+        data: { customerType: 'account', linkVersion: (order.linkVersion ?? 1) + 1 },
+      })
+      await linkGuestOrders(payload, customer.id, customer.email, { req, bumpLinkVersion: true })
+      await revokeSetupTokensIn(payload, req, { customerId: customer.id })
+      return true
+    })
+  } catch (e) {
+    if (e instanceof SetupRefused) return { message: t.invalidLink }
+    if (e instanceof SetupWeak) return { message: e.message }
+    console.error('Account setup failed') // nothing from the request is logged: no password, no code
+    return { message: t.error }
+  }
+  if (!done) return { message: t.invalidLink }
+  redirect('/account/login') // never signed in automatically
 }
 
 export async function resendVerificationAction(): Promise<FormState> {

@@ -126,6 +126,8 @@ export const SiteSettings: GlobalConfig = {
               t('checkoutButton', 'Checkout button', 'Checkout'),
               t('checkoutBusy', 'Checkout button while loading', 'Redirecting to payment'),
               t('removeLabel', 'Remove link', 'Remove'),
+              t('cartAccountOptInLabel', 'Account checkbox label', 'Create an account for faster access to your orders', 'Shown to shoppers who are not signed in. The box is never ticked for them and never required.'),
+              t('cartAccountOptInDescription', 'Account checkbox explanation', 'Choose this if you would like to set a password and view your orders in one place after your payment is confirmed.', 'Shown under the checkbox label.'),
             ] },
             { type: 'collapsible', label: 'Email sign-up messages', fields: [
               t('subscribeJoining', 'Button while sending', 'Joining'),

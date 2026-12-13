@@ -42,6 +42,8 @@ export const SITE_DEFAULTS = {
     checkoutButton: 'Checkout',
     checkoutBusy: 'Redirecting to payment',
     removeLabel: 'Remove',
+    cartAccountOptInLabel: 'Create an account for faster access to your orders',
+    cartAccountOptInDescription: 'Choose this if you would like to set a password and view your orders in one place after your payment is confirmed.',
     orderTitle: 'Thank you.',
     orderBody: "Your payment went through. A receipt is on its way to your email, and we'll write again when your order ships.",
     orderButton: 'Keep browsing',

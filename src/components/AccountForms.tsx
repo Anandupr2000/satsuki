@@ -9,6 +9,7 @@ import {
   registerAction,
   resendVerificationAction,
   resetAction,
+  setupPasswordAction,
   type FormState,
 } from '@/app/actions/account'
 import type { AccountSettings } from '@/lib/accountText'
@@ -124,6 +125,22 @@ export function ResetForm({ t, token }: { t: AccountSettings['reset']; token: st
       <p className="muted" style={{ margin: '-0.5rem 0 0', fontSize: '0.9rem' }}>{t.passwordHint}</p>
       <Msg state={state} />
       {state?.message === t.invalidLink && <p className="auth-links"><Link href="/account/forgot-password">{t.requestNew}</Link></p>}
+      <Submit label={t.button} busy={t.busy} />
+    </form>
+  )
+}
+
+export function SetupForm({ t, token }: { t: AccountSettings['setup']; token: string }) {
+  const [state, action] = useActionState<FormState, FormData>(setupPasswordAction, null)
+  return (
+    <form action={action} className="auth-form">
+      <p className="muted">{t.intro}</p>
+      <input type="hidden" name="token" value={token} />
+      <Field id="password" type="password" label={t.passwordLabel} required minLength={12} maxLength={256} autoComplete="new-password" />
+      <Field id="confirm" type="password" label={t.confirmLabel} required minLength={12} maxLength={256} autoComplete="new-password" />
+      <p className="muted" style={{ margin: '-0.5rem 0 0', fontSize: '0.9rem' }}>{t.passwordHint}</p>
+      <Msg state={state} />
+      {state?.message === t.invalidLink && <p className="auth-links"><Link href="/account/login">{t.loginLink}</Link></p>}
       <Submit label={t.button} busy={t.busy} />
     </form>
   )
