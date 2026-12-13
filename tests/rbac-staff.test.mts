@@ -16,7 +16,6 @@ const pol = await import('../src/lib/rbac/passwordPolicy.ts')
 const thr = await import('../src/lib/rbac/loginThrottle.ts')
 const ses = await import('../src/lib/rbac/sessions.ts')
 const tk = await import('../src/lib/rbac/staffTokens.ts')
-const { provisionEmergencySuperAdmin } = await import('../src/lib/rbac/emergency.ts')
 const { installAuditSink, MemoryAuditSink } = await import('../src/lib/rbac/audit.ts')
 const { isStaffUser } = await import('../src/lib/access.ts')
 
@@ -390,38 +389,38 @@ test('session endpoints: status never extends, touch does, refresh is refused, s
 })
 
 // ---------------- emergency account ----------------
-test('emergency Super Admin: created once, 0600 credential file outside the project, never reset, forced change, alerts others', async () => {
-  const file = path.join(tmp, 'emergency.txt')
-  assert.deepEqual(await provisionEmergencySuperAdmin(p, { email: 'emergency-real@example.org', credentialFile: path.join(process.cwd(), 'inside.txt') }), { status: 'refused', reason: 'The credential file must be outside the project folder.' })
-  assert.equal((await provisionEmergencySuperAdmin(p, { email: 'bad', credentialFile: file })).status, 'refused')
+test('emergency Super Admin: invited once by a Super Admin, no credential file, never reset, alerts others', async () => {
+  const { inviteEmergencySuperAdmin } = await import('../src/lib/rbac/emergency.ts')
+  const sa: any = await mk('superAdmin') // a fresh, active Super Admin (earlier tests change sa0)
+  const om = await mk('orderManager')
+  assert.equal((await inviteEmergencySuperAdmin(p, om, { email: 'emergency-real@example.org', deliver })).status, 'refused', 'only a Super Admin can invite it')
+  assert.equal((await inviteEmergencySuperAdmin(p, sa, { email: 'bad', deliver })).status, 'refused')
   const clashing = await mk('orderManager')
-  assert.equal((await provisionEmergencySuperAdmin(p, { email: clashing.email, credentialFile: file })).status, 'refused')
-  assert.equal(existsSync(file), false, 'nothing written on refusal')
+  assert.equal((await inviteEmergencySuperAdmin(p, sa, { email: clashing.email, deliver })).status, 'refused')
 
-  const res: any = await provisionEmergencySuperAdmin(p, { email: 'emergency-real@example.org', credentialFile: file })
-  assert.equal(res.status, 'created')
-  assert.equal(statSync(file).mode & 0o777, 0o600)
-  const text = readFileSync(file, 'utf8'); const pw = text.match(/temporary password: (\S+)/)![1]
-  const u = (await p.find({ collection: 'users', where: { email: { equals: 'emergency-real@example.org' } } as any, depth: 0 })).docs[0] as any
-  assert.deepEqual([u.isEmergency, u.role, u.status, u.mustChangePassword], [true, 'superAdmin', 'active', true])
-  assert.equal(JSON.stringify(u).includes(pw), false)
-  assert.equal(isStaffUser({ ...u, collection: 'users' }), false, 'no authority until the first-use change')
-  // idempotent: a second run changes nothing and never resets the credential or the file
-  assert.deepEqual(await provisionEmergencySuperAdmin(p, { email: 'emergency-real@example.org', credentialFile: path.join(tmp, 'again.txt') }), { status: 'exists' })
-  assert.equal(existsSync(path.join(tmp, 'again.txt')), false)
-  assert.equal(readFileSync(file, 'utf8'), text)
-  // sign-in alerts the other Super Admins (no secrets in the message), then the credential must be replaced
   mails.length = 0
-  assert.equal((await login(u.email, pw)).status, 200)
+  const res: any = await inviteEmergencySuperAdmin(p, sa, { email: 'emergency-real@example.org', deliver })
+  assert.equal(res.status, 'invited', JSON.stringify(res))
+  assert.equal(mails.length, 1)
+  const token = tokenIn(mails[0])
+  const u0 = await row(res.userId)
+  assert.deepEqual([u0.isEmergency, u0.role, u0.status, u0.onboardingState], [true, 'superAdmin', 'inactive', 'pending'])
+  assert.equal(isStaffUser({ ...u0, collection: 'users' }), false, 'no authority until the invitation is accepted')
+  // idempotent: a second invitation changes nothing
+  assert.deepEqual(await inviteEmergencySuperAdmin(p, sa, { email: 'other-emergency@example.org', deliver }), { status: 'exists' })
+  assert.equal(mails.length, 1)
+  // the holder chooses their own password; no generated secret exists anywhere
+  assert.equal((await S.acceptInvitation(p, { token, password: GOOD2 })).ok, true)
+  const u = await row(res.userId)
+  assert.deepEqual([u.mustChangePassword, u.isEmergency, u.status, u.role], [false, true, 'active', 'superAdmin'])
+  assert.equal(isStaffUser({ ...u, collection: 'users' }), true)
+  // sign-in alerts the other Super Admins (no secrets in the message)
+  mails.length = 0
+  assert.equal((await login(u.email, GOOD2)).status, 200)
   await settle()
   assert.ok(mails.some((m) => /emergency Super Administrator sign-in/.test(m.subject)), 'alert sent')
-  assert.ok(mails.every((m) => !m.text.includes(pw) && !m.text.includes(u.email)))
+  assert.ok(mails.every((m) => !m.text.includes(GOOD2) && !m.text.includes(u.email)))
   assert.ok(!mails.some((m) => m.to.includes('emergency-real@example.org')), 'not sent to the account itself')
-  const changed = await rest('/change-temporary-password', { email: u.email, temporaryPassword: pw, password: GOOD2 })
-  assert.equal(changed.status, 200)
-  const after = await row(u.id)
-  assert.deepEqual([after.mustChangePassword, after.isEmergency, after.status], [false, true, 'active'])
-  assert.equal(isStaffUser({ ...after, collection: 'users' }), true)
 })
 
 test('normal staff sign-ins do not trigger the emergency alert; sign-in is audited without secrets', async () => {

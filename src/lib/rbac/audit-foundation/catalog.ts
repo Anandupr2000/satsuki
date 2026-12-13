@@ -72,10 +72,10 @@ export const DEFAULT_ACTION_DEFS: readonly AuditActionDef[] = [
   // so B04B must map it (or change B03) before routing B03 events through buildAuditEvent (RESOURCE_MISMATCH otherwise).
   { action: 'staff.superAdmin.appoint', category: 'staff', resource: { type: 'staff', idRequired: true }, fields: staffFields },
   { action: 'staff.resetPassword.admin', category: 'staff', resource: { type: 'staff', idRequired: true }, captureNetwork: true },
-  { action: 'staff.onboarding.complete', category: 'auth', resource: { type: 'staff', idRequired: true }, captureNetwork: true },
-  { action: 'staff.password.reset', category: 'auth', resource: { type: 'staff', idRequired: true }, captureNetwork: true },
-  { action: 'staff.login', category: 'auth', resource: { type: 'staff', idRequired: true }, captureNetwork: true },
-  { action: 'staff.login.emergency', category: 'security', resource: { type: 'staff', idRequired: true }, captureNetwork: true },
+  { action: 'staff.onboarding.complete', category: 'auth', resource: { type: 'staff', idRequired: true }, actors: ['staff', 'anonymous'], captureNetwork: true },
+  { action: 'staff.password.reset', category: 'auth', resource: { type: 'staff', idRequired: true }, actors: ['staff', 'anonymous'], captureNetwork: true },
+  { action: 'staff.login', category: 'auth', resource: { type: 'staff', idRequired: true }, actors: ['staff', 'anonymous'], captureNetwork: true },
+  { action: 'staff.login.emergency', category: 'security', resource: { type: 'staff', idRequired: true }, actors: ['staff', 'anonymous'], captureNetwork: true },
   { action: 'staff.login.cooldown', category: 'security', resource: { type: 'staff', idRequired: false }, actors: ['system', 'anonymous'], fields: { failedAttempts: 'number', cooldownMinutes: 'number' }, captureNetwork: true },
   // authentication / security events (anonymous or system actors are valid here)
   { action: 'auth.login.success', category: 'auth', resource: { type: 'staff', idRequired: true }, actors: ['staff'], captureNetwork: true },
@@ -83,7 +83,7 @@ export const DEFAULT_ACTION_DEFS: readonly AuditActionDef[] = [
   { action: 'auth.logout', category: 'auth', resource: { type: 'staff', idRequired: true }, captureNetwork: true },
   { action: 'security.lockout', category: 'security', resource: { type: 'staff', idRequired: false }, actors: ['system', 'anonymous'], fields: { attemptCount: 'number', cooldownMinutes: 'number' }, captureNetwork: true },
   { action: 'security.emergency.login', category: 'security', resource: { type: 'staff', idRequired: true }, captureNetwork: true },
-  { action: 'security.access.restricted', category: 'security', resource: { type: 'restricted-record', idRequired: false }, fields: { area: 'string', recordType: 'string' }, captureNetwork: true },
+  { action: 'security.access.restricted', category: 'security', resource: { type: 'restricted-record', idRequired: false }, fields: { area: 'string', recordType: 'string' }, actors: ['staff', 'anonymous'], captureNetwork: true },
   // role configuration (B05)
   { action: 'role-config.publish', category: 'role-config', resource: { type: 'role-config', idRequired: true }, fields: roleConfigFields },
   { action: 'role-config.restore', category: 'role-config', resource: { type: 'role-config', idRequired: true }, fields: roleConfigFields },
@@ -100,7 +100,7 @@ export const DEFAULT_ACTION_DEFS: readonly AuditActionDef[] = [
   { action: 'order.tracking.correct', category: 'order', resource: { type: 'order', idRequired: true }, fields: { trackingNumber: 'string', carrier: 'string' } },
   { action: 'finance.correct', category: 'payment', resource: { type: 'order', idRequired: true }, fields: { ...orderState, amount: 'number', currency: 'string' } },
   // export (B04B): metadata only, never exported content
-  { action: 'audit.export', category: 'export', resource: { type: 'audit-export', idRequired: false }, fields: { format: { enum: ['csv', 'json'] as const }, recordCount: 'number', categories: { array: { enum: AUDIT_CATEGORIES }, max: 20 }, from: 'date', to: 'date' }, captureNetwork: true },
+  { action: 'audit.export', category: 'export', resource: { type: 'audit-export', idRequired: false }, fields: { format: { enum: ['csv', 'json'] as const }, recordCount: 'number', categories: { array: { enum: AUDIT_CATEGORIES }, max: 20 }, from: 'date', to: 'date' }, actors: ['staff', 'anonymous'], captureNetwork: true },
 ]
 
 export const DEFAULT_CATALOG: AuditCatalog = buildCatalog(DEFAULT_ACTION_DEFS)

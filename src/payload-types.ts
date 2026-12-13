@@ -82,6 +82,7 @@ export interface Config {
     'staff-tokens': StaffToken;
     'staff-sessions': StaffSession;
     'auth-throttle': AuthThrottle;
+    'audit-log': AuditLog;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -103,6 +104,7 @@ export interface Config {
     'staff-tokens': StaffTokensSelect<false> | StaffTokensSelect<true>;
     'staff-sessions': StaffSessionsSelect<false> | StaffSessionsSelect<true>;
     'auth-throttle': AuthThrottleSelect<false> | AuthThrottleSelect<true>;
+    'audit-log': AuditLogSelect<false> | AuditLogSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -735,6 +737,56 @@ export interface AuthThrottle {
   createdAt: string;
 }
 /**
+ * Append-only history of security and business actions. Entries cannot be edited or deleted by anyone. Super Admins see everything; other roles see their own activity and the areas they work in.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "audit-log".
+ */
+export interface AuditLog {
+  id: number;
+  eventId: string;
+  at: string;
+  correlationId: string;
+  category: string;
+  action: string;
+  outcome: string;
+  severity: string;
+  /**
+   * Retention target label only. Nothing is deleted automatically.
+   */
+  retentionClass: string;
+  actorId?: string | null;
+  actorKind: string;
+  actorRole?: string | null;
+  actorName?: string | null;
+  permissionVersion?: number | null;
+  resourceType?: string | null;
+  resourceId?: string | null;
+  reason?: string | null;
+  before?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  after?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  ip?: string | null;
+  userAgent?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
@@ -813,6 +865,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'auth-throttle';
         value: number | AuthThrottle;
+      } | null)
+    | ({
+        relationTo: 'audit-log';
+        value: number | AuditLog;
       } | null);
   globalSlug?: string | null;
   user:
@@ -1222,6 +1278,34 @@ export interface AuthThrottleSelect<T extends boolean = true> {
   windowStart?: T;
   cooldownUntil?: T;
   lastAttemptAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "audit-log_select".
+ */
+export interface AuditLogSelect<T extends boolean = true> {
+  eventId?: T;
+  at?: T;
+  correlationId?: T;
+  category?: T;
+  action?: T;
+  outcome?: T;
+  severity?: T;
+  retentionClass?: T;
+  actorId?: T;
+  actorKind?: T;
+  actorRole?: T;
+  actorName?: T;
+  permissionVersion?: T;
+  resourceType?: T;
+  resourceId?: T;
+  reason?: T;
+  before?: T;
+  after?: T;
+  ip?: T;
+  userAgent?: T;
   updatedAt?: T;
   createdAt?: T;
 }

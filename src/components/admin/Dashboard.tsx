@@ -1,6 +1,6 @@
 import { DashboardKpis } from './DashboardKpis'
 
-const ORDER = ['Collections', 'Administration', 'Shoppers', 'Payments', 'Content']
+const ORDER = ['Administration', 'Content', 'Collections', 'Payments', 'Shoppers']
 
 export async function Dashboard(props: any) {
   const payload = props.payload ?? props.initPageResult?.req?.payload
@@ -26,7 +26,7 @@ export async function Dashboard(props: any) {
   }
   const names = [...ORDER.filter((n) => groups[n]), ...Object.keys(groups).filter((n) => !ORDER.includes(n))]
 
-  const left = names.filter((n) => ['Collections', 'Administration', 'Shoppers'].includes(n))
+  const left = names.filter((n) => ['Administration','Content','Collections'].includes(n))
   const right = names.filter((n) => !left.includes(n))
   const panel = (n: string) =>
     groups[n] ? (

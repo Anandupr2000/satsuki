@@ -1,48 +1,62 @@
 import { randomBytes } from 'node:crypto'
-import { closeSync, openSync, writeSync } from 'node:fs'
-import path from 'node:path'
 import type { Payload } from 'payload'
 import { atomic } from '../inventory'
+import { defaultDeliver, type Deliver } from './alerts'
+import { assertCan } from './engine'
+import { recordAudit } from './audit'
+import { staffIdentity } from './identity'
+import { issueStaffToken } from './staffTokens'
 
 /**
- * Emergency Super Administrator (B03). Idempotent and conservative:
- *  - if the protected emergency account already exists, NOTHING changes (no reset, no reactivation, no duplicate);
- *  - if the email already belongs to any other staff account, refuse (never take over an existing account);
- *  - the credential is random, generated here, written ONCE to a file the owner names (mode 0600, created exclusively so an
- *    existing file is never overwritten) and never printed or logged; only Payload's salted hash is stored;
- *  - the account must replace that credential at first sign-in (mustChangePassword), and it is a protected Super Admin
- *    that cannot be demoted, deactivated or deleted from the CMS. Using it alerts the other Super Admins (Users.ts).
- * The credential file must live outside the repository.
+ * Emergency Super Administrator by INVITATION (B04B, owner decision BL-3). There is no credential file and no generated
+ * password anywhere: an existing active Super Administrator (the legacy `admin` role counts) invites the emergency account;
+ * the holder opens the one-time link and chooses their own password, exactly like any other staff invitation.
+ *
+ *  - Idempotent and conservative: if a protected emergency account already exists nothing changes (no duplicate, no reset,
+ *    no reactivation); if the email already belongs to any account the request is refused.
+ *  - Only a Super Administrator can invite it (the audit record is the same mandatory, reason-bearing appointment event).
+ *  - The account is a protected Super Admin (`isEmergency`): it cannot be demoted, deactivated or deleted from the CMS, and
+ *    each sign-in alerts the other Super Admins (Users.ts).
  */
 export type EmergencyResult =
-  | { status: 'created'; credentialFile: string }
+  | { status: 'invited'; userId: string | number; emailed: boolean }
   | { status: 'exists' }
   | { status: 'refused'; reason: string }
 
-const strongSecret = () => { const b = randomBytes(30).toString('base64url'); return `${b.slice(0, 20)}Aa9#${b.slice(20)}` }
+const MAIL = /^\S+@\S+\.\S+$/
+const baseUrl = () => (process.env.NEXT_PUBLIC_SITE_URL || process.env.SITE_URL || 'http://localhost:3000').replace(/\/+$/, '')
 
-export async function provisionEmergencySuperAdmin(payload: Payload, input: { email: string; credentialFile: string; repoRoot?: string }): Promise<EmergencyResult> {
+export async function inviteEmergencySuperAdmin(payload: Payload, actor: any, input: { email: string; deliver?: Deliver }): Promise<EmergencyResult> {
+  const who = staffIdentity(actor)
+  if (!who || who.role !== 'superAdmin') return { status: 'refused', reason: 'Only a Super Administrator can invite the emergency account.' }
+  assertCan(actor, 'staff.manage')
   const email = String(input.email || '').trim().toLowerCase()
-  if (!/^\S+@\S+\.\S+$/.test(email)) return { status: 'refused', reason: 'A valid EMERGENCY_SA_EMAIL is required.' }
-  const file = path.resolve(input.credentialFile)
-  const root = path.resolve(input.repoRoot ?? process.cwd())
-  if (file === root || file.startsWith(root + path.sep)) return { status: 'refused', reason: 'The credential file must be outside the project folder.' }
+  if (!MAIL.test(email)) return { status: 'refused', reason: 'A valid email address is required.' }
 
-  return atomic(payload, async (req): Promise<EmergencyResult> => {
+  const out = await atomic(payload, async (req): Promise<{ status: 'exists' } | { status: 'refused'; reason: string } | { status: 'created'; user: any; token: string }> => {
     const existing = await payload.find({ collection: 'users', req, depth: 0, limit: 1, overrideAccess: true, where: { isEmergency: { equals: true } } as any })
     if (existing.docs.length) return { status: 'exists' }
     const clash = await payload.count({ collection: 'users', req, overrideAccess: true, where: { email: { equals: email } } })
     if (clash.totalDocs) return { status: 'refused', reason: 'That email already belongs to a staff account.' }
-    const secret = strongSecret()
-    // Exclusive create: fails (and nothing is created) if the file exists. The secret never leaves this function except into that file.
-    const fd = openSync(file, 'wx', 0o600)
-    try { writeSync(fd, `SATSUKI emergency Super Administrator\nemail: ${email}\ntemporary password: ${secret}\nChange it at first sign-in. Store this file securely, then delete it.\n`) } finally { closeSync(fd) }
-    await payload.create({
+    const user: any = await payload.create({
       collection: 'users', req, depth: 0, overrideAccess: true,
       context: { staffService: true, trustedProvisioning: true, generatedSecret: true },
-      data: { email, name: 'Emergency Super Administrator', password: secret, role: 'superAdmin', status: 'active', onboardingState: 'complete', mustChangePassword: true, isEmergency: true,
-        roleHistory: [{ role: 'superAdmin', at: new Date().toISOString(), by: 'system', reason: 'Emergency account provisioned' }] } as any,
+      data: {
+        email, name: 'Emergency Super Administrator', role: 'superAdmin', isEmergency: true,
+        password: randomBytes(32).toString('base64url'), // unusable: the holder chooses their own through the invitation
+        status: 'inactive', onboardingState: 'pending', mustChangePassword: false, createdBy: actor.id,
+        roleHistory: [{ role: 'superAdmin', at: new Date().toISOString(), by: String(actor.id), reason: 'Emergency account invited' }],
+      } as any,
     })
-    return { status: 'created', credentialFile: file }
+    const { token } = await issueStaffToken(payload, { purpose: 'staff_invite', userId: user.id, req })
+    // Fail closed: no audit record, no emergency account.
+    await recordAudit(actor, { category: 'staff', action: 'staff.superAdmin.appoint', resource: { type: 'users', id: user.id }, reason: 'Emergency Super Administrator invited', after: { role: 'superAdmin', isEmergency: true } }, { req })
+    return { status: 'created', user, token }
   })
+  if (out.status !== 'created') return out
+  let emailed = false
+  try {
+    emailed = await (input.deliver ?? defaultDeliver(payload))(email, 'Your SATSUKI emergency administrator invitation', `You have been invited as the SATSUKI emergency administrator.\nChoose your password within 24 hours:\n${baseUrl()}/staff/accept?token=${out.token}\nKeep this account for emergencies only. If you were not expecting this, ignore this email.`)
+  } catch { /* the invitation can be reissued from the staff screen */ }
+  return { status: 'invited', userId: out.user.id, emailed }
 }

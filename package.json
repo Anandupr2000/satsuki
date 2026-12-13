@@ -11,13 +11,13 @@
     "generate:types": "payload generate:types",
     "orders:expire": "payload run src/scripts/expire-orders.ts",
     "payments:import-env": "payload run src/scripts/import-payment-env.ts",
+    "test:all": "node --import tsx --test tests/",
     "test:orders": "node --import tsx --test tests/orders.test.mts",
     "test:payments": "node --import tsx --test tests/payments-model.test.mts tests/payments.test.mts",
-    "test:all": "node --import tsx --test tests/",
+    "test:rbac": "node --import tsx --test tests/rbac-engine.test.mts tests/rbac-identity.test.mts tests/rbac-staff.test.mts tests/rbac-audit.test.mts tests/rbac-audit-foundation.test.mts tests/rbac-audit-policy.test.mts tests/rbac-audit-store.test.mts tests/db-concurrency.test.mts",
     "seed": "payload run src/seed.ts",
     "seed:variants": "payload run src/seed-variants.ts",
     "rbac:migrate-roles": "payload run src/scripts/rbac-migrate-roles.ts",
-    "test:rbac": "node --import tsx --test tests/rbac-engine.test.mts tests/rbac-identity.test.mts tests/rbac-staff.test.mts tests/rbac-audit-foundation.test.mts",
     "rbac:provision-emergency": "payload run src/scripts/rbac-provision-emergency.ts"
   },
   "dependencies": {

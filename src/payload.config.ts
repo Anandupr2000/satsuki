@@ -19,6 +19,8 @@ import { SetupTokens } from './collections/SetupTokens'
 import { PaymentCredentials } from './collections/PaymentCredentials'
 import { PaymentAudit } from './collections/PaymentAudit'
 import { PaymentProofs } from './collections/PaymentProofs'
+import { AuditLog } from './collections/AuditLog'
+import { installAuditStore } from './lib/rbac/audit-store/install'
 import { PaymentSettings } from './globals/PaymentSettings'
 
 import { AuthThrottle, StaffSessions, StaffTokens } from './collections/StaffSecurity'
@@ -46,8 +48,10 @@ export default buildConfig({
       },
     theme: 'all'
   },
-  collections: secureCollections([Users, Media, Products, Orders, Subscribers, Customers, EmailLog, SetupTokens, PaymentCredentials, PaymentAudit, PaymentProofs, StaffTokens, StaffSessions, AuthThrottle]),
+  collections: secureCollections([Users, Media, Products, Orders, Subscribers, Customers, EmailLog, SetupTokens, PaymentCredentials, PaymentAudit, PaymentProofs, StaffTokens, StaffSessions, AuthThrottle, AuditLog]),
   globals: secureGlobals([SiteSettings, HomePage, EmailSettings, AccountSettings, PaymentSettings]),
+  // B04B: the durable audit store is installed once Payload is up, so mandatory auditing stops failing closed.
+  onInit: async (payload) => { await installAuditStore(payload) },
   editor: lexicalEditor(),
   secret,
   typescript: { outputFile: path.resolve(dirname, 'payload-types.ts') },
