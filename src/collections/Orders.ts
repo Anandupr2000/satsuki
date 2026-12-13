@@ -14,6 +14,7 @@ export const Orders: CollectionConfig = {
   admin: {
     useAsTitle: 'orderNumber',
     defaultColumns: ['orderNumber', 'customerEmail', 'total', 'status', 'needsReview', 'createdAt'],
+    group: 'Collections'
   },
   // Orders are created and updated by the server and managed by staff only.
   access: {

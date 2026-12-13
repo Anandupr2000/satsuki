@@ -27,6 +27,7 @@ import { EmailTest as EmailTest_a30a65c5f2455ea25d8d209ec7da4449 } from '../../.
 import { PlaceholderNote as PlaceholderNote_0952a473eb4371098fef66860346fcf9 } from '../../../components/admin/PlaceholderNote'
 import { PaymentPanel as PaymentPanel_9dfb989d6c3ab29e9b018f5e9f0fa9a0 } from '../../../components/admin/PaymentPanel'
 import { MethodOrderField as MethodOrderField_5949632ea7407c86c5bf85447c2e5f55 } from '../../../components/admin/MethodOrderField'
+import { DashboardKpis as DashboardKpis_00b98a274d49cd49be2aa696d7182905 } from '../../../components/admin/DashboardKpis'
 import { SessionWatcher as SessionWatcher_4ef136b840138dba6837ed3cef787e0c } from '../../../components/admin/SessionWatcher'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 
@@ -61,6 +62,7 @@ export const importMap = {
   "/components/admin/PlaceholderNote#PlaceholderNote": PlaceholderNote_0952a473eb4371098fef66860346fcf9,
   "/components/admin/PaymentPanel#PaymentPanel": PaymentPanel_9dfb989d6c3ab29e9b018f5e9f0fa9a0,
   "/components/admin/MethodOrderField#MethodOrderField": MethodOrderField_5949632ea7407c86c5bf85447c2e5f55,
+  "/components/admin/DashboardKpis#DashboardKpis": DashboardKpis_00b98a274d49cd49be2aa696d7182905,
   "/components/admin/SessionWatcher#SessionWatcher": SessionWatcher_4ef136b840138dba6837ed3cef787e0c,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1
 }

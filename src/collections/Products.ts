@@ -10,7 +10,7 @@ const slugify = (s: string) =>
 
 export const Products: CollectionConfig = {
   slug: 'products',
-  admin: { useAsTitle: 'title', defaultColumns: ['title', 'price', 'stock', 'status'] },
+  admin: { useAsTitle: 'title', defaultColumns: ['title', 'price', 'stock', 'status'], group: 'Collections'},
   access: {
     create: staffOnly,
     update: staffOnly,

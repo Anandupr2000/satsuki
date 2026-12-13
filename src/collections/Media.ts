@@ -12,4 +12,7 @@ export const Media: CollectionConfig = {
     mimeTypes: ['image/*'],
   },
   fields: [{ name: 'alt', type: 'text', required: true }],
+  admin:{
+    group: "Collections"
+  }
 }

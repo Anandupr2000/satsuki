@@ -39,7 +39,10 @@ export default buildConfig({
     user: Users.slug,
     importMap: { baseDir: path.resolve(dirname) },
     meta: { titleSuffix: ' — SATSUKI Admin' },
-    components: { providers: ['/components/admin/SessionWatcher#SessionWatcher'] },
+    components: {
+        providers: ['/components/admin/SessionWatcher#SessionWatcher'],
+        beforeDashboard: ['/components/admin/DashboardKpis#DashboardKpis']
+      },
   },
   collections: secureCollections([Users, Media, Products, Orders, Subscribers, Customers, EmailLog, SetupTokens, PaymentCredentials, PaymentAudit, PaymentProofs, StaffTokens, StaffSessions, AuthThrottle]),
   globals: secureGlobals([SiteSettings, HomePage, EmailSettings, AccountSettings, PaymentSettings]),
