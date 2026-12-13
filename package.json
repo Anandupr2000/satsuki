@@ -17,7 +17,7 @@
     "seed": "payload run src/seed.ts",
     "seed:variants": "payload run src/seed-variants.ts",
     "rbac:migrate-roles": "payload run src/scripts/rbac-migrate-roles.ts",
-    "test:rbac": "node --import tsx --test tests/rbac-engine.test.mts tests/rbac-identity.test.mts tests/rbac-staff.test.mts",
+    "test:rbac": "node --import tsx --test tests/rbac-engine.test.mts tests/rbac-identity.test.mts tests/rbac-staff.test.mts tests/rbac-audit-foundation.test.mts",
     "rbac:provision-emergency": "payload run src/scripts/rbac-provision-emergency.ts"
   },
   "dependencies": {

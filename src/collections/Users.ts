@@ -23,7 +23,7 @@ const SETUP_HIDDEN = new Set(['phone', 'photo', 'role', 'designation', 'status',
 const hideOnSetup = (fields: Field[]): Field[] =>
   fields.map((f) =>
     'name' in f && SETUP_HIDDEN.has(f.name)
-      ? ({ ...f, admin: { ...(f as any).admin, condition: (_data: unknown, _sibling: unknown, { user }: { user?: unknown }) => Boolean(user) } } as Field)
+      ? ({ ...f, admin: { ...(f as any).admin, condition: (data: any, _sibling: unknown, { user }: { user?: unknown }) => Boolean(user) || Boolean(data?.role)} } as Field)
       : f,
   )
 
@@ -130,6 +130,7 @@ export const Users: CollectionConfig = {
           const first = !service && (await req.payload.count({ collection: 'users', req, overrideAccess: true })).totalDocs === 0
           if (first) return { ...data, role: 'superAdmin', status: 'active', onboardingState: 'complete', mustChangePassword: false, isEmergency: false } // the very first account, created through Payload's setup screen
           if (!service) throw deny('New staff accounts are created from the staff invitation screen.')
+          if (!data?.role) throw deny('A role is required.', 400)
           if (data?.isEmergency && !(context as any)?.trustedProvisioning) throw deny('This account type cannot be created here.')
           return data
         }
@@ -195,4 +196,47 @@ export const Users: CollectionConfig = {
       fields: [{ name: 'role', type: 'text' }, { name: 'at', type: 'date' }, { name: 'by', type: 'text' }, { name: 'reason', type: 'text' }],
     },
   ]),
+  
+  // fields: [
+  //   { name: 'name', type: 'text' },
+  //   { name: 'phone', type: 'text' },
+  //   { name: 'photo', type: 'relationship', relationTo: 'media' },
+  //   {
+  //     name: 'role', type: 'select', required: true,
+  //     options: [
+  //       { label: 'Super Administrator', value: 'superAdmin' },
+  //       { label: 'Store Manager', value: 'storeManager' },
+  //       { label: 'Finance Manager', value: 'financeManager' },
+  //       { label: 'Order Manager', value: 'orderManager' },
+  //       { label: 'Content Manager', value: 'contentManager' },
+  //       { label: 'Admin (older value, counts as Super Administrator)', value: 'admin' },
+  //       { label: 'Finance (older value, counts as Finance Manager)', value: 'finance' },
+  //     ],
+  //     access: { update: never },
+  //     admin: { position: 'sidebar', description: 'Changed only through the staff role action (needs a reason).' },
+  //   },
+  //   { name: 'designation', type: 'text', access: { update: never }, admin: { position: 'sidebar', description: 'Optional job title.' } },
+  //   {
+  //     name: 'status', type: 'select', defaultValue: 'active', required: true,
+  //     options: [{ label: 'Active', value: 'active' }, { label: 'Inactive', value: 'inactive' }],
+  //     access: { update: never },
+  //     admin: { position: 'sidebar', description: 'Inactive accounts cannot use the CMS. History is kept; accounts are never deleted.' },
+  //   },
+  //   {
+  //     name: 'onboardingState', type: 'select', defaultValue: 'complete',
+  //     options: [{ label: 'Complete', value: 'complete' }, { label: 'Waiting for the person to set up', value: 'pending' }],
+  //     access: { update: never }, admin: { position: 'sidebar', readOnly: true },
+  //   },
+  //   { name: 'mustChangePassword', type: 'checkbox', defaultValue: false, access: { update: never }, admin: { position: 'sidebar', readOnly: true } },
+  //   { name: 'tempPasswordExpiresAt', type: 'date', access: { read: never, update: never }, admin: { hidden: true } },
+  //   { name: 'tempPasswordFingerprint', type: 'text', access: { read: never, update: never }, admin: { hidden: true } },
+  //   { name: 'isEmergency', label: 'Protected emergency account', type: 'checkbox', defaultValue: false, access: { create: never, update: never }, admin: { position: 'sidebar', readOnly: true } },
+  //   { name: 'permissionVersion', type: 'number', defaultValue: 0, access: { create: never, update: never }, admin: { position: 'sidebar', readOnly: true } },
+  //   { name: 'createdBy', type: 'relationship', relationTo: 'users', access: { update: never }, admin: { position: 'sidebar', readOnly: true } },
+  //   { name: 'lastLoginAt', type: 'date', access: { update: never }, admin: { position: 'sidebar', readOnly: true } },
+  //   {
+  //     name: 'roleHistory', type: 'array', access: { update: never }, admin: { readOnly: true, description: 'Every role this person has held, who set it and why.' },
+  //     fields: [{ name: 'role', type: 'text' }, { name: 'at', type: 'date' }, { name: 'by', type: 'text' }, { name: 'reason', type: 'text' }],
+  //   },
+  // ],
 }

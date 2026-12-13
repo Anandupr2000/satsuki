@@ -1,6 +1,19 @@
 import { MigrateUpArgs, MigrateDownArgs, sql } from '@payloadcms/db-sqlite'
 
 export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
+  await db.run(sql`CREATE TABLE \`users_role_history\` (
+  	\`_order\` integer NOT NULL,
+  	\`_parent_id\` integer NOT NULL,
+  	\`id\` text PRIMARY KEY NOT NULL,
+  	\`role\` text,
+  	\`at\` text,
+  	\`by\` text,
+  	\`reason\` text,
+  	FOREIGN KEY (\`_parent_id\`) REFERENCES \`users\`(\`id\`) ON UPDATE no action ON DELETE cascade
+  );
+  `)
+  await db.run(sql`CREATE INDEX \`users_role_history_order_idx\` ON \`users_role_history\` (\`_order\`);`)
+  await db.run(sql`CREATE INDEX \`users_role_history_parent_id_idx\` ON \`users_role_history\` (\`_parent_id\`);`)
   await db.run(sql`CREATE TABLE \`users_sessions\` (
   	\`_order\` integer NOT NULL,
   	\`_parent_id\` integer NOT NULL,
@@ -15,10 +28,19 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   await db.run(sql`CREATE TABLE \`users\` (
   	\`id\` integer PRIMARY KEY NOT NULL,
   	\`name\` text,
-  	\`role\` text NOT NULL,
-  	\`status\` text DEFAULT 'active' NOT NULL,
+  	\`phone\` text,
+  	\`photo_id\` integer,
+  	\`role\` text,
+  	\`designation\` text,
+  	\`status\` text DEFAULT 'active',
+  	\`onboarding_state\` text DEFAULT 'complete',
+  	\`must_change_password\` integer DEFAULT false,
+  	\`temp_password_expires_at\` text,
+  	\`temp_password_fingerprint\` text,
   	\`is_emergency\` integer DEFAULT false,
   	\`permission_version\` numeric DEFAULT 0,
+  	\`created_by_id\` integer,
+  	\`last_login_at\` text,
   	\`updated_at\` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL,
   	\`created_at\` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL,
   	\`email\` text NOT NULL,
@@ -27,10 +49,12 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	\`salt\` text,
   	\`hash\` text,
   	\`reset_password_requested_at\` text,
-  	\`login_attempts\` numeric DEFAULT 0,
-  	\`lock_until\` text
+  	FOREIGN KEY (\`photo_id\`) REFERENCES \`media\`(\`id\`) ON UPDATE no action ON DELETE set null,
+  	FOREIGN KEY (\`created_by_id\`) REFERENCES \`users\`(\`id\`) ON UPDATE no action ON DELETE set null
   );
   `)
+  await db.run(sql`CREATE INDEX \`users_photo_idx\` ON \`users\` (\`photo_id\`);`)
+  await db.run(sql`CREATE INDEX \`users_created_by_idx\` ON \`users\` (\`created_by_id\`);`)
   await db.run(sql`CREATE INDEX \`users_updated_at_idx\` ON \`users\` (\`updated_at\`);`)
   await db.run(sql`CREATE INDEX \`users_created_at_idx\` ON \`users\` (\`created_at\`);`)
   await db.run(sql`CREATE UNIQUE INDEX \`users_email_idx\` ON \`users\` (\`email\`);`)
@@ -173,6 +197,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	\`payment_mode\` text,
   	\`payment_revision\` numeric,
   	\`upi_reference\` text,
+  	\`upi_proof_id\` integer,
   	\`upi_reference_at\` text,
   	\`upi_attempts\` numeric DEFAULT 0,
   	\`amount_paid\` numeric,
@@ -199,6 +224,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	\`order_received_email_at\` text,
   	\`updated_at\` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL,
   	\`created_at\` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL,
+  	FOREIGN KEY (\`upi_proof_id\`) REFERENCES \`payment_proofs\`(\`id\`) ON UPDATE no action ON DELETE set null,
   	FOREIGN KEY (\`confirmed_by_id\`) REFERENCES \`users\`(\`id\`) ON UPDATE no action ON DELETE set null,
   	FOREIGN KEY (\`started_by_customer_id\`) REFERENCES \`customers\`(\`id\`) ON UPDATE no action ON DELETE set null,
   	FOREIGN KEY (\`customer_id\`) REFERENCES \`customers\`(\`id\`) ON UPDATE no action ON DELETE set null
@@ -206,6 +232,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   `)
   await db.run(sql`CREATE UNIQUE INDEX \`orders_order_number_idx\` ON \`orders\` (\`order_number\`);`)
   await db.run(sql`CREATE INDEX \`orders_upi_reference_idx\` ON \`orders\` (\`upi_reference\`);`)
+  await db.run(sql`CREATE INDEX \`orders_upi_proof_idx\` ON \`orders\` (\`upi_proof_id\`);`)
   await db.run(sql`CREATE UNIQUE INDEX \`orders_stripe_session_id_idx\` ON \`orders\` (\`stripe_session_id\`);`)
   await db.run(sql`CREATE INDEX \`orders_confirmed_by_idx\` ON \`orders\` (\`confirmed_by_id\`);`)
   await db.run(sql`CREATE INDEX \`orders_started_by_customer_idx\` ON \`orders\` (\`started_by_customer_id\`);`)
@@ -330,6 +357,74 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   await db.run(sql`CREATE INDEX \`payment_audit_action_idx\` ON \`payment_audit\` (\`action\`);`)
   await db.run(sql`CREATE INDEX \`payment_audit_updated_at_idx\` ON \`payment_audit\` (\`updated_at\`);`)
   await db.run(sql`CREATE INDEX \`payment_audit_created_at_idx\` ON \`payment_audit\` (\`created_at\`);`)
+  await db.run(sql`CREATE TABLE \`payment_proofs\` (
+  	\`id\` integer PRIMARY KEY NOT NULL,
+  	\`order_number\` text,
+  	\`updated_at\` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL,
+  	\`created_at\` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL,
+  	\`url\` text,
+  	\`thumbnail_u_r_l\` text,
+  	\`filename\` text,
+  	\`mime_type\` text,
+  	\`filesize\` numeric,
+  	\`width\` numeric,
+  	\`height\` numeric,
+  	\`focal_x\` numeric,
+  	\`focal_y\` numeric
+  );
+  `)
+  await db.run(sql`CREATE INDEX \`payment_proofs_order_number_idx\` ON \`payment_proofs\` (\`order_number\`);`)
+  await db.run(sql`CREATE INDEX \`payment_proofs_updated_at_idx\` ON \`payment_proofs\` (\`updated_at\`);`)
+  await db.run(sql`CREATE INDEX \`payment_proofs_created_at_idx\` ON \`payment_proofs\` (\`created_at\`);`)
+  await db.run(sql`CREATE UNIQUE INDEX \`payment_proofs_filename_idx\` ON \`payment_proofs\` (\`filename\`);`)
+  await db.run(sql`CREATE TABLE \`staff_tokens\` (
+  	\`id\` integer PRIMARY KEY NOT NULL,
+  	\`token_hash\` text NOT NULL,
+  	\`purpose\` text NOT NULL,
+  	\`user_id\` integer NOT NULL,
+  	\`expires_at\` text NOT NULL,
+  	\`consumed_at\` text,
+  	\`revoked_at\` text,
+  	\`updated_at\` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL,
+  	\`created_at\` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL,
+  	FOREIGN KEY (\`user_id\`) REFERENCES \`users\`(\`id\`) ON UPDATE no action ON DELETE set null
+  );
+  `)
+  await db.run(sql`CREATE UNIQUE INDEX \`staff_tokens_token_hash_idx\` ON \`staff_tokens\` (\`token_hash\`);`)
+  await db.run(sql`CREATE INDEX \`staff_tokens_user_idx\` ON \`staff_tokens\` (\`user_id\`);`)
+  await db.run(sql`CREATE INDEX \`staff_tokens_updated_at_idx\` ON \`staff_tokens\` (\`updated_at\`);`)
+  await db.run(sql`CREATE INDEX \`staff_tokens_created_at_idx\` ON \`staff_tokens\` (\`created_at\`);`)
+  await db.run(sql`CREATE TABLE \`staff_sessions\` (
+  	\`id\` integer PRIMARY KEY NOT NULL,
+  	\`sid\` text NOT NULL,
+  	\`user_id\` integer NOT NULL,
+  	\`last_activity_at\` text NOT NULL,
+  	\`revoked_at\` text,
+  	\`permission_version\` numeric,
+  	\`updated_at\` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL,
+  	\`created_at\` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL,
+  	FOREIGN KEY (\`user_id\`) REFERENCES \`users\`(\`id\`) ON UPDATE no action ON DELETE set null
+  );
+  `)
+  await db.run(sql`CREATE UNIQUE INDEX \`staff_sessions_sid_idx\` ON \`staff_sessions\` (\`sid\`);`)
+  await db.run(sql`CREATE INDEX \`staff_sessions_user_idx\` ON \`staff_sessions\` (\`user_id\`);`)
+  await db.run(sql`CREATE INDEX \`staff_sessions_updated_at_idx\` ON \`staff_sessions\` (\`updated_at\`);`)
+  await db.run(sql`CREATE INDEX \`staff_sessions_created_at_idx\` ON \`staff_sessions\` (\`created_at\`);`)
+  await db.run(sql`CREATE TABLE \`auth_throttle\` (
+  	\`id\` integer PRIMARY KEY NOT NULL,
+  	\`key\` text NOT NULL,
+  	\`kind\` text NOT NULL,
+  	\`count\` numeric DEFAULT 0 NOT NULL,
+  	\`window_start\` text,
+  	\`cooldown_until\` text,
+  	\`last_attempt_at\` text,
+  	\`updated_at\` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL,
+  	\`created_at\` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL
+  );
+  `)
+  await db.run(sql`CREATE UNIQUE INDEX \`auth_throttle_key_idx\` ON \`auth_throttle\` (\`key\`);`)
+  await db.run(sql`CREATE INDEX \`auth_throttle_updated_at_idx\` ON \`auth_throttle\` (\`updated_at\`);`)
+  await db.run(sql`CREATE INDEX \`auth_throttle_created_at_idx\` ON \`auth_throttle\` (\`created_at\`);`)
   await db.run(sql`CREATE TABLE \`payload_kv\` (
   	\`id\` integer PRIMARY KEY NOT NULL,
   	\`key\` text NOT NULL,
@@ -362,6 +457,10 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	\`account_setup_tokens_id\` integer,
   	\`payment_credentials_id\` integer,
   	\`payment_audit_id\` integer,
+  	\`payment_proofs_id\` integer,
+  	\`staff_tokens_id\` integer,
+  	\`staff_sessions_id\` integer,
+  	\`auth_throttle_id\` integer,
   	FOREIGN KEY (\`parent_id\`) REFERENCES \`payload_locked_documents\`(\`id\`) ON UPDATE no action ON DELETE cascade,
   	FOREIGN KEY (\`users_id\`) REFERENCES \`users\`(\`id\`) ON UPDATE no action ON DELETE cascade,
   	FOREIGN KEY (\`media_id\`) REFERENCES \`media\`(\`id\`) ON UPDATE no action ON DELETE cascade,
@@ -372,7 +471,11 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	FOREIGN KEY (\`email_log_id\`) REFERENCES \`email_log\`(\`id\`) ON UPDATE no action ON DELETE cascade,
   	FOREIGN KEY (\`account_setup_tokens_id\`) REFERENCES \`account_setup_tokens\`(\`id\`) ON UPDATE no action ON DELETE cascade,
   	FOREIGN KEY (\`payment_credentials_id\`) REFERENCES \`payment_credentials\`(\`id\`) ON UPDATE no action ON DELETE cascade,
-  	FOREIGN KEY (\`payment_audit_id\`) REFERENCES \`payment_audit\`(\`id\`) ON UPDATE no action ON DELETE cascade
+  	FOREIGN KEY (\`payment_audit_id\`) REFERENCES \`payment_audit\`(\`id\`) ON UPDATE no action ON DELETE cascade,
+  	FOREIGN KEY (\`payment_proofs_id\`) REFERENCES \`payment_proofs\`(\`id\`) ON UPDATE no action ON DELETE cascade,
+  	FOREIGN KEY (\`staff_tokens_id\`) REFERENCES \`staff_tokens\`(\`id\`) ON UPDATE no action ON DELETE cascade,
+  	FOREIGN KEY (\`staff_sessions_id\`) REFERENCES \`staff_sessions\`(\`id\`) ON UPDATE no action ON DELETE cascade,
+  	FOREIGN KEY (\`auth_throttle_id\`) REFERENCES \`auth_throttle\`(\`id\`) ON UPDATE no action ON DELETE cascade
   );
   `)
   await db.run(sql`CREATE INDEX \`payload_locked_documents_rels_order_idx\` ON \`payload_locked_documents_rels\` (\`order\`);`)
@@ -388,6 +491,10 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   await db.run(sql`CREATE INDEX \`payload_locked_documents_rels_account_setup_tokens_id_idx\` ON \`payload_locked_documents_rels\` (\`account_setup_tokens_id\`);`)
   await db.run(sql`CREATE INDEX \`payload_locked_documents_rels_payment_credentials_id_idx\` ON \`payload_locked_documents_rels\` (\`payment_credentials_id\`);`)
   await db.run(sql`CREATE INDEX \`payload_locked_documents_rels_payment_audit_id_idx\` ON \`payload_locked_documents_rels\` (\`payment_audit_id\`);`)
+  await db.run(sql`CREATE INDEX \`payload_locked_documents_rels_payment_proofs_id_idx\` ON \`payload_locked_documents_rels\` (\`payment_proofs_id\`);`)
+  await db.run(sql`CREATE INDEX \`payload_locked_documents_rels_staff_tokens_id_idx\` ON \`payload_locked_documents_rels\` (\`staff_tokens_id\`);`)
+  await db.run(sql`CREATE INDEX \`payload_locked_documents_rels_staff_sessions_id_idx\` ON \`payload_locked_documents_rels\` (\`staff_sessions_id\`);`)
+  await db.run(sql`CREATE INDEX \`payload_locked_documents_rels_auth_throttle_id_idx\` ON \`payload_locked_documents_rels\` (\`auth_throttle_id\`);`)
   await db.run(sql`CREATE TABLE \`payload_preferences\` (
   	\`id\` integer PRIMARY KEY NOT NULL,
   	\`key\` text,
@@ -737,8 +844,8 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	\`upi_page_heading\` text DEFAULT 'Pay with UPI',
   	\`upi_page_scan_help\` text DEFAULT 'Scan this QR code with any UPI app. The amount and order number are already filled in.',
   	\`upi_page_open_app_label\` text DEFAULT 'Open my UPI app',
-  	\`upi_page_reference_label\` text DEFAULT 'UPI reference number (UTR)',
-  	\`upi_page_reference_help\` text DEFAULT 'After paying, enter the 12-digit reference shown in your UPI app under the payment details.',
+  	\`upi_page_reference_label\` text DEFAULT 'UPI transaction ID (UTR)',
+  	\`upi_page_reference_help\` text DEFAULT 'After paying, open the payment details in your UPI app and enter the 12-digit UPI transaction ID (also called UTR or reference number). In Google Pay use the "UPI transaction ID", not the "Google transaction ID".',
   	\`upi_page_submit_label\` text DEFAULT 'I have paid',
   	\`upi_page_received_heading\` text DEFAULT 'Payment reference received',
   	\`upi_page_received_body\` text DEFAULT 'We will confirm your order once we see the payment in our bank account. This can take some time.',
@@ -801,6 +908,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	\`upi_upi_id\` text,
   	\`upi_qr_image_id\` integer,
   	\`upi_instructions\` text,
+  	\`upi_proof_mode\` text DEFAULT 'optional',
   	\`upi_pay_hold_minutes\` numeric DEFAULT 30,
   	\`upi_verify_hold_hours\` numeric DEFAULT 24,
   	\`updated_at\` text,
@@ -812,6 +920,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
 }
 
 export async function down({ db, payload, req }: MigrateDownArgs): Promise<void> {
+  await db.run(sql`DROP TABLE \`users_role_history\`;`)
   await db.run(sql`DROP TABLE \`users_sessions\`;`)
   await db.run(sql`DROP TABLE \`users\`;`)
   await db.run(sql`DROP TABLE \`media\`;`)
@@ -829,6 +938,10 @@ export async function down({ db, payload, req }: MigrateDownArgs): Promise<void>
   await db.run(sql`DROP TABLE \`account_setup_tokens\`;`)
   await db.run(sql`DROP TABLE \`payment_credentials\`;`)
   await db.run(sql`DROP TABLE \`payment_audit\`;`)
+  await db.run(sql`DROP TABLE \`payment_proofs\`;`)
+  await db.run(sql`DROP TABLE \`staff_tokens\`;`)
+  await db.run(sql`DROP TABLE \`staff_sessions\`;`)
+  await db.run(sql`DROP TABLE \`auth_throttle\`;`)
   await db.run(sql`DROP TABLE \`payload_kv\`;`)
   await db.run(sql`DROP TABLE \`payload_locked_documents\`;`)
   await db.run(sql`DROP TABLE \`payload_locked_documents_rels\`;`)

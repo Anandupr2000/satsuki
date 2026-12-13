@@ -1,9 +1,9 @@
-import * as migration_20261210_203222_pay_01 from './20261210_203222_pay_01';
+import * as migration_20261212_185104_baseline from './20261212_185104_baseline';
 
 export const migrations = [
   {
-    up: migration_20261210_203222_pay_01.up,
-    down: migration_20261210_203222_pay_01.down,
-    name: '20261210_203222_pay_01'
+    up: migration_20261212_185104_baseline.up,
+    down: migration_20261212_185104_baseline.down,
+    name: '20261212_185104_baseline'
   },
 ];

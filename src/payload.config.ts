@@ -52,6 +52,7 @@ export default buildConfig({
     client: { url: process.env.DATABASE_URI || 'file:./satsuki.db' },
     // Stock holds, confirmation and expiry all run inside database transactions; SQLite has them off unless this is set.
     transactionOptions: {},
+    push: process.env.DB_PUSH !== 'false',
   }),
   sharp,
 })
