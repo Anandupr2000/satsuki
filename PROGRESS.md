@@ -1599,3 +1599,59 @@ POST /admin/collections/orders/3 200 in 89ms (next.js: 13ms, application-code: 7
 upon editing order from http://localhost:3000/admin/collections/orders/3
 
 i tried to change the status - awaiting to paid and the toast appeared with submitting, not proceeding. 
+
+## Part AG. Progress reconciliation (T25–T32 roadmap) · 14 December 2026
+
+Documentation only. No application code, schema, migration or data was changed. The repository archive (`satsuki-ai-handoff.zip`) was read; it has no `.git` folder and no `node_modules`, so **no test, type check or build was run** for this reconciliation. Everything below comes from reading source, call sites and test files, plus owner-reported status.
+
+### AG1. Why this section exists
+
+The last dated entries in this file stop at T20 (row 121, 8 Dec). `PROGRESS_COMPACT.md` said "Latest delivered: T24, Next: T25" (9 Dec). The repository is ahead of both: it contains T25, T28, the baseline and B04 migrations, the payment-settings and RBAC work. Older entries above are kept unchanged. Where they disagree with this section, this section and the source win.
+
+### AG2. Status carried forward (do not redo)
+
+| Item | Status | Basis |
+| --- | --- | --- |
+| T25 password setup page and action | ✅ **Completed** (owner-reported) | Source agrees: `account/setup/page.tsx` (looks only, never consumes), `setupPasswordAction` in `actions/account.ts` (one transaction, never signs in), 11 tests in `tests/account-password-setup.test.mts`. Not re-run here. |
+| T28 cart account opt-in | ✅ **Completed** (owner-reported) | Source agrees: checkbox and `buildCheckoutBody` in `CartView.tsx`, checkout route and `createUpiOrder` store consent only for a logged-out shopper, 8 tests in `tests/cart-account-opt-in.test.mts`. Not re-run here. |
+| B04 audit/lock relations migration | ✅ **Applied and verified by the owner** | Migration `20261213_142213_b04_audit_lock_relations` is registered in `src/migrations/index.ts` after the baseline. Not to be re-run or re-verified. |
+| UPI manual-verification regression tests | ✅ **Completed** (owner-reported) | Owner-run; no output in the archive. UPI rules unchanged: a UTR or screenshot never marks an order paid; only authorised staff confirm. |
+
+No contradictory issue was found in the source for any of these four.
+
+### AG3. Roadmap classification (production call sites and tests inspected)
+
+| Task | Classification | Evidence |
+| --- | --- | --- |
+| **T26** Order-received email setup link | **Partially implemented** | The pieces exist, the connection does not. `issueSetupToken` (`lib/setupTokens.ts`) is tested but has **no production caller**: it is referenced only from `tests/`. `notifyPaid` (`lib/order.ts`) calls `ensureConsentAccount`, then sends the receipt with `trackingLink`, `createAccountLink` and `accountOrderLink` only. No setup-link placeholder exists (`emailTemplates.ts`, `PlaceholderNote.tsx`, `LINK_KEYS` in `email.ts`). A consenting shopper's new account still gets the guest receipt whose "create an account" link goes to `/account/register`, which refuses an email that already has an account. Both confirmation paths already reach `notifyPaid`: Stripe via the webhook (`afterOrderCreated`) and UPI via the `Orders` `afterChange` hook (manual confirmation only). |
+| **T27** Inline thank-you password setup | **Not implemented** | `order-complete/page.tsx` shows the private tracking link and a register button only. Depends on T30. |
+| **T29** Setup edge-case/security coverage | **Partially implemented** | No dedicated T29 file. Incidental coverage exists: duplicate and simultaneous payment events, existing accounts, no consent, unpaid orders (`tests/account-setup.test.mts`); expiry, replay, mismatched customer/order, concurrency, rollback (`tests/account-password-setup.test.mts`). Open gaps: email issuance and non-duplication (T26), browser proof (T30/T31), mistyped-address handling, and the **UPI manual-confirm hook** (`Orders` `afterChange`) with an opted-in order, which no test drives (the tests call `afterOrderCreated` directly). |
+| **T30** Browser-bound setup proof issuance | **Not implemented** | The `browser_setup` purpose and 30-minute lifetime exist in the helper and are unit-tested. Nothing issues one: the checkout route does not, and no cookie or proof is set. |
+| **T31** Browser setup activation | **Not implemented** | `setupPasswordAction` accepts only `email_setup` and sets `emailVerified: true`; browser activation must not verify the email and must limit access to the current order, so it needs its own path. Depends on T30 (and T27 for the UI). |
+| **T32** Complete account lifecycle tests | **Not implemented** | Depends on T26, T30, T31. |
+
+No task is blocked by an owner decision. Part Y's open question 2 (first emailed visit opens the account or asks for a password) is settled in practice: T25 requires a password first and never signs in, and the T26 brief repeats "do not automatically log customers in". Part Y questions 4 and 6 are answered by T28 (editable bag notice) and the planned inline setup (T27).
+
+### AG4. Findings that affect the next task
+
+1. `ensureConsentAccount` returns a status, but `notifyPaid` discards it. Account creation sets `accountOptInHandledAt`, so a later retry reports "already-handled". If the receipt email fails after the account was made, a naive "issue the link only when the account was just created" design would never retry. T26 should key issuance to the receipt marker (`orderReceivedEmailAt` empty) and to the customer still having `passwordSet === false`.
+2. The webhook and UPI paths can run `notifyPaid` more than once. Issuing a token revokes the previous unused one for the same customer, order and purpose, so a duplicate event that issues twice would silently kill the link already emailed. Issue only on the send that will actually go out.
+3. If a new CMS-editable template field is added to `EmailSettings`, that is a schema change: back up the database and use the migration workflow, not push. Adding only a placeholder to existing template text needs no schema change.
+4. The stale compact note "no UPI hook yet" is wrong; the hook exists (manual confirmation only, as the UPI rules require). It is untested end to end (see T29).
+5. An unresolved UPI report is pasted at the end of this file after row 121 (changing an order from awaiting payment to paid in the admin showed a "submitting" toast that did not complete). It is kept as written. This reconciliation did not reproduce or classify it, and the owner-reported regression-test completion is the only status recorded.
+
+### AG5. Next implementation task and dependencies
+
+**Next: T26.** Dependencies T23 (token helper), T24 (consent account after payment), T25 (setup page and action) and T28 (opt-in) are all in place. Then, per the approved order: T30 → T27 → T31 → T29 → T32.
+
+### AG6. Not verified
+
+- No command was executed against the repository. T25, T28, B04, the UPI regression tests and every other test count are owner-reported or read from source, not re-run.
+- Real Stripe webhooks, real email delivery and the production scheduler remain unverified, as in earlier entries.
+- Whether the repository's `PROGRESS.md` history before row 121 matches what was actually delivered was not audited.
+
+### Change-log rows to add (last row so far: 121)
+
+| # | Change | Files | Status |
+| --- | --- | --- | --- |
+| 122 | Progress reconciliation: T25, T28, B04 and the owner-run UPI regression tests recorded as completed; T26 partially implemented, T29 partially covered, T27/T30/T31/T32 not implemented; next task T26 | `PROGRESS.md` (Part AG), `PROGRESS_COMPACT.md` | ✅ documentation only; source read, nothing executed |

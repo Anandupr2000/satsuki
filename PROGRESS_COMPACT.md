@@ -1,5 +1,5 @@
 # SATSUKI — AI agent handoff
-Updated 2026-12-09 | Latest delivered: T24 | Next: T25
+Updated 2026-12-14 (reconciled against the repo archive) | Completed: T23–T25, T28, B04 | Next: T26
 
 ## Working rules
 - Repo is authoritative for code; this file is authoritative for latest owner decisions. Inspect existing files, git status, schema and tests before editing. Do not overwrite newer code with old patches. Work one task at a time; validate and update this file before advancing.
@@ -18,19 +18,27 @@ Updated 2026-12-09 | Latest delivered: T24 | Next: T25
 - **T21:** closed orders (expired/failed/cancelled) read Cancelled with reason (`cancelledReasonExpired/Failed`) plus a contact link (`general.contactLabel/contactUrl`, new CMS text `tracking.cancelledContactText`) on order, account and thank-you pages (`components/ContactLink.tsx`, `view.contactPrompt`). Expiry releases stock once, resume returns "ended". An awaiting-payment order past its hold but not yet expired by the job still reads "processing" until the job/webhook runs.
 - **T22:** verified: Order placed → Order processed → Shipped → Delivered, Packed = Order processed, staff sets Delivered. Fixed: a skipped step takes the next step's date.
 - **T23:** collection `account-setup-tokens` (admin-read only, no API writes), `lib/setupTokens.ts` (`issueSetupToken`, `checkSetupToken`, `consumeSetupToken`, `revokeSetupTokens`, `purgeSetupTokens`), `hashSetupToken` in `orderToken.ts`. Hash-only storage, purpose in the hash, bound to customer+order, email 24h / browser 30min, single-use in a transaction behind `withStockLock` (single-server; use a conditional UPDATE on Postgres). Customer flags `passwordSet` (default true), `accountOrigin`, `setupCompletedAt`. Login refuses `passwordSet=false`; a password reset sets it true (does not verify email).
-- **T24:** order fields `accountOptIn/At/HandledAt`; checkout stores consent only for body `createAccount === true` and a logged-out shopper; `ensureConsentAccount` (`lib/customer.ts`) runs from `notifyPaid` after payment only: new account = random hidden password, unverified, `passwordSet=false`; only the current order gets `customer` (customerType stays `guest`); existing email (any state) = no create/link/overwrite; once-only via `accountOptInHandledAt`. Receipt stays the guest one. `hasActiveAccount()` (`orderLinks.ts`) drives guest vs account UI on thank-you/track pages. No UPI hook yet (call `ensureConsentAccount` from the future UPI-proof path).
+- **T24:** order fields `accountOptIn/At/HandledAt`; checkout stores consent only for body `createAccount === true` and a logged-out shopper; `ensureConsentAccount` (`lib/customer.ts`) runs from `notifyPaid` after payment only: new account = random hidden password, unverified, `passwordSet=false`; only the current order gets `customer` (customerType stays `guest`); existing email (any state) = no create/link/overwrite; once-only via `accountOptInHandledAt`. Receipt stays the guest one. `hasActiveAccount()` (`orderLinks.ts`) drives guest vs account UI on thank-you/track pages. UPI: reached via the `Orders` afterChange hook on manual confirmation only (UTR/screenshot never marks paid).
 - **Not covered by automated tests:** the checkout route's consent parsing (needs Stripe), `loginAction` guard and `resetAction` flag (Next server actions). Back up the DB before this schema change (new collection, customer and order fields).
 
-## Next: T25 (password setup page/action), then T26, T28, T30, T27, T31, T29/T32
-Use `consumeSetupToken` (purpose `email_setup`, expect order+customer) in T25; on success set password, `passwordSet=true`, `setupCompletedAt`, `emailVerified=true` (email proof only), flip the current order `customerType` to `account`, bump `linkVersion` (tracking revocation), run `linkGuestOrders`. Never auto-login from the URL alone.
+## Reconciled status (14 Dec 2026; source read, nothing executed: archive has no node_modules or .git)
+- **Completed, do not recreate:** T25 setup page/action (owner-reported; source and 11 tests present), T28 cart opt-in (owner-reported; source and 8 tests present), B04 migration (applied and verified by the owner; registered after the baseline; never rerun). UPI manual-verification regression tests: owner-reported completed.
+- **T26 partially implemented:** `issueSetupToken` exists and is tested but has no production caller. Receipt (`lib/order.ts` `notifyPaid`) has no setup-link placeholder; the guest receipt links `/account/register` (refuses existing emails, including the new password-less account). Stripe webhook and UPI manual-confirm hook (`Orders` afterChange) both already reach `notifyPaid`.
+- **T27, T30, T31, T32 not implemented.** `browser_setup` exists only in the helper and its tests. **T29 partially covered** by T23–T25 tests; gaps: email issuance, browser proof, UPI manual-confirm hook with an opted-in order, mistyped addresses.
+- No task is blocked by an owner decision.
+- T26 cautions: issue only on the send that goes out (a new token revokes the previous one); key it to `orderReceivedEmailAt` empty and `passwordSet === false`, not to "account just created"; a new CMS template field is a schema change (back up, migration workflow); never log or store raw tokens; no auto-login; UPI stays manual-confirm only.
+- Unresolved UPI report (admin status change to paid showing a "submitting" toast) is pasted at the end of `PROGRESS.md`; not reproduced here.
 
-## T25–T32 — approved, not started (T23–T24 delivered above)
+## Next: T26, then T30, T27, T31, T29, T32
+Dependencies for T26 (T23, T24, T25, T28) are in place. T25 already consumes `email_setup` (password first, no sign-in, `emailVerified=true` from email proof only). T31 must not verify email.
+
+## T26–T32 — approved (T23–T25 and T28 done; see reconciled status)
 Explicit opt-in (unchecked by default; separate from marketing). Create new account only with consent after successful online payment or UPI proof submission (future gateway hooks). No account on abandoned/failed checkout; no duplicate customer or existing-password overwrite. Password required before access. Email setup proof 24h; browser proof 30min; inline thank-you password form. Before email verification, current purchase only; historical guest orders linked only after mailbox verification. Browser setup never verifies email. Private tracking retained exclusively for guests, including consenting guests until activation; revoke when order becomes account-accessible. Existing accounts use login; never auto-login/reset from return URL. Tracking, email setup, browser setup and pending-order proofs must be purpose-isolated; setup tokens hashed, single-use, atomically consumed; bind customer/order, reject expiry/replay. Do not let an unverified signup take over an existing account.
 
 Execution order (inspect paths first):
-- T25: password setup page/action (`account/`, `actions/account.ts`).
+- T25 (done): password setup page/action.
 - T26: receipt `{accountLink}` and guest tracking/account login links (`emailTemplates.ts`).
-- T28: CMS-editable bag opt-in (`CartView.tsx`, `site.ts`, `SiteSettings.ts`).
+- T28 (done): CMS-editable bag opt-in.
 - T30: order-bound browser proof (`checkout/route.ts`, token helper).
 - T27: inline thank-you setup, masked email/fallback (`order-complete/page.tsx`, `accountText.ts`).
 - T31: secure browser activation, restricted access and tracking revocation.
