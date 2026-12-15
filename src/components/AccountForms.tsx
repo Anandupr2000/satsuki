@@ -9,6 +9,7 @@ import {
   registerAction,
   resendVerificationAction,
   resetAction,
+  browserSetupAction,
   setupPasswordAction,
   type FormState,
 } from '@/app/actions/account'
@@ -132,6 +133,31 @@ export function ResetForm({ t, token }: { t: AccountSettings['reset']; token: st
 
 export function SetupForm({ t, token }: { t: AccountSettings['setup']; token: string }) {
   const [state, action] = useActionState<FormState, FormData>(setupPasswordAction, null)
+  return (
+    <form action={action} className="auth-form">
+      <p className="muted">{t.intro}</p>
+      <input type="hidden" name="token" value={token} />
+      <Field id="password" type="password" label={t.passwordLabel} required minLength={12} maxLength={256} autoComplete="new-password" />
+      <Field id="confirm" type="password" label={t.confirmLabel} required minLength={12} maxLength={256} autoComplete="new-password" />
+      <p className="muted" style={{ margin: '-0.5rem 0 0', fontSize: '0.9rem' }}>{t.passwordHint}</p>
+      <Msg state={state} />
+      {state?.message === t.invalidLink && <p className="auth-links"><Link href="/account/login">{t.loginLink}</Link></p>}
+      <Submit label={t.button} busy={t.busy} />
+    </form>
+  )
+}
+
+/** T27. The inline "choose your password" form on the thank-you page. Same texts as the emailed-link page. */
+export function BrowserSetupForm({ t, token }: { t: AccountSettings['setup']; token: string }) {
+  const [state, action] = useActionState<FormState, FormData>(browserSetupAction, null)
+  if (state?.ok) {
+    return (
+      <div>
+        <p role="status">{state.message}</p>
+        <p className="auth-links"><Link href="/account/login">{t.loginLink}</Link></p>
+      </div>
+    )
+  }
   return (
     <form action={action} className="auth-form">
       <p className="muted">{t.intro}</p>

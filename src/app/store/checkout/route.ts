@@ -5,6 +5,8 @@ import { getCustomer } from '@/lib/customer'
 import { mergeLines, releaseOrderStock, reserveAndCreateOrder } from '@/lib/inventory'
 import { expireStaleOrders, holdMinutes, newOrderNumber } from '@/lib/orderFlow'
 import { pendingCookie } from '@/lib/pendingOrders'
+import { setupProofCookie } from '@/lib/setupProof'
+import { SETUP_TTL_MS } from '@/lib/setupTokens'
 import { checkoutGate } from '@/lib/payments/checkout'
 import { stripeForOrder } from '@/lib/payments/server'
 import { validateDetails } from '@/lib/upi'
@@ -131,5 +133,12 @@ export async function POST(req: Request) {
   const res = NextResponse.json({ url: session.url })
   const cookie = pendingCookie(req.headers.get('cookie'), order.orderNumber, expiresAt.getTime(), origin.startsWith('https'))
   res.cookies.set(cookie.name, cookie.value, cookie.options)
+  // T30. Only for a shopper who ticked "create an account": this browser gets a signed proof for this one order (no personal
+  // data, no setup code). Good until the payment hold ends plus the browser code's own 30 minutes. Direct UPI has no
+  // thank-you page that can offer the form (staff confirm later), so it gets none.
+  if (wantsAccount) {
+    const proof = setupProofCookie(req.headers.get('cookie'), order.orderNumber, expiresAt.getTime() + SETUP_TTL_MS.browser_setup, origin.startsWith('https'))
+    res.cookies.set(proof.name, proof.value, proof.options)
+  }
   return res
 }

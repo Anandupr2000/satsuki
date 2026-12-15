@@ -2,6 +2,7 @@ import { timingSafeEqual } from 'node:crypto'
 import { getPayloadClient } from '@/lib/payload'
 import { expireStaleOrders } from '@/lib/orderFlow'
 import { stripeForOrder } from '@/lib/payments/server'
+import { purgeSetupTokens } from '@/lib/setupTokens'
 
 export async function POST(request: Request) {
   const secret = process.env.CRON_SECRET
@@ -14,6 +15,8 @@ export async function POST(request: Request) {
   // Expiry keeps running when checkout is switched off: each order is checked with its own credentials.
   const payload = await getPayloadClient()
   const result = await expireStaleOrders(payload, (order) => stripeForOrder(payload, order))
+  // Housekeeping for account setup codes that ended over a week ago (hashes only). Never affects the order result.
+  await purgeSetupTokens(payload).catch(() => undefined)
   return Response.json(result, { status: result.failed ? 503 : 200, headers: { 'Cache-Control': 'no-store' } })
 }
 export const GET = POST

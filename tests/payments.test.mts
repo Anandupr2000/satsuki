@@ -25,7 +25,7 @@ let REV_A = 0, REV_B = 0
 const rnd = () => randomUUID().replace(/-/g, '').slice(0, 20)
 const SK_A = 'sk_test_A' + rnd(), WH_A = 'whsec_A' + rnd()
 const SK_B = 'sk_test_B' + rnd(), WH_B = 'whsec_B' + rnd()
-const mk = async (role: string) => ({ ...(await p.create({ collection: 'users', data: { email: `${role}-${rnd()}@example.org`, password: randomUUID(), role } as any })), collection: 'users' as const })
+const mk = async (role: string) => ({ ...(await p.create({ collection: 'users', context: { staffService: true, generatedSecret: true }, data: { email: `${role}-${rnd()}@example.org`, password: 'Tq7#vLm9-Xe2!f' + rnd(), role } as any })), collection: 'users' as const })
 const admin: any = await mk('admin')
 const finance: any = await mk('finance')
 const customer: any = { ...(await p.create({ collection: 'customers', data: { email: `c-${rnd()}@example.org`, password: randomUUID(), emailVerified: true } as any })), collection: 'customers' }
@@ -175,7 +175,8 @@ test('gate: custom unavailable wording; missing credentials fail closed', async 
 })
 
 test('public payment-methods endpoint: safe fields only and no side effects', async () => {
-  await save({ upi: { displayEnabled: true, enabled: true } })
+  // The earlier Razorpay test switched Razorpay's display on; this test is about a setup where it is off.
+  await save({ upi: { displayEnabled: true, enabled: true }, razorpay: { displayEnabled: false } })
   const before = await orderCount()
   const body = await (await methods()).json() as any
   assert.deepEqual(body.methods.map((m: any) => m.id), ['upi_qr', 'stripe']) // razorpay is not shown (display off)
@@ -317,7 +318,8 @@ test('UPI QR: order is held, reference recorded, never auto-paid, staff confirma
   assert.ok(new Date(after.expiresAt).getTime() > Date.now() + 5 * 3600_000)
   // screenshot: required mode refuses a reference until a real image is attached; fake images are refused
   const { saveUpiProof } = await import('../src/lib/upiProof.ts')
-  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64)])
+  // A real, minimal 1x1 PNG: Payload checks the file's real type, so a bare signature is refused.
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64')
   const need: any = await createUpiOrder(p, [{ id: f.prod.id, variantId: f.prod.variants[0].id, quantity: 1 }] as any, d, { expiresAt: new Date(Date.now() + 60_000) })
   const needDoc: any = await h.read(need.order.id)
   assert.equal(((await recordUpiReference(p, needDoc, '555555555555', 6, true)) as any).code, 'proof_required')

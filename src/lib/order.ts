@@ -1,6 +1,7 @@
 import { ensureConsentAccount, findCustomerByEmail } from './customer'
 import { getTemplates, sendTemplated } from './email'
-import { accountOrderUrl, createAccountUrl, trackUrl } from './orderLinks'
+import { accountOrderUrl, createAccountUrl, setupUrl, trackUrl } from './orderLinks'
+import { issueSetupToken, loadSetupSubject } from './setupTokens'
 import { inr } from './format'
 
 import { PAID_STATES } from './inventory'
@@ -46,6 +47,27 @@ async function notifyPaid(payload: any, id: number, opts: Options) {
   if (!current.customerEmail || current.orderReceivedEmailAt) return
   const tpl = (await getTemplates(payload)).orderReceived
   const isAccount = Boolean(customer)
+
+  // T26. A shopper who ticked "create an account" gets a one-time "choose your password" link in this receipt.
+  // Only when everything still holds: paid and not refunded, consent given and handled, the order's own new account,
+  // same email, no password chosen yet (loadSetupSubject checks all of it). Existing accounts never qualify: for them no
+  // account was made and the order was not attached. The code is issued here, right before the one send that uses it
+  // (a new code cancels the older one, so it must never be issued for an email that will not go out).
+  let setupLink = ''
+  if (!isAccount && current.customer) {
+    try {
+      const customerId = typeof current.customer === 'object' ? current.customer.id : current.customer
+      const grant = { tokenId: 0, customerId, orderId: current.id, purpose: 'email_setup' as const }
+      if (await loadSetupSubject(payload, undefined, grant)) {
+        const { token } = await issueSetupToken(payload, { purpose: 'email_setup', customerId, orderId: current.id })
+        setupLink = setupUrl(token)
+      }
+    } catch (e) {
+      // Never blocks the receipt, and nothing about the code is logged. Falls back to the normal guest receipt.
+      console.error('Setup link failed', e instanceof Error ? e.message : 'unknown error')
+      setupLink = ''
+    }
+  }
   const vars: Record<string, string> = {
     name: current.customerName || 'there',
     orderNumber: current.orderNumber,
@@ -53,12 +75,13 @@ async function notifyPaid(payload: any, id: number, opts: Options) {
     trackingLink: trackUrl(current),
     createAccountLink: createAccountUrl(current),
     accountOrderLink: accountOrderUrl(current.orderNumber),
+    setupLink,
   }
   const res = await sendTemplated(payload, {
     to: current.customerEmail,
     kind: 'order-received',
     subject: tpl.subject,
-    body: isAccount ? tpl.bodyAccount : tpl.bodyGuest,
+    body: isAccount ? tpl.bodyAccount : setupLink ? tpl.bodySetup : tpl.bodyGuest,
     vars,
   })
   if (res.ok) await payload.update({ collection: 'orders', id: order.id, data: { orderReceivedEmailAt: new Date().toISOString() } })

@@ -70,9 +70,34 @@ export async function linkGuestOrders(
   return linked
 }
 
+/**
+ * An account made from an order whose email is still unverified may have had its password chosen by whoever placed that
+ * order (T31, in their own browser), not by the mailbox owner. For such an account a plain "confirm your email" click
+ * proves nothing about who knows the password, so it must not verify the account or link older orders. Only a
+ * fresh email that also sets a NEW password does (verifyAfterPasswordReset). Reads the stored record: field access
+ * rules can hide `accountOrigin` from a logged-in shopper's own session object.
+ */
+export async function mailboxUnproven(payload: any, customerId: number | string): Promise<boolean> {
+  const c: any = await payload.findByID({ collection: 'customers', id: customerId, depth: 0 })
+  return c?.accountOrigin === 'order_opt_in' && !c?.emailVerified
+}
+
 export async function markVerified(payload: any, customer: { id: number | string; email: string }) {
+  if (await mailboxUnproven(payload, customer.id)) return 0 // see mailboxUnproven: refused, nothing changes
   await payload.update({ collection: 'customers', id: customer.id, data: { emailVerified: true } })
   return linkGuestOrders(payload, customer.id, customer.email)
+}
+
+/**
+ * The mailbox owner has just chosen a new password through an emailed reset link, which proves the mailbox AND replaces
+ * any password chosen earlier in a browser. Verifies the account, links older guest orders (cancelling their old private
+ * links, as the emailed setup link does) and ends every earlier login, so a session opened with the old password dies.
+ */
+export async function verifyAfterPasswordReset(payload: any, customerId: number | string, email: string) {
+  await payload.update({ collection: 'customers', id: customerId, depth: 0, data: { emailVerified: true } })
+  const linked = await linkGuestOrders(payload, customerId, email, { bumpLinkVersion: true })
+  await payload.update({ collection: 'customers', id: customerId, depth: 0, overrideAccess: true, data: { sessions: [] } as any })
+  return linked
 }
 
 export type ConsentResult =
@@ -144,6 +169,18 @@ export async function sendVerifyEmail(payload: any, customer: { email: string; n
     body: tpl.body,
     vars: { name: customer.name || 'there', verifyLink: siteUrl() + verifyPath(customer.email) },
   })
+}
+
+/**
+ * The "please confirm your email" email. For an account whose password may have been chosen in a browser it is instead
+ * a reset-password email: the link proves the mailbox and sets a new password in one step.
+ */
+export async function sendMailboxConfirmation(payload: any, customer: { id: number | string; email: string; name?: string | null }) {
+  if (await mailboxUnproven(payload, customer.id)) {
+    const token = await payload.forgotPassword({ collection: 'customers', data: { email: customer.email }, disableEmail: true })
+    return sendResetEmail(payload, customer, token as string)
+  }
+  return sendVerifyEmail(payload, customer)
 }
 
 export async function sendResetEmail(payload: any, customer: { email: string; name?: string | null }, token: string) {

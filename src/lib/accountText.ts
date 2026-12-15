@@ -134,6 +134,9 @@ export const ACCOUNT_DEFAULTS = {
     accountText: 'Create an account to see every order in one place.',
     accountButton: 'Create an account',
     viewOrder: 'View your order',
+    setupDone: 'Your password is saved. Log in with your email address and this password to see your order.',
+    setupEmailSent: 'We sent a link to {email} so you can choose your password. It works for 24 hours.',
+    setupFallback: 'Did not get the email? Check your spam folder, or contact us with your order number and we will help.',
     continue: 'Keep browsing',
   },
   reminder: {

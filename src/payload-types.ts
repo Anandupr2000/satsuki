@@ -1452,6 +1452,14 @@ export interface SiteSetting {
     checkoutButton?: string | null;
     checkoutBusy?: string | null;
     removeLabel?: string | null;
+    /**
+     * Shown to shoppers who are not signed in. The box is never ticked for them and never required.
+     */
+    cartAccountOptInLabel?: string | null;
+    /**
+     * Shown under the checkbox label.
+     */
+    cartAccountOptInDescription?: string | null;
     subscribeJoining?: string | null;
     subscribeSuccess?: string | null;
     subscribeInvalid?: string | null;
@@ -1550,6 +1558,7 @@ export interface EmailSetting {
     orderReceived?: {
       subject?: string | null;
       bodyGuest?: string | null;
+      bodySetup?: string | null;
       bodyAccount?: string | null;
     };
     passwordReset?: {
@@ -1703,6 +1712,9 @@ export interface AccountSetting {
     accountText?: string | null;
     accountButton?: string | null;
     viewOrder?: string | null;
+    setupDone?: string | null;
+    setupEmailSent?: string | null;
+    setupFallback?: string | null;
     continue?: string | null;
   };
   reminder?: {
@@ -2034,6 +2046,8 @@ export interface SiteSettingsSelect<T extends boolean = true> {
         checkoutButton?: T;
         checkoutBusy?: T;
         removeLabel?: T;
+        cartAccountOptInLabel?: T;
+        cartAccountOptInDescription?: T;
         subscribeJoining?: T;
         subscribeSuccess?: T;
         subscribeInvalid?: T;
@@ -2105,6 +2119,7 @@ export interface EmailSettingsSelect<T extends boolean = true> {
           | {
               subject?: T;
               bodyGuest?: T;
+              bodySetup?: T;
               bodyAccount?: T;
             };
         passwordReset?:
@@ -2280,6 +2295,9 @@ export interface AccountSettingsSelect<T extends boolean = true> {
         accountText?: T;
         accountButton?: T;
         viewOrder?: T;
+        setupDone?: T;
+        setupEmailSent?: T;
+        setupFallback?: T;
         continue?: T;
       };
   reminder?:

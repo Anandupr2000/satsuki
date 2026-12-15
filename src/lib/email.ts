@@ -118,7 +118,7 @@ async function viaResend(s: any, input: SendInput): Promise<Result> {
 
 // ---- Template rendering ----
 const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-const LINK_KEYS = ['trackingLink', 'createAccountLink', 'accountOrderLink', 'resetLink', 'verifyLink']
+const LINK_KEYS = ['trackingLink', 'createAccountLink', 'accountOrderLink', 'setupLink', 'resetLink', 'verifyLink']
 
 export function renderTemplate(tpl: string, vars: Record<string, string>, brand: { name: string; colour: string }) {
   // text version: plain substitution

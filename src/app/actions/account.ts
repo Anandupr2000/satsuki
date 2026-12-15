@@ -1,11 +1,14 @@
 'use server'
 
 import { redirect } from 'next/navigation'
+import { cookies } from 'next/headers'
 import { getPayloadClient } from '@/lib/payload'
 import { getAccountSettings } from '@/lib/accountText'
 import { verifyOrderToken } from '@/lib/orderToken'
 import { atomic } from '@/lib/inventory'
 import { checkPassword } from '@/lib/rbac/passwordPolicy'
+import { activateBrowserSetup } from '@/lib/browserSetup'
+import { SETUP_PROOF_COOKIE, removeSetupProof } from '@/lib/setupProof'
 import { consumeSetupTokenIn, loadSetupSubject, revokeSetupTokensIn } from '@/lib/setupTokens'
 import {
   clearAuthCookie,
@@ -13,6 +16,9 @@ import {
   getCustomer,
   linkGuestOrders,
   markVerified,
+  mailboxUnproven,
+  sendMailboxConfirmation,
+  verifyAfterPasswordReset,
   safeNext,
   sendResetEmail,
   sendVerifyEmail,
@@ -138,6 +144,13 @@ export async function resetAction(_p: FormState, fd: FormData): Promise<FormStat
   if (who?.id && who.passwordSet === false) {
     await payload.update({ collection: 'customers', id: who.id, depth: 0, data: { passwordSet: true, setupCompletedAt: new Date().toISOString() } })
   }
+  // An account made from an order, still unverified, whose password may have been chosen in a browser: this reset
+  // proves the mailbox and replaced that password, so verify it, link older orders and end every earlier login.
+  // The shopper then logs in with the new password; nothing is signed in automatically.
+  if (who?.id && (await mailboxUnproven(payload, who.id))) {
+    await verifyAfterPasswordReset(payload, who.id, who.email)
+    redirect('/account/login')
+  }
   if (result?.token) await setAuthCookie(payload, result.token)
   redirect('/account')
 }
@@ -197,11 +210,38 @@ export async function setupPasswordAction(_p: FormState, fd: FormData): Promise<
   redirect('/account/login') // never signed in automatically
 }
 
+/**
+ * T31. Chooses a password on the thank-you page, in the browser that started the checkout (T27).
+ * Needs BOTH the one-time browser code from the form and this browser's proof cookie. Never signs the shopper in,
+ * never verifies the email, never links other orders (see lib/browserSetup.ts).
+ */
+export async function browserSetupAction(_p: FormState, fd: FormData): Promise<FormState> {
+  const all = await getAccountSettings()
+  const t = all.setup
+  const token = String(fd.get('token') ?? '').trim()
+  const password = String(fd.get('password') ?? '')
+  const confirm = String(fd.get('confirm') ?? '')
+  if (password !== confirm) return { message: t.mismatch }
+  const policy = await checkPassword(password)
+  if (!policy.ok) return { message: policy.problems.join(' ') }
+
+  const jar = await cookies()
+  const cookieValue = jar.get(SETUP_PROOF_COOKIE)?.value ?? null
+  const res = await activateBrowserSetup(await getPayloadClient(), { token, password, cookieValue })
+  if (!res.ok) return { message: res.reason === 'invalid' ? t.invalidLink : res.reason === 'weak' ? res.message : t.error }
+
+  // The proof is used up for this order. Other orders' proofs in the same cookie stay.
+  const rest = removeSetupProof(cookieValue, res.orderNumber)
+  if (rest) jar.set(SETUP_PROOF_COOKIE, rest, { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: 60 * 60 * 26 })
+  else jar.delete(SETUP_PROOF_COOKIE)
+  return { ok: true, message: all.confirm.setupDone } // not signed in: the form then points to the log in page
+}
+
 export async function resendVerificationAction(): Promise<FormState> {
   const t = (await getAccountSettings()).account
   const customer = await getCustomer()
   if (!customer) return { message: t.emailProblem }
   const payload = await getPayloadClient()
-  const res = await sendVerifyEmail(payload, customer)
+  const res = await sendMailboxConfirmation(payload, customer)
   return { ok: res.ok, message: res.ok ? t.resendDone : t.emailProblem }
 }

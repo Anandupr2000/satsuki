@@ -9,7 +9,7 @@ export async function startHarness() {
     DATABASE_URI: 'file:./' + dir + '/test.db',
     PAYLOAD_SECRET: randomUUID(),
     ORDER_LINK_SECRET: 'test-link-secret',
-    ENCRYPTION_KEY: '0123456789abcdef0123456789abcdef',
+    ENCRYPTION_KEY: '0123456789abcdef'.repeat(4), // 64 hex characters = 32 bytes, as lib/crypto.ts requires
     NODE_ENV: 'development',
     PAYLOAD_DROP_DATABASE: 'false',
     PAYLOAD_MIGRATING: 'false',

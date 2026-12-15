@@ -7,6 +7,8 @@ type O = { orderNumber: string; linkVersion?: number | null }
 export const trackPath = (o: O) => `/track/${encodeURIComponent(o.orderNumber)}?t=${orderToken(o.orderNumber, o.linkVersion ?? 1)}`
 export const createAccountPath = (o: O) =>
   `/account/register?order=${encodeURIComponent(o.orderNumber)}&t=${orderToken(o.orderNumber, o.linkVersion ?? 1)}`
+/** T26. The emailed "choose your password" page. The code is the only secret in it and is never stored or logged. */
+export const setupPath = (token: string) => `/account/setup?token=${encodeURIComponent(token)}`
 export const accountOrderPath = (orderNumber: string) => `/account/orders/${encodeURIComponent(orderNumber)}`
 
 /** True once the order can be reached from the shopper's account. A consenting guest whose account is not active yet
@@ -15,4 +17,5 @@ export const hasActiveAccount = (o: { customer?: unknown; customerType?: string 
 
 export const trackUrl = (o: O) => siteUrl() + trackPath(o)
 export const createAccountUrl = (o: O) => siteUrl() + createAccountPath(o)
+export const setupUrl = (token: string) => siteUrl() + setupPath(token)
 export const accountOrderUrl = (orderNumber: string) => siteUrl() + accountOrderPath(orderNumber)

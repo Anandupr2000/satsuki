@@ -8,13 +8,17 @@ import { ClearCart } from '@/components/ClearCart'
 import { CopyLink } from '@/components/CopyLink'
 import { RefreshWhilePending } from '@/components/RefreshWhilePending'
 import { ContactLink } from '@/components/ContactLink'
+import { BrowserSetupForm } from '@/components/AccountForms'
+import { cookies } from 'next/headers'
+import { browserSetupOffer } from '@/lib/browserSetup'
+import { SETUP_PROOF_COOKIE } from '@/lib/setupProof'
 
 export const dynamic = 'force-dynamic'
 export const metadata: Metadata = { title: 'Thank you', robots: { index: false, follow: false }, referrer: 'no-referrer' }
 
 export default async function OrderComplete({ searchParams }: { searchParams: Promise<{ session_id?: string }> }) {
   const { session_id } = await searchParams
-  const { confirm: s, tracking, general } = await getAccountSettings()
+  const { confirm: s, tracking, general, setup: setupText } = await getAccountSettings()
   const payload = await getPayloadClient()
 
   let order: any = null
@@ -35,6 +39,12 @@ export default async function OrderComplete({ searchParams }: { searchParams: Pr
       </section>
     )
   }
+
+  // T27. Paid and confirmed. For a shopper who ticked "create an account" the form is offered ONLY to the browser that
+  // started the checkout (T30 proof); any other browser is pointed to the email link. Never shown to a guest without the tick.
+  const offer = order && !hasActiveAccount(order)
+    ? await browserSetupOffer(payload, order, (await cookies()).get(SETUP_PROOF_COOKIE)?.value ?? null)
+    : ({ kind: 'none' } as const)
 
   return (
     <section className="section empty order-done tx">
@@ -57,11 +67,36 @@ export default async function OrderComplete({ searchParams }: { searchParams: Pr
                 share={s.share}
                 shareText={`${s.orderNumberLabel} ${order.orderNumber}`}
               />
-              <div className="order-cta">
-                <h2>{s.accountTitle}</h2>
-                <p>{s.accountText}</p>
-                <Link className="btn-outline" href={createAccountPath(order)}>{s.accountButton}</Link>
-              </div>
+              {offer.kind === 'none' ? (
+                <div className="order-cta">
+                  <h2>{s.accountTitle}</h2>
+                  <p>{s.accountText}</p>
+                  <Link className="btn-outline" href={createAccountPath(order)}>{s.accountButton}</Link>
+                </div>
+              ) : (
+                <div className="order-cta">
+                  {offer.kind === 'form' && (
+                    <>
+                      <h2>{setupText.title}</h2>
+                      <BrowserSetupForm t={setupText} token={offer.token} />
+                    </>
+                  )}
+                  {offer.kind === 'email' && (
+                    <>
+                      <h2>{setupText.title}</h2>
+                      <p>{s.setupEmailSent.replace('{email}', view.email)}</p>
+                      <p className="muted">{s.setupFallback}</p>
+                      <ContactLink label={general.contactLabel} url={general.contactUrl} />
+                    </>
+                  )}
+                  {offer.kind === 'pending' && (
+                    <>
+                      <p role="status">{s.processing}</p>
+                      <RefreshWhilePending />
+                    </>
+                  )}
+                </div>
+              )}
             </>
           )}
         </>
