@@ -9,7 +9,18 @@ const secretField = (name: string): Field => ({
   name,
   type: 'text',
   admin: { readOnly: true },
-  hooks: { afterRead: [({ value, req }) => ((req.context as any)?.readSecrets === true ? value : value ? '' : value)] },
+  hooks: {
+    afterRead: [({ value, req }) => ((req.context as any)?.readSecrets === true ? value : value ? '' : value)],
+    // Revisions are immutable: a secret is written once, when the revision is created. Payload reads the existing row
+    // through afterRead (which blanks the secret) and writes that blanked copy back on ANY update (superseding a revision,
+    // a connection test, retiring it), silently destroying the encrypted key. On update, put the stored value back from
+    // the raw row (adapter read: no hooks) so no update can ever change or erase it.
+    beforeChange: [async ({ value, operation, originalDoc, req }) => {
+      if (operation !== 'update' || !originalDoc?.id) return value
+      const raw: any = await (req.payload.db as any).findOne({ collection: 'payment-credentials', where: { id: { equals: originalDoc.id } }, req })
+      return raw && raw[name] !== undefined ? raw[name] : value
+    }],
+  },
 })
 
 export const PaymentCredentials: CollectionConfig = {
