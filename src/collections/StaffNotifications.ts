@@ -7,7 +7,7 @@ import { NotifyError, viewer } from '../lib/notify/core'
 export const StaffNotifications: CollectionConfig = {
   slug: 'staff-notifications',
   admin: {
-    group: 'Orders', useAsTitle: 'type', defaultColumns: ['createdAt', 'type', 'orderNumber'],
+    group: 'Orders', useAsTitle: 'type', defaultColumns: ['lastEventAt', 'type', 'count', 'orderNumber'],
     description: 'Things that need staff attention. Marking one read only affects you.',
     components: { views: { list: { Component: '/components/admin/NotificationCentre#NotificationCentre' } } },
   },
@@ -26,6 +26,11 @@ export const StaffNotifications: CollectionConfig = {
     { name: 'dedupeKey', type: 'text', required: true, unique: true, index: true, admin: { readOnly: true, description: 'Stops the same event creating a second notification.' } },
     { name: 'orderId', type: 'number', admin: { readOnly: true } },
     { name: 'orderNumber', type: 'text', admin: { readOnly: true } },
+    { name: 'count', type: 'number', defaultValue: 1, admin: { readOnly: true, description: 'How many events this row stands for (events of a grouped type inside the window are merged).' } },
+    { name: 'groupKey', type: 'text', index: true, admin: { readOnly: true } },
+    { name: 'closed', type: 'checkbox', defaultValue: false, admin: { readOnly: true, description: 'Set when someone marks it read. The next event then starts a fresh row.' } },
+    { name: 'lastEventAt', type: 'date', index: true, admin: { readOnly: true } },
+    { name: 'seen', type: 'json', admin: { hidden: true, description: 'Keys of recent events already counted, so a replay is not counted twice.' } },
     { name: 'meta', type: 'json', admin: { readOnly: true, description: 'Tiny safe tags only. Never payment details, tokens or links.' } },
   ],
 }

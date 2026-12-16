@@ -44,19 +44,19 @@ export async function sendEmail(payload: any, input: SendInput): Promise<Result>
 
   try {
     if (provider === 'none') {
-      res = { ok: false, error: 'Email is not set up yet (Email settings → Provider).', failure: 'transient' }
+      res = { ok: false, error: 'Email is not set up yet (Email settings → Provider).', failure: 'config' }
     } else {
       const limit = Number(s.dailyLimit) > 0 ? Number(s.dailyLimit) : 400
       const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString()
       const sent = await payload.count({ collection: 'email-log', where: { and: [{ status: { equals: 'sent' } }, { createdAt: { greater_than: since } }] } })
       if (sent.totalDocs >= limit) {
-        res = { ok: false, error: `Daily send limit of ${limit} reached.`, failure: 'transient' }
+        res = { ok: false, error: `Daily send limit of ${limit} reached.`, failure: 'config' }
       } else if (provider === 'google') {
         res = await viaGoogle(s, input)
       } else if (provider === 'resend') {
         res = await viaResend(s, input)
       } else {
-        res = { ok: false, error: `Unknown provider "${provider}".`, failure: 'transient' }
+        res = { ok: false, error: `Unknown provider "${provider}".`, failure: 'config' }
       }
     }
   } catch (e) {
@@ -75,7 +75,7 @@ function fromHeader(s: any, fallback: string) {
 async function viaGoogle(s: any, input: SendInput): Promise<Result> {
   const user = s.googleUser || process.env.EMAIL_USER
   const pass = s.googleAppPassword ? decryptSecret(s.googleAppPassword) : process.env.EMAIL_APP_PASSWORD
-  if (!user || !pass) return { ok: false, error: 'Google account address or App Password is missing.', failure: 'transient' }
+  if (!user || !pass) return { ok: false, error: 'Google account address or App Password is missing.', failure: 'config' }
   const transport = nodemailer.createTransport({
     host: process.env.EMAIL_SMTP_HOST || 'smtp.gmail.com',
     port: Number(process.env.EMAIL_SMTP_PORT || 465),
@@ -99,8 +99,8 @@ async function viaGoogle(s: any, input: SendInput): Promise<Result> {
 
 async function viaResend(s: any, input: SendInput): Promise<Result> {
   const key = s.resendApiKey ? decryptSecret(s.resendApiKey) : process.env.RESEND_API_KEY
-  if (!key) return { ok: false, error: 'Resend API key is missing.', failure: 'transient' }
-  if (!s.senderEmail) return { ok: false, error: 'Sender email is missing (it must be on a domain verified in Resend).', failure: 'transient' }
+  if (!key) return { ok: false, error: 'Resend API key is missing.', failure: 'config' }
+  if (!s.senderEmail) return { ok: false, error: 'Sender email is missing (it must be on a domain verified in Resend).', failure: 'config' }
   const r = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },

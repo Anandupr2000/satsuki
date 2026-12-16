@@ -2,7 +2,7 @@
 // Real RBAC engine and identity code; in-memory store. No database, no network.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { list, markAllRead, notify, purgeOld, setRead, NotifyError, TYPES } from '../src/lib/notify/core.ts'
+import { list, markAllRead, notify, purgeOld, setRead, emailFailureCause, NotifyError, TYPES, HOUR, GROUP_WINDOW_MS, UNREAD_CAP } from '../src/lib/notify/core.ts'
 import { staffNoticesFor } from '../src/lib/orderEvents.ts'
 import { memoryNotify } from './helpers/memoryNotify.mts'
 
@@ -59,10 +59,10 @@ test('6 duplicate events create one notification', async () => {
   assert.equal(await code(notify(s, { type: 'nope' as any, dedupeKey: 'k' })), '400:INVALID_NOTIFICATION')
 })
 test('7/8 pagination and filtering', async () => {
-  const s = memoryNotify(); for (let i = 0; i < 45; i++) await notify(s, { type: i % 3 ? 'order_needs_review' : 'email_delivery_failed', dedupeKey: 'k' + i, orderId: i })
+  const s = memoryNotify(); for (let i = 0; i < 45; i++) await notify(s, { type: i % 3 ? 'upi_reference_submitted' : 'upi_proof_uploaded', dedupeKey: 'k' + i, orderId: i }, undefined, new Date(Date.parse('2026-12-16T09:00:00Z') + i * 60_000))
   const p1 = await list(s, SA, { limit: 20 }), p3 = await list(s, SA, { limit: 20, page: 3 })
   assert.equal(p1.docs.length, 20); assert.equal(p1.totalPages, 3); assert.equal(p3.docs.length, 5); assert.ok(p1.docs[0].createdAt > p1.docs[19].createdAt, 'newest first')
-  assert.equal((await list(s, SA, { type: 'email_delivery_failed' })).totalDocs, 15)
+  assert.equal((await list(s, SA, { type: 'upi_proof_uploaded' })).totalDocs, 15)
   assert.equal((await list(s, SA, { limit: 9999 })).limit, 50, 'page size is capped')
   assert.equal(await code(list(s, SA, { type: 'bogus' })), '400:INVALID_TYPE')
 })
@@ -93,4 +93,72 @@ test('13 nothing sensitive is stored or returned: no UTR, proof, links, tokens o
 })
 test('retention: old notifications are purged', async () => {
   const s = await seed(); const n = await purgeOld(s, new Date('2027-06-01')); assert.equal(n, 3); assert.equal(s.docs.length, 0)
+})
+
+// ---- flood control (approved rules) ----
+const T0 = new Date('2026-12-16T09:00:00Z'), at = (min: number) => new Date(T0.getTime() + min * 60_000)
+const rev = (id: number, note = 'n') => ({ type: 'order_needs_review' as const, dedupeKey: `rev:${id}:${note}`, orderId: id, orderNumber: 'SAT-' + id })
+
+test('F1 grouped type: events inside the 2-hour window raise one row\'s count', async () => {
+  const s = memoryNotify()
+  for (let i = 1; i <= 12; i++) await notify(s, rev(i), undefined, at(i))
+  assert.equal(s.docs.length, 1); assert.equal(s.docs[0].count, 12)
+  const r = await list(s, SA); assert.equal(r.docs[0].count, 12); assert.equal(r.docs[0].title, '12 orders need review')
+  assert.equal(GROUP_WINDOW_MS, 2 * HOUR)
+})
+test('F2 a new window starts a new row after 2 hours', async () => {
+  const s = memoryNotify(); await notify(s, rev(1), undefined, at(0)); await notify(s, rev(2), undefined, at(119)); await notify(s, rev(3), undefined, at(121))
+  assert.deepEqual(s.docs.map((d) => d.count), [2, 1])
+})
+test('F3 marking a group read closes it: the next event cannot hide inside a read group', async () => {
+  const s = memoryNotify(); await notify(s, rev(1), undefined, at(0)); await notify(s, rev(2), undefined, at(5))
+  await setRead(s, SA, '1', true); await notify(s, rev(3), undefined, at(10))
+  assert.equal(s.docs.length, 2); assert.equal(s.docs[1].count, 1)
+  const u = await list(s, SA, { unread: true }); assert.equal(u.totalDocs, 1)
+  await markAllRead(s, SM); await notify(s, rev(4), undefined, at(11)); assert.equal(s.docs.length, 3, 'mark all also closes groups')
+})
+test('F4 a replayed event is not counted twice', async () => {
+  const s = memoryNotify(); await notify(s, rev(1), undefined, at(0)); await notify(s, rev(2), undefined, at(1)); await notify(s, rev(2), undefined, at(2)); await notify(s, rev(1), undefined, at(3))
+  assert.equal(s.docs[0].count, 2)
+})
+test('F5 UPI items stay individual (one row each), with a summary line above 5 unread', async () => {
+  const s = memoryNotify()
+  for (let i = 1; i <= 5; i++) await notify(s, { type: 'upi_reference_submitted', dedupeKey: 'u' + i, orderId: i }, undefined, at(i))
+  assert.equal(s.docs.length, 5); assert.equal((await list(s, FM)).summary.length, 0, 'exactly 5: no summary yet')
+  await notify(s, { type: 'upi_reference_submitted', dedupeKey: 'u6', orderId: 6 }, undefined, at(6))
+  const r = await list(s, FM); assert.equal(s.docs.length, 6); assert.deepEqual(r.summary.map((x) => [x.type, x.unread]), [['upi_reference_submitted', 6]])
+  await setRead(s, FM, '1', true); assert.equal((await list(s, FM)).summary.length, 0, 'reading one leaves 5 unread: the summary disappears')
+  assert.equal((await list(s, FM, { type: 'upi_reference_submitted' })).summary.length, 0, 'no summary inside a filtered view')
+  assert.equal((await list(s, OM)).summary.length, 0, 'roles without payments.read never see UPI summaries')
+})
+test('F6 email failures group by cause; a bad recipient stays one row per order', async () => {
+  const s = memoryNotify(); const f = (i: number, cause: string) => notify(s, { type: 'email_delivery_failed', dedupeKey: 'e' + i, orderId: i, meta: { cause, emailKind: 'order-status' } }, undefined, at(i))
+  for (let i = 1; i <= 20; i++) await f(i, 'provider')
+  await f(21, 'setup'); await f(22, 'recipient'); await f(23, 'recipient')
+  assert.equal(s.docs.length, 4); assert.equal(s.docs[0].count, 20)
+  const r = await list(s, SA); const titles = r.docs.map((d) => d.title)
+  assert.ok(titles.includes('The mail provider is failing (20 emails affected)')); assert.ok(titles.includes('Emails are not going out')); assert.equal(titles.filter((t) => t === 'An email could not be delivered').length, 2)
+})
+test('F7 cause mapping', () => {
+  assert.equal(emailFailureCause({ state: 'failed', lastFailure: 'permanent', lastError: 'mailbox unavailable' }), 'recipient')
+  assert.equal(emailFailureCause({ state: 'exhausted', lastFailure: 'transient', lastError: 'Email is not set up yet (Email settings → Provider).' }), 'setup')
+  assert.equal(emailFailureCause({ state: 'exhausted', lastFailure: 'transient', lastError: 'HTTP 503' }), 'provider')
+  assert.equal(emailFailureCause({ state: 'exhausted', lastFailure: 'ambiguous', lastError: 'timeout' }), 'unclear')
+})
+test('F8 hard cap: past the cap, new events only raise the newest row\'s count', async () => {
+  const s = memoryNotify()
+  for (let i = 1; i <= UNREAD_CAP + 50; i++) await notify(s, { type: 'upi_proof_uploaded', dedupeKey: 'p' + i, orderId: i }, undefined, at(1))
+  assert.equal(s.docs.length, UNREAD_CAP); assert.equal(s.docs[UNREAD_CAP - 1].count, 51)
+  assert.equal(await code(list(s, SA, { type: 'upi_proof_uploaded', limit: 50 })), 'ok')
+})
+test('F9 grouped titles never include customer data and the count is bounded text', async () => {
+  const s = memoryNotify(); await notify(s, { ...rev(1, 'Amount differs by 40'), meta: { cause: 'x' } }, undefined, at(0))
+  const dump = JSON.stringify(await list(s, SA)); assert.ok(!dump.includes('Amount differs'))
+})
+
+test('H5 held emails raise one grouped "emails are not going out" notification, with the cause as setup', async () => {
+  const s = memoryNotify()
+  for (let i = 1; i <= 8; i++) await notify(s, { type: 'email_delivery_failed', dedupeKey: 'email_held:' + i, orderId: i, meta: { cause: emailFailureCause({ state: 'on_hold', lastFailure: 'config', lastError: 'Email is not set up yet' }), emailKind: 'order-status' } }, undefined, at(i))
+  assert.equal(s.docs.length, 1); const r = await list(s, SA); assert.equal(r.docs[0].title, 'Emails are not going out (8 affected)'); assert.match(r.docs[0].message, /send by themselves/)
+  assert.equal(emailFailureCause({ state: 'exhausted', lastFailure: 'config', lastError: 'x' }), 'setup')
 })

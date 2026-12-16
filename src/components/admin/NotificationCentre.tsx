@@ -3,8 +3,8 @@
 // this component only shows what the server returns and sends nothing but the notification id, filter and page.
 import React, { useCallback, useEffect, useState } from 'react'
 
-type Item = { id: number | string; type: string; label: string; title: string; message: string; orderId: number | null; orderNumber: string | null; createdAt: string; read: boolean }
-type Page = { docs: Item[]; page: number; totalPages: number; totalDocs: number }
+type Item = { id: number | string; type: string; label: string; title: string; message: string; orderId: number | null; orderNumber: string | null; createdAt: string; lastEventAt: string; count: number; read: boolean }
+type Page = { docs: Item[]; page: number; totalPages: number; totalDocs: number; emailHealth?: { stalled: boolean; overdue: number }; summary?: { type: string; label: string; unread: number }[] }
 const TYPES = [['', 'All types'], ['upi_reference_submitted', 'UPI reference submitted'], ['upi_proof_uploaded', 'UPI proof uploaded'], ['order_needs_review', 'Order needs review'], ['email_delivery_failed', 'Email not delivered']]
 const API = '/api/staff-notifications'
 
@@ -43,6 +43,16 @@ export function NotificationCentre() {
         <label><input type="checkbox" checked={unread} onChange={(e) => { setPage(1); setUnread(e.target.checked) }} /> Unread only</label>
         <button type="button" disabled={busy || !data?.docs.length} onClick={() => act('/read-all', type ? { type } : {})}>Mark all as read{type ? ' (this type)' : ''}</button>
       </div>
+      {data?.emailHealth?.stalled ? (
+        <p role="alert" style={{ padding: '8px 12px', background: 'var(--theme-error-100)', borderRadius: 4 }}>
+          <strong>Emails are waiting and the scheduler has not picked them up for over 15 minutes.</strong> {data.emailHealth.overdue} email(s) are overdue. Check that the scheduler is calling the cron address every 1–2 minutes and that CRON_SECRET is set.
+        </p>
+      ) : null}
+      {data?.summary?.map((x) => (
+        <p key={x.type} role="status" style={{ padding: '8px 12px', background: 'var(--theme-warning-100)', borderRadius: 4 }}>
+          <strong>{x.unread} unread: {x.label}.</strong> <a href="#" onClick={(e) => { e.preventDefault(); setPage(1); setType(x.type); setUnread(true) }}>Show them</a>
+        </p>
+      ))}
       {error && <p role="alert" style={{ color: 'var(--theme-error-500)' }}>{error}</p>}
       {loading && !data ? <p>Loading…</p> : null}
       {data && !data.docs.length && !loading ? <p>Nothing needs your attention.</p> : null}
@@ -53,7 +63,7 @@ export function NotificationCentre() {
             <div style={{ flex: 1 }}>
               <strong>{n.title}</strong>{n.orderNumber ? ` · ${n.orderNumber}` : ''}
               <div>{n.message}</div>
-              <small>{new Date(n.createdAt).toLocaleString()}</small>
+              <small>{n.count > 1 ? `Latest ${new Date(n.lastEventAt).toLocaleString()} · first ${new Date(n.createdAt).toLocaleString()}` : new Date(n.createdAt).toLocaleString()}</small>
             </div>
             <div style={{ display: 'flex', gap: 8 }}>
               {n.orderId ? <a href={`/admin/collections/orders/${n.orderId}`}>Open order</a> : null}

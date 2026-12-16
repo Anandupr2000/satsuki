@@ -8,8 +8,9 @@
 //    re-sent at most `maxAmbiguous` more times, then stops as `exhausted` for a person to check.
 import { createHash, randomUUID } from 'node:crypto'
 
-export type Failure = 'transient' | 'permanent' | 'ambiguous'
-export type OutboxState = 'pending' | 'processing' | 'retry_scheduled' | 'accepted' | 'failed' | 'exhausted' | 'cancelled'
+// config = the SETUP is wrong (no provider, missing/rejected credentials, daily limit): not the email's fault, so it is held, not retried to death.
+export type Failure = 'transient' | 'permanent' | 'ambiguous' | 'config'
+export type OutboxState = 'pending' | 'processing' | 'retry_scheduled' | 'on_hold' | 'accepted' | 'failed' | 'exhausted' | 'cancelled'
 
 export type NewRow = { idempotencyKey: string; kind: string; to: string; ref: Record<string, unknown>; state?: OutboxState; lastError?: string; maxAttempts?: number; nextAttemptAt?: string }
 export type Row = {
@@ -30,6 +31,10 @@ export type Row = {
   acceptedAt?: string | null
   lastError?: string | null
   lastFailure?: Failure | null
+  heldSince?: string | null
+  manualResends?: number
+  lastResendBy?: string | null
+  lastResendAt?: string | null
 }
 export type Claimed = Row & { recovered: boolean }
 
@@ -40,13 +45,20 @@ export interface OutboxStore {
   claimDue(now: Date, limit: number, leaseMs: number, token: string): Promise<Claimed[]>
   /** Saves only while `token` still owns the row. Returns false if the lease was lost. */
   save(id: Row['id'], patch: Partial<Row>, token: string): Promise<boolean>
+  get(id: Row['id']): Promise<Row | null>
+  /** Staff action: changes a row only while it is still in one of `expect` states. Returns false if it moved meanwhile. */
+  adminUpdate(id: Row['id'], expect: OutboxState[], patch: Partial<Row>): Promise<boolean>
+  /** Rows that were due more than `thresholdMs` ago and still have not been picked up: the scheduler is not running. */
+  overdue(now: Date, thresholdMs: number): Promise<number>
 }
 
 export type MailContent = { subject: string; text: string; html: string }
 export type SendResult = { ok: true } | { ok: false; error: string; failure: Failure }
 
-export type Config = { maxAttempts: number; maxAmbiguous: number; baseDelayMs: number; maxDelayMs: number; leaseMs: number; batch: number }
-export const DEFAULTS: Config = { maxAttempts: 6, maxAmbiguous: 1, baseDelayMs: 2 * 60_000, maxDelayMs: 2 * 3600_000, leaseMs: 5 * 60_000, batch: 25 }
+export type Config = { maxAttempts: number; maxAmbiguous: number; baseDelayMs: number; maxDelayMs: number; leaseMs: number; batch: number; holdMaxMs: number; holdRecheckMs: number }
+export const DEFAULTS: Config = { maxAttempts: 6, maxAmbiguous: 1, baseDelayMs: 2 * 60_000, maxDelayMs: 2 * 3600_000, leaseMs: 5 * 60_000, batch: 25, holdMaxMs: 7 * 86_400_000, holdRecheckMs: 15 * 60_000 }
+export const OVERDUE_MS = 15 * 60_000 // due this long ago and still untouched => the scheduler is not running
+export const MAX_MANUAL_RESENDS = 3
 
 // ---- idempotency ----
 const norm = (s: string) => s.trim().toLowerCase()
@@ -78,6 +90,9 @@ export type ProviderError = { status?: number; responseCode?: number; code?: str
 const NET_TRANSIENT = new Set(['ECONNRESET', 'ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'ENETUNREACH', 'EHOSTUNREACH', 'ECONNECTION', 'EDNS'])
 /** transient: try later. permanent: never retry (bad recipient, rejected). ambiguous: the provider may have accepted it. */
 export function classify(e: ProviderError): Failure {
+  // Rejected login or key: fixing the setup fixes it, so hold rather than burn retries or fail for good.
+  if (e.responseCode === 530 || e.responseCode === 534 || e.responseCode === 535 || (e.responseCode === undefined && (e.status === 401 || e.status === 403))) return 'config'
+  if (e.code === 'EAUTH') return 'config'
   const status = e.status ?? e.responseCode
   if (typeof status === 'number') {
     if (status === 429 || status === 408 || status >= 500 && e.responseCode === undefined) return 'transient'
@@ -121,18 +136,20 @@ export type Deps = {
   now?: () => Date
   rng?: () => number
   cfg?: Partial<Config>
+  /** Called once when a row first goes on hold because the email setup is wrong (T38). Must not throw into the loop. */
+  onHold?: (row: Row) => Promise<void>
   /** Called once when a row ends in failed/exhausted, so staff can be told (T38). Must not throw into the loop. */
   onTerminal?: (row: Row, state: 'failed' | 'exhausted') => Promise<void>
   log?: (line: string) => void
 }
-export type Summary = { claimed: number; accepted: number; retried: number; failed: number; exhausted: number; cancelled: number; lostLease: number }
+export type Summary = { claimed: number; accepted: number; retried: number; held: number; failed: number; exhausted: number; cancelled: number; lostLease: number }
 
 export async function processDue(deps: Deps): Promise<Summary> {
   const cfg = { ...DEFAULTS, ...deps.cfg }
   const now = deps.now ?? (() => new Date())
   const log = deps.log ?? (() => {})
   const token = randomUUID()
-  const out: Summary = { claimed: 0, accepted: 0, retried: 0, failed: 0, exhausted: 0, cancelled: 0, lostLease: 0 }
+  const out: Summary = { claimed: 0, accepted: 0, retried: 0, held: 0, failed: 0, exhausted: 0, cancelled: 0, lostLease: 0 }
   const rows = await deps.store.claimDue(now(), cfg.batch, cfg.leaseMs, token)
   out.claimed = rows.length
 
@@ -184,13 +201,26 @@ export async function processDue(deps: Deps): Promise<Summary> {
     let res: SendResult
     try { res = await deps.send(row.to, mail, row) } catch (e) { res = { ok: false, error: redact(e), failure: 'ambiguous' } }
     const at = now().toISOString()
-    const patch0: Partial<Row> = { lastAttemptAt: at, ambiguousCount: ambiguous, possiblySent: row.possiblySent || row.recovered }
+    const patch0: Partial<Row> = { lastAttemptAt: at, ambiguousCount: ambiguous, possiblySent: row.possiblySent || row.recovered, heldSince: null }
 
     if (res.ok) {
       if (await finish(row, { ...patch0, state: 'accepted', acceptedAt: at, lastError: null, lastFailure: null })) out.accepted++
       continue
     }
     const error = redact(res.error)
+    if (res.failure === 'config') {
+      // Wrong setup, not a bad email: wait for the owner to fix it. The attempt does not count, the email keeps its place,
+      // and it is re-checked every holdRecheckMs. After holdMaxMs it gives up as exhausted.
+      const since = row.heldSince ?? at
+      if (now().getTime() - Date.parse(since) > cfg.holdMaxMs) {
+        const patch = { ...patch0, state: 'exhausted' as const, heldSince: since, lastFailure: 'config' as const, lastError: error }
+        if (await finish(row, patch)) { out.exhausted++; await terminal({ ...row, ...patch } as Row, 'exhausted') }
+      } else if (await finish(row, { ...patch0, state: 'on_hold', attempts: Math.max(0, row.attempts - 1), heldSince: since, lastFailure: 'config', lastError: error, nextAttemptAt: new Date(now().getTime() + cfg.holdRecheckMs).toISOString() })) {
+        out.held++
+        if (!row.heldSince) { try { await deps.onHold?.({ ...row, state: 'on_hold', lastError: error, lastFailure: 'config' } as Row) } catch (e) { log(`outbox ${row.id}: hold hook failed (${redact(e)})`) } }
+      }
+      continue
+    }
     if (res.failure === 'permanent') {
       const patch = { ...patch0, state: 'failed' as const, lastFailure: 'permanent' as const, lastError: error }
       if (await finish(row, patch)) { out.failed++; await terminal({ ...row, ...patch } as Row, 'failed') }
@@ -207,4 +237,31 @@ export async function processDue(deps: Deps): Promise<Summary> {
     }
   }
   return out
+}
+
+// ---- staff actions and health ----
+export class OutboxError extends Error { constructor(public status: number, public code: string) { super(code) } }
+
+/** Staff resend of a failed, exhausted or held email. Same row, same idempotency key: it can never create a second row.
+ *  If an earlier attempt may already have been delivered (`possiblySent`) the caller must pass `confirmDuplicateRisk`. */
+export async function resendRow(store: OutboxStore, id: Row['id'], opts: { by: string; confirmDuplicateRisk?: boolean; now?: Date }) {
+  const row = await store.get(id)
+  if (!row) throw new OutboxError(404, 'NOT_FOUND')
+  if (!['failed', 'exhausted', 'on_hold'].includes(row.state)) throw new OutboxError(409, 'NOT_RESENDABLE') // accepted/cancelled/in flight: never
+  if (!validRecipient(row.to)) throw new OutboxError(422, 'INVALID_RECIPIENT')
+  if ((row.manualResends ?? 0) >= MAX_MANUAL_RESENDS) throw new OutboxError(429, 'RESEND_LIMIT')
+  if (row.possiblySent && !opts.confirmDuplicateRisk) throw new OutboxError(409, 'DUPLICATE_RISK_NOT_CONFIRMED')
+  const now = (opts.now ?? new Date()).toISOString()
+  const ok = await store.adminUpdate(id, ['failed', 'exhausted', 'on_hold'], {
+    state: 'pending', attempts: 0, ambiguousCount: 0, heldSince: null, nextAttemptAt: now, lastError: null, lastFailure: null,
+    manualResends: (row.manualResends ?? 0) + 1, lastResendBy: opts.by.slice(0, 80), lastResendAt: now,
+  })
+  if (!ok) throw new OutboxError(409, 'NOT_RESENDABLE')
+  return { id, state: 'pending' as const }
+}
+
+/** The scheduler normally empties the outbox within minutes. Overdue rows mean it is not running (or CRON_SECRET is unset). */
+export async function schedulerHealth(store: OutboxStore, now: Date = new Date()) {
+  const overdue = await store.overdue(now, OVERDUE_MS)
+  return { overdue, stalled: overdue > 0 }
 }
