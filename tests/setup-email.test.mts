@@ -217,7 +217,7 @@ test('T26 repeated and simultaneous payment events send one email and keep one l
   assert.equal(live[0].tokenHash, hashSetupToken('email_setup', linkOf(mailsTo(buyer)[0])!), 'the code that was emailed is the live one')
 })
 
-test('T26 a failed send leaves no "sent" marker; the retry sends one email whose code is the only live one', async () => {
+test('T26 a failed send leaves no "sent" marker; the retry sends one email whose code is live (R1B: the undelivered code is cancelled, earlier delivered ones are not)', async () => {
   const buyer = email(); const o = await paidOrder({ customerEmail: buyer, ...optIn() })
   failSends = true
   try { await afterOrderCreated(p, o) } finally { failSends = false }
@@ -226,8 +226,9 @@ test('T26 a failed send leaves no "sent" marker; the retry sends one email whose
   await afterOrderCreated(p, o) // a repeat event, or a retry
   assert.equal(mailsTo(buyer).length, 1)
   const all = await rows(o.id)
-  assert.equal(all.filter((r) => !r.revokedAt && !r.consumedAt).length, 1)
-  assert.equal(all.filter((r) => !r.revokedAt && !r.consumedAt)[0].tokenHash, hashSetupToken('email_setup', linkOf(mailsTo(buyer)[0])!))
+  const live = all.filter((r) => !r.revokedAt && !r.consumedAt)
+  assert.equal(live.length, 1)
+  assert.equal(live[0].tokenHash, hashSetupToken('email_setup', linkOf(mailsTo(buyer)[0])!))
 })
 
 // ---------------- Stripe flow ----------------

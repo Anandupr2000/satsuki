@@ -34,7 +34,7 @@ const idOf = (v: any): Id => (v && typeof v === 'object' ? v.id : v)
  *  so a link already in the shopper's inbox keeps working until the replacement is really delivered (see lib/setupResend.ts). */
 export async function issueSetupToken(
   payload: Payload,
-  input: { purpose: SetupPurpose; customerId: Id; orderId: Id; now?: number; keepExisting?: boolean },
+  input: { purpose: SetupPurpose; customerId: Id; orderId: Id; now?: number; keepExisting?: boolean; maxLive?: number },
 ): Promise<{ token: string; expiresAt: string; tokenId: Id }> {
   if (!PURPOSES.includes(input.purpose)) throw new Error('Unknown setup purpose')
   const now = input.now ?? Date.now()
@@ -51,6 +51,19 @@ export async function issueSetupToken(
         ] } as any,
         data: { revokedAt: new Date(now).toISOString() } as any,
       })
+    }
+    if (input.keepExisting && input.maxLive) {
+      // R1B receipt retries: older unused codes keep working, but at most `maxLive` stay live (the new one takes a place).
+      const { docs } = await payload.find({
+        collection: 'account-setup-tokens' as any, req, depth: 0, limit: 100, sort: 'createdAt',
+        where: { and: [
+          { purpose: { equals: input.purpose } }, { customer: { equals: input.customerId } }, { order: { equals: input.orderId } },
+          { consumedAt: { exists: false } }, { revokedAt: { exists: false } },
+        ] } as any,
+      })
+      for (const old of (docs as any[]).slice(0, Math.max(0, docs.length - Math.max(1, input.maxLive - 1)))) {
+        await payload.update({ collection: 'account-setup-tokens' as any, req, id: old.id, depth: 0, context: { stockHandled: true }, data: { revokedAt: new Date(now).toISOString() } as any })
+      }
     }
     const row: any = await payload.create({
       collection: 'account-setup-tokens' as any, req, depth: 0,

@@ -3,6 +3,7 @@ import { getPayloadClient } from '@/lib/payload'
 import { expireStaleOrders } from '@/lib/orderFlow'
 import { stripeForOrder } from '@/lib/payments/server'
 import { purgeSetupTokens } from '@/lib/setupTokens'
+import { retryPendingReceipts } from '@/lib/order'
 
 export async function POST(request: Request) {
   const secret = process.env.CRON_SECRET
@@ -17,6 +18,8 @@ export async function POST(request: Request) {
   const result = await expireStaleOrders(payload, (order) => stripeForOrder(payload, order))
   // Housekeeping for account setup codes that ended over a week ago (hashes only). Never affects the order result.
   await purgeSetupTokens(payload).catch(() => undefined)
-  return Response.json(result, { status: result.failed ? 503 : 200, headers: { 'Cache-Control': 'no-store' } })
+  // R1B: retry paid orders whose receipt email is not confirmed sent (failed, interrupted, or never started). Never affects the expiry result.
+  const receipts = await retryPendingReceipts(payload).catch(() => ({ error: true }))
+  return Response.json({ ...result, receipts }, { status: result.failed ? 503 : 200, headers: { 'Cache-Control': 'no-store' } })
 }
 export const GET = POST

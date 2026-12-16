@@ -428,10 +428,13 @@ test('20 upgrade a partial legacy SQLite schema without altering its source', as
       fixed.prepare("SELECT count(*) n FROM sqlite_master WHERE name='users_updated_at_idx'").get()!.n,
       1,
     )
+    // The repair copies the CURRENT schema's DDL. Since the staff-role work, users.role carries an admin.condition
+    // (hideOnSetup in Users.ts), and Payload generates such a column without NOT NULL; the role is still required by
+    // validation whenever the field is shown. So the repaired column is nullable, exactly like a freshly created database.
     assert.equal(
       fixed.prepare("SELECT [notnull] AS required FROM pragma_table_info('users') WHERE name='role'").get()!
         .required,
-      1,
+      0,
     )
     fixed.prepare('SELECT needs_review FROM orders').all()
     fixed.prepare('SELECT variant_id FROM orders_items').all()

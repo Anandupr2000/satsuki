@@ -236,7 +236,7 @@ test('R1B additive issuance keeps at most three live codes and cancels the oldes
   await afterOrderCreated(p, o)
   const cust: any = await findCustomerByEmail(p, buyer)
   const issued: string[] = []
-  for (let i = 0; i < 4; i++) issued.push((await tok.issueSetupToken(p, { purpose: 'email_setup', customerId: cust.id, orderId: o.id, additive: true, maxLive: 3 })).token)
+  for (let i = 0; i < 4; i++) issued.push((await tok.issueSetupToken(p, { purpose: 'email_setup', customerId: cust.id, orderId: o.id, keepExisting: true, maxLive: 3 })).token)
   assert.equal(live(await rows(o.id)).length, 3)
   assert.equal(await tok.checkSetupToken(p, 'email_setup', issued[0]), null)
   assert.ok(await tok.checkSetupToken(p, 'email_setup', issued[3]))

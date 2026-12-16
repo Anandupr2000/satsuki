@@ -61,7 +61,12 @@ export const Orders: CollectionConfig = {
       async ({ doc, previousDoc, req }) => {
         if (doc?.paymentMethod === 'upi_qr' && !wasPaid(previousDoc || {}) && wasPaid(doc) && doc.confirmedVia === 'manual') {
           // Loaded on demand: lib/order reaches the Payload client, which imports this config.
-          import('../lib/order').then((m) => m.afterOrderCreated(req.payload, doc)).catch((e: unknown) => console.error('UPI receipt failed', e instanceof Error ? e.message : e))
+          // Detached on purpose: the email must not hold the staff save open, and this hook runs before that save commits.
+          // The helper waits (bounded) for the paid state to be visible. Anything it misses is retried by the receipt sweep.
+          const orderId = doc.id
+          void import('../lib/order')
+            .then((m) => m.afterOrderCreatedWhenVisible(req.payload, orderId))
+            .catch((e: unknown) => console.error(JSON.stringify({ scope: 'receipt', event: 'upi_hook_error', order: orderId, code: e instanceof Error ? e.name : 'unknown' })))
         }
         return doc
       },

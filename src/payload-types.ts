@@ -508,6 +508,19 @@ export interface Order {
   linkVersion?: number | null;
   orderReceivedEmailAt?: string | null;
   /**
+   * A receipt send is in progress (or was interrupted) since this time.
+   */
+  receiptClaimedAt?: string | null;
+  receiptAttempts?: number | null;
+  /**
+   * Short code for why the last receipt attempt did not finish.
+   */
+  receiptLastFailure?: string | null;
+  /**
+   * Earliest time the automatic retry will try this receipt again.
+   */
+  receiptNextAttemptAt?: string | null;
+  /**
    * Filled in automatically
    */
   statusHistory?:
@@ -1115,6 +1128,10 @@ export interface OrdersSelect<T extends boolean = true> {
   dispatchedAt?: T;
   linkVersion?: T;
   orderReceivedEmailAt?: T;
+  receiptClaimedAt?: T;
+  receiptAttempts?: T;
+  receiptLastFailure?: T;
+  receiptNextAttemptAt?: T;
   statusHistory?:
     | T
     | {

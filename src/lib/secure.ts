@@ -13,6 +13,7 @@ function extendOrders(orders: CollectionConfig): CollectionConfig {
     'needsReview', 'reviewNote', 'variantId', 'paymentMethod', 'amountPaid', 'paidAt',
     'stripeSessionId', 'stripePaymentIntentId', 'stockReserved', 'stockReleasedAt', 'expiresAt',
     'statusHistory', 'linkVersion', 'orderReceivedEmailAt',
+    'receiptClaimedAt', 'receiptAttempts', 'receiptLastFailure', 'receiptNextAttemptAt',
     'accountOptIn', 'accountOptInAt', 'accountOptInHandledAt',
     'paymentProvider', 'paymentMode', 'paymentRevision', 'upiReference', 'upiReferenceAt', 'upiAttempts', 'upiProof',
   ])
@@ -52,6 +53,12 @@ function extendOrders(orders: CollectionConfig): CollectionConfig {
     { name: 'dispatchedAt', type: 'date', admin: { position: 'sidebar', date: { pickerAppearance: 'dayAndTime' } } },
     { name: 'linkVersion', type: 'number', defaultValue: 1, access: { read: staffField }, admin: { position: 'sidebar', description: 'Raise by 1 to cancel the order\u2019s private progress link' } },
     { name: 'orderReceivedEmailAt', type: 'date', access: { read: staffField }, admin: { position: 'sidebar', readOnly: true } },
+    // R1B. Receipt delivery state. orderReceivedEmailAt keeps its meaning: the mail provider accepted the receipt.
+    // These four only coordinate sending and retrying; they hold no addresses, links or codes.
+    { name: 'receiptClaimedAt', type: 'date', access: { read: staffField }, admin: { position: 'sidebar', readOnly: true, description: 'A receipt send is in progress (or was interrupted) since this time.' } },
+    { name: 'receiptAttempts', type: 'number', defaultValue: 0, access: { read: staffField }, admin: { position: 'sidebar', readOnly: true } },
+    { name: 'receiptLastFailure', type: 'text', access: { read: staffField }, admin: { position: 'sidebar', readOnly: true, description: 'Short code for why the last receipt attempt did not finish.' } },
+    { name: 'receiptNextAttemptAt', type: 'date', access: { read: staffField }, admin: { position: 'sidebar', readOnly: true, description: 'Earliest time the automatic retry will try this receipt again.' } },
     {
       name: 'statusHistory',
       type: 'array',

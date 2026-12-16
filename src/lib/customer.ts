@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { wasPaid, withStockLock } from './inventory'
+import { atomic, wasPaid } from './inventory'
 import { cookies, headers } from 'next/headers'
 import { getPayloadClient } from './payload'
 import { signExpiring } from './orderToken'
@@ -134,24 +134,27 @@ const MAIL_RE = /^\S+@\S+\.\S+$/
  * - Safe to call many times at once: one lock, a durable "handled" marker, and the unique email as a last guard.
  */
 export async function ensureConsentAccount(payload: any, orderId: number | string): Promise<ConsentResult> {
-  return withStockLock(async () => {
-    const order: any = await payload.findByID({ collection: 'orders', id: orderId, depth: 0 })
-    const done = async (result: ConsentResult) => {
-      await payload.update({ collection: 'orders', id: order.id, depth: 0, data: { accountOptInHandledAt: new Date().toISOString() }, context: { stockHandled: true } })
-      return result
-    }
-    if (!order.accountOptIn) return { status: 'skipped', reason: 'no-consent' }
-    if (order.accountOptInHandledAt) return { status: 'already-handled' }
-    if (!wasPaid(order) || order.status === 'refunded') return { status: 'skipped', reason: 'not-paid' } // not marked handled: a later payment may still qualify
-    if (order.customer) return done({ status: 'skipped', reason: 'already-linked' })
-    const email = String(order.customerEmail || '').trim().toLowerCase()
-    if (!MAIL_RE.test(email)) return done({ status: 'skipped', reason: 'no-email' })
-    if (await findCustomerByEmail(payload, email)) return done({ status: 'existing' })
-
-    let customer: any
-    try {
-      customer = await payload.create({
+  const markHandled = (id: number | string, req?: any) =>
+    payload.update({ collection: 'orders', id, depth: 0, ...(req ? { req } : {}), data: { accountOptInHandledAt: new Date().toISOString() }, context: { stockHandled: true } })
+  try {
+    // R1B: creating the account and attaching it to the order happen in ONE transaction (atomic also takes the stock lock).
+    // If either write fails, both are undone: no password-less account is left behind without its order link.
+    return await atomic(payload, async (req): Promise<ConsentResult> => {
+      const order: any = await payload.findByID({ collection: 'orders', id: orderId, depth: 0, req })
+      const done = async (result: ConsentResult) => {
+        await markHandled(order.id, req)
+        return result
+      }
+      if (!order.accountOptIn) return { status: 'skipped', reason: 'no-consent' }
+      if (order.accountOptInHandledAt) return { status: 'already-handled' }
+      if (!wasPaid(order) || order.status === 'refunded') return { status: 'skipped', reason: 'not-paid' } // not marked handled: a later payment may still qualify
+      if (order.customer) return done({ status: 'skipped', reason: 'already-linked' })
+      const email = String(order.customerEmail || '').trim().toLowerCase()
+      if (!MAIL_RE.test(email)) return done({ status: 'skipped', reason: 'no-email' })
+      if (await findCustomerByEmail(payload, email)) return done({ status: 'existing' })
+      const customer: any = await payload.create({
         collection: 'customers',
+        req,
         data: {
           email,
           password: randomBytes(32).toString('base64url'), // never shown or sent: the shopper chooses their own later
@@ -162,13 +165,25 @@ export async function ensureConsentAccount(payload: any, orderId: number | strin
           accountOrigin: 'order_opt_in',
         },
       })
+      await payload.update({ collection: 'orders', id: order.id, depth: 0, req, data: { customer: customer.id, accountOptInHandledAt: new Date().toISOString() }, context: { stockHandled: true } })
+      return { status: 'created', customerId: customer.id }
+    })
+  } catch {
+    // The transaction was rolled back, so nothing half-done remains. Either another request won the same email
+    // (whoever won owns it: treat it as an existing account) or this really failed and can be retried.
+    try {
+      const order: any = await payload.findByID({ collection: 'orders', id: orderId, depth: 0 })
+      if (order.accountOptInHandledAt) return { status: 'already-handled' }
+      const email = String(order.customerEmail || '').trim().toLowerCase()
+      if (MAIL_RE.test(email) && (await findCustomerByEmail(payload, email))) {
+        await markHandled(order.id)
+        return { status: 'existing' }
+      }
     } catch {
-      // Lost a race for the same email: whoever won owns it. Treat it as an existing account.
-      return (await findCustomerByEmail(payload, email)) ? done({ status: 'existing' }) : { status: 'skipped', reason: 'create-failed' }
+      /* fall through to a retryable failure */
     }
-    await payload.update({ collection: 'orders', id: order.id, depth: 0, data: { customer: customer.id, accountOptInHandledAt: new Date().toISOString() }, context: { stockHandled: true } })
-    return { status: 'created', customerId: customer.id }
-  })
+    return { status: 'skipped', reason: 'create-failed' }
+  }
 }
 
 export const verifyPath = (email: string) =>
