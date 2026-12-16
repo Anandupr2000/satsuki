@@ -1655,3 +1655,74 @@ No task is blocked by an owner decision. Part Y's open question 2 (first emailed
 | # | Change | Files | Status |
 | --- | --- | --- | --- |
 | 122 | Progress reconciliation: T25, T28, B04 and the owner-run UPI regression tests recorded as completed; T26 partially implemented, T29 partially covered, T27/T30/T31/T32 not implemented; next task T26 | `PROGRESS.md` (Part AG), `PROGRESS_COMPACT.md` | ✅ documentation only; source read, nothing executed |
+
+## Part AH. Group 3: email delivery, customer order emails, staff notification centre (T36–T38) · 16 December 2026
+
+Owner approvals (this chat): the existing `CRON_SECRET` cron endpoint is the retry runner (call it every 1–2 minutes); schema change approved; build T36 → T37 → T38 in one pass. R1B: no trace of it in this repository or log; the shared delivery core below is the single mechanism, and the existing receipt/setup/reset sends were deliberately left on their current path (see AH6).
+
+### AH1. T36: shared delivery core (outbox)
+- `lib/delivery/core.ts` (pure): states `pending, processing, retry_scheduled, accepted, failed, exhausted, cancelled`; failure classes `transient / permanent / ambiguous`; backoff 2 min doubling, capped 2 h, ±20% jitter, 6 attempts; idempotency key = kind + event id + hashed recipient; redaction of keys, bearer tokens and private links before anything is stored or logged.
+- `collections/EmailOutbox.ts` (`email-outbox`): one row per intended email; no body, token or link stored, only recipient + `{orderId, event}`; the email is built at send time.
+- `lib/delivery/payloadStore.ts`: claim with a lease. **Single-server only** (process-local lock + token read-back, same assumption as `withStockLock`). On Postgres or more than one instance, replace the claim with one conditional `UPDATE ... RETURNING`.
+- `lib/delivery/index.ts`: `queueEmail`, `runOutbox`. Runner is called from `POST /store/cron/expire-orders` (same secret) and `npm run outbox:run`. Nothing runs unless the scheduler calls it.
+- `lib/email.ts`: `sendEmail` now returns a `failure` class (additive; existing callers ignore it); new `buildTemplated`; `orderLink` added to link keys.
+- Unavoidable window: provider accepts, local save fails (or the worker dies mid-send). Outcome is unknown. The row is flagged `possiblySent` and re-sent at most once more (`maxAmbiguous = 1`), then stops as `exhausted` for a person to check. Not exactly-once. `accepted` means the provider took the message, not that it reached an inbox.
+
+### AH2. T37: customer order emails
+- `lib/orderEvents.ts` (pure) decides. Emailed: `shipped`, `delivered`, `cancelled` (only if the order had been paid), `refunded`. Not emailed: `paid` (the receipt is the payment notice), `packed` (internal), expired/failed (never paid). One email per order per kind.
+- Eligibility needs real payment evidence (`paidAt` or a `paid` history step) and, for UPI, `confirmedVia === 'manual'`. UTR/screenshot never qualifies; amount review never triggers anything.
+- `Orders` afterChange hook `lib/orderNotify.ts` only records the event (same transaction as the save, via `req`); sending happens later. A failure there cannot fail the save. Payment, stock and status code are untouched.
+- Templates: `EMAIL_DEFAULTS.orderStatus` (code defaults; not CMS-editable yet, adding CMS fields is a further schema change). `{shippingDetails}` shows only courier / tracking number / https tracking link that staff typed. Render is re-checked at send time (still paid, same recipient) or the email is cancelled.
+
+### AH3. T38: staff notification centre
+- `staff-notifications` (shared, deduplicated by key) + `staff-notification-reads` (one row per staff member, so read/unread is per person). Types: `upi_reference_submitted`, `upi_proof_uploaded`, `order_needs_review`, `email_delivery_failed`. Titles/messages are fixed text by type; nothing sensitive is stored (no UTR, proof, links, tokens, recipient).
+- Visibility uses existing permissions: UPI types need `payments.read`, the others `orders.read`. No new permission names. Endpoints under `/api/staff-notifications`: `GET /mine`, `POST /read-all`, `POST /:id/read`, `POST /:id/unread`; the staff member is always `req.user`.
+- Admin UI: `components/admin/NotificationCentre.tsx` replaces that collection's list view (filter, unread-only, pagination, mark read/unread, mark all, link to order, loading/error/empty).
+- Retention: 90 days, purged by the cron endpoint. Not added: inventory alerts (no reliable event), generic "order needs action", audit-log entries for mark-read (low sensitivity).
+
+### AH4. Tests (actually run, this sandbox)
+`node --import tsx --test tests/email-delivery.test.mts tests/order-notifications.test.mts tests/staff-notifications.test.mts` → **39 tests, 39 pass** (T36 17, T37 9, T38 13). Pure tests: in-memory stores, fake provider, real RBAC engine. `tsc --strict` over the pure modules and tests: no errors apart from the missing `payload` package.
+
+### AH5. Not run (archive has no `node_modules` or `.git`; no network)
+`npm run generate:types`, `generate:importmap` (needed for the new admin component), `tsc --noEmit` for the whole project, `npm run build`, the existing suites (`test:orders`, `test:rbac`, setup-email etc.), the migration, the Payload-backed stores, the Orders hook inside a real transaction, the cron endpoint, and the admin UI in a browser. Do these on a DB copy before relying on any of it.
+
+### AH6. Known limits and decisions
+- Receipt, setup-link, password-reset and staff security emails still call `sendEmail` directly, one attempt, as before (R1B territory; owner decision pending). Moving them onto the outbox means a renderer per kind that issues its setup token at send time.
+- Migration not generated here (needs Payload). Run on the project: back up the DB, `npm run generate:types`, create the migration with the project's Payload migration workflow, review the SQL (three new tables: `email_outbox`, `staff_notifications`, `staff_notification_reads`, plus Payload's locked-docs/preferences relations), apply to a copy first. Never `push`.
+- Without a scheduler hitting the cron endpoint, queued emails are not sent at all (first attempt included). The outbox page in admin shows anything stuck in `pending`.
+- In a Postgres transaction a failed insert aborts the whole transaction; the code checks for an existing key first to avoid that, but the parallel-insert case is only safe on SQLite.
+
+### Change-log rows
+| # | Change | Files | Status |
+| --- | --- | --- | --- |
+| 123 | T36 shared email outbox, retries, classification, redaction | `lib/delivery/*`, `collections/EmailOutbox.ts`, `lib/email.ts`, cron route, `scripts/run-outbox.ts` | ✅ core tested (17); store/cron unverified |
+| 124 | T37 customer order-status emails | `lib/orderEvents.ts`, `lib/orderNotify.ts`, `lib/delivery/renderers.ts`, `emailTemplates.ts`, `Orders.ts` hook | ✅ rules tested (9); hook/render unverified |
+| 125 | T38 staff notification centre | `lib/notify/*`, `collections/StaffNotifications.ts`, `components/admin/NotificationCentre.tsx`, `payload.config.ts` | ✅ rules tested (13); endpoints/UI unverified |
+
+
+### AH7. T38 flood control (owner-approved, 16 December 2026)
+- **Grouped types** (`order_needs_review`, `email_delivery_failed`): events with the same group key inside **2 hours** raise one open row's `count` instead of adding rows (title becomes "12 orders need review"). Email failures group by **cause** (`setup`, `provider`, `unclear`); a **bad-recipient** failure stays one row per order.
+- **UPI types stay individual** (each needs its own bank check). Their short-window need is met by a **summary line** ("N unread: UPI reference submitted") shown when more than **5** are unread; no merging, so a fixed 15-minute window is not used anywhere. If merging is wanted later it is one config line.
+- **Marking a group read closes it** (shared), so the next event starts a fresh row and cannot hide in a read group. Another staff member who had not read it still sees the older row as unread.
+- **Cap:** 200 rows per type per 24 h; beyond that new events only raise the newest row's count.
+- A replayed event key is not counted twice (bounded `seen` list of 100 keys per row). A replay of a key from a long-closed group could create one extra row; accepted.
+- Schema: new fields on `staff-notifications` (`count`, `groupKey`, `closed`, `lastEventAt`, `seen`). The table was never migrated, so they belong to the same first migration as AH6.
+- Tests: `npm run test:notifications` now **48 / 48** (T36 17, T37 9, T38 22). Still not run: stores, hook, cron, admin UI (see AH5).
+- Not built (asked, no answer yet): hold-on-misconfiguration for emails, resend button for failed emails, "scheduler not running" alert. Without them an email that exhausts while email is unconfigured is not revived.
+
+| # | Change | Files | Status |
+| --- | --- | --- | --- |
+| 126 | T38 grouping windows, counts, cause grouping, UPI summary, cap | `lib/notify/*`, `collections/StaffNotifications.ts`, `lib/delivery/index.ts`, `NotificationCentre.tsx` | ✅ rules tested; stores/UI unverified |
+
+
+### AH8. T36 additions (owner-approved, 17 December 2026): hold on misconfiguration, resend, scheduler alert
+- **Hold:** a new failure class `config` (no provider, missing or rejected credentials: SMTP 530/534/535, `EAUTH`, HTTP 401/403, unknown provider, daily limit) puts the email `on_hold` instead of retrying it to death. The attempt is not counted, the email keeps its place, and it is re-checked every 15 minutes (a cheap local check; no provider call while setup is wrong). It sends by itself once the setup is fixed. After 7 days it gives up as `exhausted`. Staff get one grouped notification ("Emails are not going out (N affected)") when an email first goes on hold, and another when one gives up.
+- **Resend:** `POST /api/email-outbox/:id/resend`, server-checked with the existing `email.transport.manage` permission (Super Admin only; can be loosened by granting that permission). Only `failed`, `exhausted` and `on_hold` rows; never `accepted`, `cancelled` or in-flight rows. Same row and same idempotency key, so it cannot create a second email. Limit 3 resends per email; who and when are recorded on the row. If an earlier attempt may already have been delivered (`possiblySent`), the server refuses unless the caller confirms the duplicate risk (the button asks first). Button: `components/admin/ResendEmailButton.tsx`, shown on the outbox document ("Retry now" for held rows).
+- **Scheduler alert:** an email due more than 15 minutes ago and still untouched means the scheduler is not running (or `CRON_SECRET` is unset). It is evaluated when staff open the notification centre (if the scheduler is down nothing else would notice) and shown as a banner to staff who can see email problems. No notification row is created for it.
+- **Access change:** `email-outbox` is now readable only with `email.log.read` (Super Admin), like the email log, since it lists recipient addresses. Other staff still see the grouped failure notifications but cannot open the outbox itself.
+- Schema: new `email-outbox` fields (`on_hold` state, `config` failure, `heldSince`, `manualResends`, `lastResendBy`, `lastResendAt`) belong to the same first migration (AH6).
+- Tests: `npm run test:notifications` now **57 / 57** (T36 25, T37 9, T38 23). `tsc --strict` over the pure modules is clean. Not run: stores, endpoints, admin button and banner in a browser (see AH5).
+
+| # | Change | Files | Status |
+| --- | --- | --- | --- |
+| 127 | Hold on misconfiguration, staff resend, scheduler-stalled banner | `lib/delivery/core.ts`, `endpoints.ts`, `payloadStore.ts`, `lib/email.ts`, `EmailOutbox.ts`, `ResendEmailButton.tsx`, `lib/notify/endpoints.ts`, `NotificationCentre.tsx` | ✅ rules tested; stores/UI unverified |

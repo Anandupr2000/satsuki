@@ -1,5 +1,5 @@
 # SATSUKI — AI agent handoff
-Updated 2026-12-14 (reconciled against the repo archive) | Completed: T23–T25, T28, B04 | Next: T26
+Updated 2026-12-16 (Group 3 T36–T38 added, see end) | Completed: T23–T25, T28, B04 | Next: T26
 
 ## Working rules
 - Repo is authoritative for code; this file is authoritative for latest owner decisions. Inspect existing files, git status, schema and tests before editing. Do not overwrite newer code with old patches. Work one task at a time; validate and update this file before advancing.
@@ -67,3 +67,9 @@ Verify real Stripe test checkout/resume/Back/expiry/webhook/stock, email and rec
 Store-owned address form, delivery rules (Kerala free toggle/rest-of-India fee/threshold/state overrides awaiting approval), CMS encrypted gateway credentials, one active Stripe/Razorpay plus optional UPI QR first by default; UTR/private proof and bank CSV/Excel reconciliation (screenshot alone never confirms payment); manual/bulk status emails, courier templates, rate limits, production Postgres/cloud media, GST and real catalogue. No promised verification time. No live Stripe account confirmed. Do not start these while completing T21–T32.
 
 Source: original detailed log through Part AF/row 121; latest owner decisions supersede older plans. Keep original separately for historical details; no repo inspection or code changes performed in preparing this handoff.
+
+## Group 3 (T36–T38), 16 Dec 2026: code written, only the pure logic was run
+- Shared email **outbox** (`email-outbox`, `lib/delivery/*`): idempotent, bounded retries, failure classes, no body/token stored; run by the existing cron endpoint (`CRON_SECRET`, call every 1–2 min) or `npm run outbox:run`. Single-server claim (SQLite); needs a conditional UPDATE on Postgres. Not exactly-once.
+- T37: Orders afterChange hook records events only; emails for shipped/delivered/cancelled(after paid)/refunded; UPI needs staff-manual confirmation; templates in `EMAIL_DEFAULTS.orderStatus` (not CMS-editable). Receipt/setup/reset emails NOT moved onto the outbox yet.
+- T38: `staff-notifications` + per-user `staff-notification-reads`, endpoints `/api/staff-notifications/*`, list-view component, 90-day retention; permissions reuse `payments.read` / `orders.read`.
+- Flood control added (2 h grouping, cause grouping, UPI individual + summary above 5, cap 200). Email setup errors now HOLD emails (re-checked every 15 min, up to 7 days, no retries used); Super Admin resend (max 3, duplicate-risk confirm); stalled-scheduler banner (overdue > 15 min). Tests: `npm run test:notifications` → 57/57 (pure). Still to do on a real checkout: generate types + importmap, migration (new tables; back up, DB copy first), tsc, build, existing suites, browser check of the notification list. Details: PROGRESS.md Part AH.
