@@ -1,7 +1,10 @@
 import type { CollectionConfig, Field, GlobalConfig } from 'payload'
 import { adminOnly, isAdminUser, isCustomerUser, isStaffUser, staffField, staffOnly } from './access'
+import { can, canAny } from './rbac/engine'
 
 const hasField = (fields: Field[] | undefined, name: string) => (fields || []).some((f: any) => f.name === name)
+
+const ORDER_CHANGE_PERMISSIONS = ['orders.process', 'orders.cancel.unpaid', 'orders.cancelRequest.paid', 'payments.confirmManual'] as const
 
 // ---- Orders: customer link, courier, status history, narrow customer read access ----
 function extendOrders(orders: CollectionConfig): CollectionConfig {
@@ -84,10 +87,12 @@ function extendOrders(orders: CollectionConfig): CollectionConfig {
     ...orders,
     access: {
       ...orders.access,
+      // T35: staff need orders.read to see orders and a processing / payment permission to change them (RBAC permissions,
+      // not merely "is staff"). Creating and deleting keep their earlier rules until B06.
       read: ({ req }) =>
-        isStaffUser(req.user) ? true : isCustomerUser(req.user) ? { customer: { equals: req.user!.id } } : false,
+        can(req.user, 'orders.read') ? true : isCustomerUser(req.user) ? { customer: { equals: req.user!.id } } : false,
       create: staffOnly,
-      update: staffOnly,
+      update: ({ req }) => canAny(req.user, ORDER_CHANGE_PERMISSIONS),
       delete: adminOnly,
     },
     hooks: {

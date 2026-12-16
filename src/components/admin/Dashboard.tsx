@@ -19,6 +19,8 @@ export async function Dashboard(props: any) {
     if (perms && !can(perms.collections?.[c.slug]?.read)) continue
     push(c.admin.group, { label: label(c.labels?.plural, c.slug), href: `${admin}/collections/${c.slug}`, add: perms && !can(perms.collections?.[c.slug]?.create) ? undefined : `${admin}/collections/${c.slug}/create` })
   }
+  // T34: shortcut to the read-only pending-accounts list, for staff who may view customers.
+  if (!perms || can(perms.collections?.customers?.read)) push('Shoppers', { label: 'Pending accounts', href: `${admin}/pending-accounts` })
   for (const g of payload.config.globals) {
     if (g.admin?.hidden === true || !g.admin?.group) continue
     if (perms && !can(perms.globals?.[g.slug]?.read)) continue

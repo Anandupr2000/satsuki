@@ -99,6 +99,8 @@ export const DEFAULT_ACTION_DEFS: readonly AuditActionDef[] = [
   { action: 'order.shipping.correct', category: 'order', resource: { type: 'order', idRequired: true }, fields: { changedFields: { array: 'string', max: 20 }, city: 'string', state: 'string', postalCode: 'string', country: 'string' } },
   { action: 'order.tracking.correct', category: 'order', resource: { type: 'order', idRequired: true }, fields: { trackingNumber: 'string', carrier: 'string' } },
   { action: 'finance.correct', category: 'payment', resource: { type: 'order', idRequired: true }, fields: { ...orderState, amount: 'number', currency: 'string' } },
+  // T33: a staff member re-sent an account setup link. Never the link, the code or the address: order number and outcome only.
+  { action: 'customer.setupLink.resend', category: 'auth', resource: { type: 'customer', idRequired: false }, fields: { orderNumber: 'string', status: 'string' } },
   // export (B04B): metadata only, never exported content
   { action: 'audit.export', category: 'export', resource: { type: 'audit-export', idRequired: false }, fields: { format: { enum: ['csv', 'json'] as const }, recordCount: 'number', categories: { array: { enum: AUDIT_CATEGORIES }, max: 20 }, from: 'date', to: 'date' }, actors: ['staff', 'anonymous'], captureNetwork: true },
 ]

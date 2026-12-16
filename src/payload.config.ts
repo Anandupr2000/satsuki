@@ -44,7 +44,11 @@ export default buildConfig({
     components: {
         providers: ['/components/admin/SessionWatcher#SessionWatcher'],
         // beforeDashboard: ['/components/admin/DashboardKpis#DashboardKpis']
-        views: { dashboard: { Component : '/components/admin/Dashboard#Dashboard' } }
+        views: {
+          dashboard: { Component : '/components/admin/Dashboard#Dashboard' },
+          // T34: read-only list of order-made accounts waiting for a password (server checks customers.read).
+          pendingAccounts: { Component: '/components/admin/PendingAccounts#PendingAccounts', path: '/pending-accounts' },
+        }
       },
     theme: 'all'
   },

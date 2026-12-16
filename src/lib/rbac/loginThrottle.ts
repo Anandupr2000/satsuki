@@ -13,6 +13,7 @@ import { hashSetupToken } from '../orderToken'
 export const ACCOUNT_COOLDOWN_MIN = (count: number) => (count > 0 && count % 5 === 0 ? (count >= 15 ? 60 : count >= 10 ? 15 : 5) : 0)
 export const IP_WINDOW_MS = 15 * 60_000
 export const IP_MAX_ATTEMPTS = 30
+export type CustomerLimitKind = 'cust-forgot-email' | 'cust-forgot-ip' | 'cust-register-ip' | 'cust-setup-ip'
 const col = 'auth-throttle' as any
 const key = (kind: string, value: string) => hashSetupToken('throttle:' + kind, value.trim().toLowerCase())
 
@@ -56,7 +57,7 @@ export async function clearLoginFailures(payload: Payload, email: string, outer?
 }
 
 /** Simple fixed-window limiter (used for password-reset requests). True = allowed, and the attempt is counted. */
-export async function rateLimit(payload: Payload, input: { kind: 'reset-email' | 'reset-ip'; value: string; max: number; windowMs: number; now?: number }): Promise<boolean> {
+export async function rateLimit(payload: Payload, input: { kind: CustomerLimitKind | 'reset-email' | 'reset-ip'; value: string; max: number; windowMs: number; now?: number }): Promise<boolean> {
   const now = input.now ?? Date.now()
   return inTx(payload, undefined, async (req) => {
     const k = key(input.kind, input.value || 'unknown')

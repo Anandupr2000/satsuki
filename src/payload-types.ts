@@ -728,7 +728,15 @@ export interface StaffSession {
 export interface AuthThrottle {
   id: number;
   key: string;
-  kind: 'account' | 'ip' | 'reset-email' | 'reset-ip';
+  kind:
+    | 'account'
+    | 'ip'
+    | 'reset-email'
+    | 'reset-ip'
+    | 'cust-forgot-email'
+    | 'cust-forgot-ip'
+    | 'cust-register-ip'
+    | 'cust-setup-ip';
   count: number;
   windowStart?: string | null;
   cooldownUntil?: string | null;

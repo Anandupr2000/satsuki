@@ -383,8 +383,12 @@ test('session endpoints: status never extends, touch does, refresh is refused, s
   assert.equal(((await (await rest('/session-touch', undefined, { Authorization: `JWT ${li.token}` })).json()) as any).ok, true)
   assert.equal((await rest('/refresh-token', undefined, { Authorization: `JWT ${li.token}` })).status, 403)
   const shopper: any = await p.create({ collection: 'customers', data: { email: 'shop-ses@example.org', password: GOOD, emailVerified: true } })
-  const sl: any = await (await handleEndpoints({ config: p.config, request: new Request('http://localhost:3000/api/customers/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: shopper.email, password: GOOD }) }) })).json()
-  assert.ok(sl.token, 'shopper sign-in unaffected')
+  // T35: Payload's own REST login for shoppers is closed on purpose (the storefront uses server actions), so the shopper
+  // signs in through the server API here; the point of this test, that staff session endpoints give shoppers nothing, is unchanged.
+  const refused = await handleEndpoints({ config: p.config, request: new Request('http://localhost:3000/api/customers/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: shopper.email, password: GOOD }) }) })
+  assert.equal(refused.status, 404, 'REST shopper login is closed')
+  const sl: any = await p.login({ collection: 'customers', data: { email: shopper.email, password: GOOD } })
+  assert.ok(sl.token, 'shopper sign-in unaffected (server API)')
   assert.equal((await rest('/session-status', undefined, { Authorization: `JWT ${sl.token}` }, 'GET')).status, 401)
 })
 

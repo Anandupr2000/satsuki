@@ -37,6 +37,7 @@ export default async function Shop() {
               price={p.price}
               compareAtPrice={p.compareAtPrice}
               variants={getVariants(p)}
+              showEnlargeIcon
             />
           ))}
         </div>

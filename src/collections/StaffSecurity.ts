@@ -41,7 +41,7 @@ export const AuthThrottle: CollectionConfig = {
   access: serverOnly,
   fields: [
     { name: 'key', type: 'text', required: true, unique: true, index: true },
-    { name: 'kind', type: 'select', required: true, options: ['account', 'ip', 'reset-email', 'reset-ip'].map((v) => ({ label: v, value: v })) },
+    { name: 'kind', type: 'select', required: true, options: ['account', 'ip', 'reset-email', 'reset-ip', 'cust-forgot-email', 'cust-forgot-ip', 'cust-register-ip', 'cust-setup-ip'].map((v) => ({ label: v, value: v })) },
     { name: 'count', type: 'number', required: true, defaultValue: 0 },
     { name: 'windowStart', type: 'date' },
     { name: 'cooldownUntil', type: 'date' },

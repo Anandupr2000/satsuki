@@ -71,6 +71,7 @@ export const PERMISSIONS: readonly PermissionDef[] = [
   p('orders.cancelRequest.paid', 'Commerce', 'Request cancellation of a paid order', [SA, SM, OM], { requires: ['orders.read'], reasonRequired: true }),
   p('orders.cancelReview.financial', 'Finance', 'Review a paid cancellation financially', [SA, FM], { requires: ['orders.read', 'payments.read'], reasonRequired: true }),
   p('customers.read', 'Commerce', 'View customer contact details and order history', [SA, SM, FM, OM], { requires: ['orders.read'] }),
+  p('customers.setup.resend', 'Commerce', 'Resend the account setup link to a customer', [SA, SM], { requires: ['customers.read'], note: 'T33. Only for order-made accounts still waiting for a password; each use is audited.' }),
   p('customers.edit', 'Commerce', 'Edit customer accounts', [SA], { requires: ['customers.read'], reasonRequired: true, note: 'Proposed default (open matrix point C4).' }),
   p('subscribers.manage', 'Commerce', 'Manage newsletter subscribers', [SA, SM], { note: 'Proposed default (open matrix point C3).' }),
 
@@ -119,7 +120,7 @@ export const DEFAULT_GRANTS: Record<Exclude<Role, 'superAdmin'>, readonly string
     'catalog.edit.commercial', 'catalog.archive', 'catalog.taxonomy.manage', 'catalog.variant.descriptive', 'catalog.variant.commercial',
     'inventory.read', 'inventory.adjust',
     'orders.read', 'orders.process', 'orders.dispatch', 'orders.cancel.unpaid', 'orders.cancelRequest.paid',
-    'customers.read', 'subscribers.manage', 'payments.read',
+    'customers.read', 'customers.setup.resend', 'subscribers.manage', 'payments.read',
     'content.site.edit', 'content.appearance.edit', 'media.read', 'media.upload', 'media.archive', 'email.templates.edit',
   ],
   financeManager: [

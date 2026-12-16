@@ -29,6 +29,7 @@ import { PaymentPanel as PaymentPanel_9dfb989d6c3ab29e9b018f5e9f0fa9a0 } from '.
 import { MethodOrderField as MethodOrderField_5949632ea7407c86c5bf85447c2e5f55 } from '../../../components/admin/MethodOrderField'
 import { SessionWatcher as SessionWatcher_4ef136b840138dba6837ed3cef787e0c } from '../../../components/admin/SessionWatcher'
 import { Dashboard as Dashboard_16b88e9b8c48e393fa86591406efd08f } from '../../../components/admin/Dashboard'
+import { PendingAccounts as PendingAccounts_bc0218c6f0b62112caa30b32b6d753cf } from '../../../components/admin/PendingAccounts'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 
 /** @type import('payload').ImportMap */
@@ -64,5 +65,6 @@ export const importMap = {
   "/components/admin/MethodOrderField#MethodOrderField": MethodOrderField_5949632ea7407c86c5bf85447c2e5f55,
   "/components/admin/SessionWatcher#SessionWatcher": SessionWatcher_4ef136b840138dba6837ed3cef787e0c,
   "/components/admin/Dashboard#Dashboard": Dashboard_16b88e9b8c48e393fa86591406efd08f,
+  "/components/admin/PendingAccounts#PendingAccounts": PendingAccounts_bc0218c6f0b62112caa30b32b6d753cf,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1
 }

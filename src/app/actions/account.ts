@@ -1,17 +1,20 @@
 'use server'
 
 import { redirect } from 'next/navigation'
-import { cookies } from 'next/headers'
+import { cookies, headers } from 'next/headers'
 import { getPayloadClient } from '@/lib/payload'
 import { getAccountSettings } from '@/lib/accountText'
 import { verifyOrderToken } from '@/lib/orderToken'
 import { atomic } from '@/lib/inventory'
+import { allowForgot, allowRegister, allowSetupAttempt } from '@/lib/customerLimits'
+import { clientIp } from '@/lib/rbac/loginThrottle'
 import { checkPassword } from '@/lib/rbac/passwordPolicy'
 import { activateBrowserSetup } from '@/lib/browserSetup'
 import { SETUP_PROOF_COOKIE, removeSetupProof } from '@/lib/setupProof'
 import { consumeSetupTokenIn, loadSetupSubject, revokeSetupTokensIn } from '@/lib/setupTokens'
 import {
   clearAuthCookie,
+  endCurrentCustomerSession,
   findCustomerByEmail,
   getCustomer,
   linkGuestOrders,
@@ -26,6 +29,11 @@ import {
 } from '@/lib/customer'
 
 export type FormState = { message?: string; ok?: boolean; exists?: boolean; email?: string } | null
+
+/** The caller's network address, or "unknown" when it cannot be read (no proxy trust set, or outside a request). */
+async function requestIp(): Promise<string> {
+  try { return clientIp(await headers()) } catch { return 'unknown' }
+}
 
 const EMAIL_RE = /^\S+@\S+\.\S+$/
 const str = (fd: FormData, k: string) => String(fd.get(k) ?? '').trim()
@@ -68,6 +76,7 @@ export async function loginAction(_p: FormState, fd: FormData): Promise<FormStat
 export async function registerAction(_p: FormState, fd: FormData): Promise<FormState> {
   const t = (await getAccountSettings()).register
   const payload = await getPayloadClient()
+  if (!(await allowRegister(payload, { ip: await requestIp() }))) return { message: t.invalid } // too many tries from one address
   const password = String(fd.get('password') ?? '')
   const name = str(fd, 'name')
   const phone = str(fd, 'phone')
@@ -104,6 +113,8 @@ export async function registerAction(_p: FormState, fd: FormData): Promise<FormS
 
 export async function logoutAction() {
   const payload = await getPayloadClient()
+  // T35: end the session on the server first; a failure must never stop the browser from being logged out.
+  try { await endCurrentCustomerSession(payload, await headers()) } catch { /* the cookie is still removed below */ }
   await clearAuthCookie(payload)
   redirect('/')
 }
@@ -115,6 +126,8 @@ export async function forgotAction(_p: FormState, fd: FormData): Promise<FormSta
   if (!EMAIL_RE.test(email)) return sentMsg // same answer either way, so addresses cannot be discovered
 
   const payload = await getPayloadClient()
+  // T35: limited per email and per address; the answer is the same whether or not a limit applied.
+  if (!(await allowForgot(payload, { email, ip: await requestIp() }))) return sentMsg
   const customer = await findCustomerByEmail(payload, email)
   if (customer) {
     try {
@@ -176,6 +189,7 @@ export async function setupPasswordAction(_p: FormState, fd: FormData): Promise<
   if (!policy.ok) return { message: policy.problems.join(' ') }
 
   const payload = await getPayloadClient()
+  if (!(await allowSetupAttempt(payload, { ip: await requestIp() }))) return { message: t.error }
   let done = false
   try {
     done = await atomic(payload, async (req) => {
@@ -227,7 +241,9 @@ export async function browserSetupAction(_p: FormState, fd: FormData): Promise<F
 
   const jar = await cookies()
   const cookieValue = jar.get(SETUP_PROOF_COOKIE)?.value ?? null
-  const res = await activateBrowserSetup(await getPayloadClient(), { token, password, cookieValue })
+  const setupPayload = await getPayloadClient()
+  if (!(await allowSetupAttempt(setupPayload, { ip: await requestIp() }))) return { message: t.error }
+  const res = await activateBrowserSetup(setupPayload, { token, password, cookieValue })
   if (!res.ok) return { message: res.reason === 'invalid' ? t.invalidLink : res.reason === 'weak' ? res.message : t.error }
 
   // The proof is used up for this order. Other orders' proofs in the same cookie stay.

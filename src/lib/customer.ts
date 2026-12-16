@@ -31,6 +31,20 @@ export async function clearAuthCookie(payload: any) {
   ;(await cookies()).delete(`${prefix}-token`)
 }
 
+/** T35. Logging out must end the session on the server, not only delete the browser cookie: otherwise a copied cookie
+ *  keeps working until it expires. Removes just the session this browser holds (other devices stay signed in).
+ *  Returns whether a session was removed. */
+export async function endCurrentCustomerSession(payload: any, requestHeaders: Headers): Promise<boolean> {
+  const { user } = await payload.auth({ headers: requestHeaders })
+  const sid = (user as any)?._sid
+  if (!user || (user as any).collection !== 'customers' || !sid) return false
+  const doc: any = await payload.findByID({ collection: 'customers', id: user.id, depth: 0, overrideAccess: true })
+  const sessions = (doc?.sessions || []).filter((s: any) => s.id !== sid)
+  if (sessions.length === (doc?.sessions || []).length) return false
+  await payload.update({ collection: 'customers', id: user.id, depth: 0, overrideAccess: true, data: { sessions } as any })
+  return true
+}
+
 export async function findCustomerByEmail(payload: any, email: string) {
   const e = email.trim().toLowerCase()
   const res = await payload.find({ collection: 'customers', where: { email: { like: e } }, limit: 20, depth: 0 })

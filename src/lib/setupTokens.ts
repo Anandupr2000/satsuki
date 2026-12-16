@@ -29,30 +29,55 @@ export type SetupExpectation = { orderNumber?: string; orderId?: Id; customerId?
 
 const idOf = (v: any): Id => (v && typeof v === 'object' ? v.id : v)
 
-/** Makes a new code. The code itself is returned once, here, and is never stored. */
+/** Makes a new code. The code itself is returned once, here, and is never stored.
+ *  By default the older unused code for the same customer, order and purpose is cancelled. T33 passes `keepExisting`
+ *  so a link already in the shopper's inbox keeps working until the replacement is really delivered (see lib/setupResend.ts). */
 export async function issueSetupToken(
   payload: Payload,
-  input: { purpose: SetupPurpose; customerId: Id; orderId: Id; now?: number },
-): Promise<{ token: string; expiresAt: string }> {
+  input: { purpose: SetupPurpose; customerId: Id; orderId: Id; now?: number; keepExisting?: boolean },
+): Promise<{ token: string; expiresAt: string; tokenId: Id }> {
   if (!PURPOSES.includes(input.purpose)) throw new Error('Unknown setup purpose')
   const now = input.now ?? Date.now()
   const token = randomBytes(32).toString('base64url')
   const expiresAt = new Date(now + SETUP_TTL_MS[input.purpose]).toISOString()
+  let tokenId: Id = 0
   await atomic(payload, async (req) => {
-    await payload.update({
-      collection: 'account-setup-tokens' as any, req, depth: 0, context: { stockHandled: true },
-      where: { and: [
-        { purpose: { equals: input.purpose } }, { customer: { equals: input.customerId } }, { order: { equals: input.orderId } },
-        { consumedAt: { exists: false } }, { revokedAt: { exists: false } },
-      ] } as any,
-      data: { revokedAt: new Date(now).toISOString() } as any,
-    })
-    await payload.create({
+    if (!input.keepExisting) {
+      await payload.update({
+        collection: 'account-setup-tokens' as any, req, depth: 0, context: { stockHandled: true },
+        where: { and: [
+          { purpose: { equals: input.purpose } }, { customer: { equals: input.customerId } }, { order: { equals: input.orderId } },
+          { consumedAt: { exists: false } }, { revokedAt: { exists: false } },
+        ] } as any,
+        data: { revokedAt: new Date(now).toISOString() } as any,
+      })
+    }
+    const row: any = await payload.create({
       collection: 'account-setup-tokens' as any, req, depth: 0,
       data: { tokenHash: hashSetupToken(input.purpose, token), purpose: input.purpose, customer: input.customerId, order: input.orderId, expiresAt } as any,
     })
+    tokenId = row.id
   })
-  return { token, expiresAt }
+  return { token, expiresAt, tokenId }
+}
+
+/** T33. Cancels one code by its row id (used when the email carrying it could not be sent). */
+export async function revokeSetupTokenById(payload: Payload, id: Id) {
+  await atomic(payload, (req) =>
+    payload.update({ collection: 'account-setup-tokens' as any, req, id, depth: 0, context: { stockHandled: true }, data: { revokedAt: new Date().toISOString() } as any }))
+}
+
+/** T33. After a replacement code was delivered: cancels the other unused codes of the same customer, order and purpose. */
+export async function revokeOtherSetupTokens(payload: Payload, where: { customerId: Id; orderId: Id; purpose: SetupPurpose; exceptId: Id }) {
+  await atomic(payload, (req) =>
+    payload.update({
+      collection: 'account-setup-tokens' as any, req, depth: 0, context: { stockHandled: true },
+      where: { and: [
+        { purpose: { equals: where.purpose } }, { customer: { equals: where.customerId } }, { order: { equals: where.orderId } },
+        { id: { not_equals: where.exceptId } }, { consumedAt: { exists: false } }, { revokedAt: { exists: false } },
+      ] } as any,
+      data: { revokedAt: new Date().toISOString() } as any,
+    }))
 }
 
 async function lookup(payload: Payload, req: any, purpose: SetupPurpose, token: string, expect: SetupExpectation, now: number) {
@@ -115,10 +140,27 @@ const sameEmail = (a: unknown, b: unknown) => {
   return x !== '' && x === String(b ?? '').trim().toLowerCase()
 }
 
-/** T25. Loads the customer and order a code is bound to and returns them only if the account may still be activated:
- *  the order is the paid, un-refunded, still-guest order the shopper opted in on, it belongs to this customer with the
- *  same email, and the customer is an order-made account that has not chosen a password. Anything else gives null.
- *  Pass `req` to read inside the caller's transaction; omit it for a plain read (the page). Changes nothing. */
+export type SetupProblem = 'missing' | 'order_not_linked' | 'email_mismatch' | 'no_opt_in' | 'not_paid' | 'refunded' | 'not_guest_order' | 'not_pending_account'
+
+/** The ONE rule for "may this order-made account still be activated?" (T25), pure so the staff pages (T33/T34) use the
+ *  very same rule instead of a copy: the order is the paid, un-refunded, still-guest order the shopper opted in on, it belongs
+ *  to this customer with the same email, and the customer is an order-made account that has not chosen a password.
+ *  Returns null when eligible, otherwise the first problem found. A paid order that was later cancelled still qualifies. */
+export function setupProblem(customer: any, order: any): SetupProblem | null {
+  if (!customer || !order) return 'missing'
+  if (!order.customer || String(idOf(order.customer)) !== String(customer.id)) return 'order_not_linked'
+  if (!sameEmail(order.customerEmail, customer.email)) return 'email_mismatch'
+  if (order.accountOptIn !== true || !order.accountOptInHandledAt) return 'no_opt_in'
+  if (order.status === 'refunded') return 'refunded'
+  if (!wasPaid(order)) return 'not_paid'
+  if (order.customerType !== 'guest') return 'not_guest_order'
+  if (customer.accountOrigin !== 'order_opt_in' || customer.passwordSet !== false || customer.setupCompletedAt) return 'not_pending_account'
+  return null
+}
+
+/** T25. Loads the customer and order a code is bound to and returns them only if the account may still be activated
+ *  (see setupProblem). Anything else gives null. Pass `req` to read inside the caller's transaction; omit it for a plain
+ *  read (the page). Changes nothing. */
 export async function loadSetupSubject(payload: Payload, req: any, grant: SetupGrant) {
   try {
     const opts = req ? { req } : {}
@@ -126,12 +168,7 @@ export async function loadSetupSubject(payload: Payload, req: any, grant: SetupG
     const order: any = await payload.findByID({ collection: 'orders', id: grant.orderId, depth: 0, ...opts } as any)
     if (!customer || !order) return null
     if (String(customer.id) !== String(grant.customerId) || String(order.id) !== String(grant.orderId)) return null
-    if (!order.customer || String(idOf(order.customer)) !== String(customer.id)) return null
-    if (!sameEmail(order.customerEmail, customer.email)) return null
-    if (order.accountOptIn !== true || !order.accountOptInHandledAt) return null
-    if (!wasPaid(order) || order.status === 'refunded') return null
-    if (order.customerType !== 'guest') return null
-    if (customer.accountOrigin !== 'order_opt_in' || customer.passwordSet !== false || customer.setupCompletedAt) return null
+    if (setupProblem(customer, order)) return null
     return { customer, order }
   } catch {
     return null

@@ -8,3 +8,4 @@ payment-proofs
 tsconfig.tsbuildinfo
 src/migrations/
 *.db.bak*
+*Zone.Identifier
