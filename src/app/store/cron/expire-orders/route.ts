@@ -3,7 +3,9 @@ import { getPayloadClient } from '@/lib/payload'
 import { expireStaleOrders } from '@/lib/orderFlow'
 import { stripeForOrder } from '@/lib/payments/server'
 import { purgeSetupTokens } from '@/lib/setupTokens'
-import { retryPendingReceipts } from '@/lib/order'
+import { runOutbox } from '@/lib/delivery'
+import { purgeOld } from '@/lib/notify/core'
+import { payloadNotify } from '@/lib/notify/payloadStore'
 
 export async function POST(request: Request) {
   const secret = process.env.CRON_SECRET
@@ -18,8 +20,10 @@ export async function POST(request: Request) {
   const result = await expireStaleOrders(payload, (order) => stripeForOrder(payload, order))
   // Housekeeping for account setup codes that ended over a week ago (hashes only). Never affects the order result.
   await purgeSetupTokens(payload).catch(() => undefined)
-  // R1B: retry paid orders whose receipt email is not confirmed sent (failed, interrupted, or never started). Never affects the expiry result.
-  const receipts = await retryPendingReceipts(payload).catch(() => ({ error: true }))
-  return Response.json({ ...result, receipts }, { status: result.failed ? 503 : 200, headers: { 'Cache-Control': 'no-store' } })
+  // T36: the email retry runner. Same secret, same schedule; call this endpoint every 1-2 minutes. Failures here never change the order result.
+  const outbox = await runOutbox(payload).catch(() => ({ error: true }))
+  // T38: 90-day retention for staff notifications.
+  const purged = await purgeOld(payloadNotify(payload)).catch(() => -1)
+  return Response.json({ ...result, outbox, notificationsPurged: purged }, { status: result.failed ? 503 : 200, headers: { 'Cache-Control': 'no-store' } })
 }
 export const GET = POST

@@ -2,6 +2,7 @@ import * as migration_20261212_185104_baseline from './20261212_185104_baseline'
 import * as migration_20261213_142213_b04_audit_lock_relations from './20261213_142213_b04_audit_lock_relations';
 import * as migration_20261215_024342_t26 from './20261215_024342_t26';
 import * as migration_20261216_172600_new from './20261216_172600_new';
+import * as migration_20261216_185841_email_notifications from './20261216_185841_email_notifications';
 
 export const migrations = [
   {
@@ -22,6 +23,11 @@ export const migrations = [
   {
     up: migration_20261216_172600_new.up,
     down: migration_20261216_172600_new.down,
-    name: '20261216_172600_new'
+    name: '20261216_172600_new',
+  },
+  {
+    up: migration_20261216_185841_email_notifications.up,
+    down: migration_20261216_185841_email_notifications.down,
+    name: '20261216_185841_email_notifications'
   },
 ];

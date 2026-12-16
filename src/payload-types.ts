@@ -75,6 +75,9 @@ export interface Config {
     subscribers: Subscriber;
     customers: Customer;
     'email-log': EmailLog;
+    'email-outbox': EmailOutbox;
+    'staff-notifications': StaffNotification;
+    'staff-notification-reads': StaffNotificationRead;
     'account-setup-tokens': AccountSetupToken;
     'payment-credentials': PaymentCredential;
     'payment-audit': PaymentAudit;
@@ -97,6 +100,9 @@ export interface Config {
     subscribers: SubscribersSelect<false> | SubscribersSelect<true>;
     customers: CustomersSelect<false> | CustomersSelect<true>;
     'email-log': EmailLogSelect<false> | EmailLogSelect<true>;
+    'email-outbox': EmailOutboxSelect<false> | EmailOutboxSelect<true>;
+    'staff-notifications': StaffNotificationsSelect<false> | StaffNotificationsSelect<true>;
+    'staff-notification-reads': StaffNotificationReadsSelect<false> | StaffNotificationReadsSelect<true>;
     'account-setup-tokens': AccountSetupTokensSelect<false> | AccountSetupTokensSelect<true>;
     'payment-credentials': PaymentCredentialsSelect<false> | PaymentCredentialsSelect<true>;
     'payment-audit': PaymentAuditSelect<false> | PaymentAuditSelect<true>;
@@ -622,6 +628,96 @@ export interface EmailLog {
   createdAt: string;
 }
 /**
+ * Emails waiting to go out, and what happened to each. "Accepted" means the mail provider took it, not that it reached the inbox.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "email-outbox".
+ */
+export interface EmailOutbox {
+  id: number;
+  /**
+   * One business event for one recipient. A repeat of the same event cannot create a second email.
+   */
+  idempotencyKey: string;
+  kind: string;
+  to: string;
+  /**
+   * Which order and event. No email body, token or link is stored.
+   */
+  ref?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  state: 'pending' | 'processing' | 'retry_scheduled' | 'accepted' | 'failed' | 'exhausted' | 'cancelled';
+  attempts?: number | null;
+  maxAttempts?: number | null;
+  ambiguousCount?: number | null;
+  /**
+   * An attempt ended without a clear answer, so a copy may already have been delivered.
+   */
+  possiblySent?: boolean | null;
+  nextAttemptAt: string;
+  lockToken?: string | null;
+  lockedUntil?: string | null;
+  lastAttemptAt?: string | null;
+  acceptedAt?: string | null;
+  lastFailure?: ('transient' | 'permanent' | 'ambiguous') | null;
+  /**
+   * Cleaned of keys, tokens and private links.
+   */
+  lastError?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Things that need staff attention. Marking one read only affects you.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "staff-notifications".
+ */
+export interface StaffNotification {
+  id: number;
+  type: 'upi_reference_submitted' | 'upi_proof_uploaded' | 'order_needs_review' | 'email_delivery_failed';
+  /**
+   * Stops the same event creating a second notification.
+   */
+  dedupeKey: string;
+  orderId?: number | null;
+  orderNumber?: string | null;
+  /**
+   * Tiny safe tags only. Never payment details, tokens or links.
+   */
+  meta?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "staff-notification-reads".
+ */
+export interface StaffNotificationRead {
+  id: number;
+  key: string;
+  userId: string;
+  notificationId: string;
+  readAt: string;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * Hashed one-time codes for setting a password. For checking only: the codes themselves are never stored.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -858,6 +954,18 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'email-log';
         value: number | EmailLog;
+      } | null)
+    | ({
+        relationTo: 'email-outbox';
+        value: number | EmailOutbox;
+      } | null)
+    | ({
+        relationTo: 'staff-notifications';
+        value: number | StaffNotification;
+      } | null)
+    | ({
+        relationTo: 'staff-notification-reads';
+        value: number | StaffNotificationRead;
       } | null)
     | ({
         relationTo: 'account-setup-tokens';
@@ -1191,6 +1299,55 @@ export interface EmailLogSelect<T extends boolean = true> {
   provider?: T;
   status?: T;
   error?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "email-outbox_select".
+ */
+export interface EmailOutboxSelect<T extends boolean = true> {
+  idempotencyKey?: T;
+  kind?: T;
+  to?: T;
+  ref?: T;
+  state?: T;
+  attempts?: T;
+  maxAttempts?: T;
+  ambiguousCount?: T;
+  possiblySent?: T;
+  nextAttemptAt?: T;
+  lockToken?: T;
+  lockedUntil?: T;
+  lastAttemptAt?: T;
+  acceptedAt?: T;
+  lastFailure?: T;
+  lastError?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "staff-notifications_select".
+ */
+export interface StaffNotificationsSelect<T extends boolean = true> {
+  type?: T;
+  dedupeKey?: T;
+  orderId?: T;
+  orderNumber?: T;
+  meta?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "staff-notification-reads_select".
+ */
+export interface StaffNotificationReadsSelect<T extends boolean = true> {
+  key?: T;
+  userId?: T;
+  notificationId?: T;
+  readAt?: T;
   updatedAt?: T;
   createdAt?: T;
 }

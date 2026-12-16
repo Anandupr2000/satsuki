@@ -17,5 +17,26 @@ export const EMAIL_DEFAULTS = {
     subject: 'Confirm your email for {brand}',
     body: 'Hi {name},\n\nPlease confirm your email address so we can keep your orders together:\n{verifyLink}\n\nThe link is valid for 3 days.\n\n{brand}',
   },
+  // T37. Customer order-status emails. Only sent for real, committed transitions of orders that are genuinely paid
+  // (for UPI: after staff confirmed the payment). No delivery dates, couriers or tracking details are ever invented:
+  // {shippingDetails} lists only what staff typed on the order, and is left out when empty.
+  orderStatus: {
+    shipped: {
+      subject: 'Your {brand} order {orderNumber} has been dispatched',
+      body: 'Hi {name},\n\nYour order {orderNumber} has been dispatched.\n\n{shippingDetails}Follow its progress here:\n{orderLink}\n\nWith thanks,\n{brand}',
+    },
+    delivered: {
+      subject: 'Your {brand} order {orderNumber} is marked as delivered',
+      body: 'Hi {name},\n\nYour order {orderNumber} is marked as delivered.\n\nIf anything is not right, just reply to this email and we will help.\n\nYou can see the order here:\n{orderLink}\n\nWith thanks,\n{brand}',
+    },
+    cancelled: {
+      subject: 'Your {brand} order {orderNumber} has been cancelled',
+      body: 'Hi {name},\n\nYour order {orderNumber} has been cancelled.\n\nIf you have questions about this, just reply to this email.\n\nYou can see the order here:\n{orderLink}\n\nWith thanks,\n{brand}',
+    },
+    refunded: {
+      subject: 'A refund has been recorded for your {brand} order {orderNumber}',
+      body: 'Hi {name},\n\nA refund has been recorded for your order {orderNumber}. How soon it shows in your account depends on your bank or card provider.\n\nYou can see the order here:\n{orderLink}\n\nWith thanks,\n{brand}',
+    },
+  },
 }
 export type EmailTemplates = typeof EMAIL_DEFAULTS

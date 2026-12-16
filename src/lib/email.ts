@@ -3,9 +3,11 @@ import { decryptSecret } from './crypto'
 import { EMAIL_DEFAULTS } from './emailTemplates'
 import { mergeDefaults } from './accountText'
 import { getSite } from './site'
+import { classify, type Failure } from './delivery/core'
 
 export type SendInput = { to: string; subject: string; text: string; html: string; kind: string }
-type Result = { ok: boolean; error?: string }
+// `failure` (T36) tells the outbox whether a retry is sensible. Existing callers ignore it.
+export type Result = { ok: boolean; error?: string; failure?: Failure }
 
 async function loadSettings(payload: any) {
   const raw: any = await payload.findGlobal({ slug: 'email-settings', depth: 0, context: { readSecrets: true } }).catch(() => ({}))
@@ -42,23 +44,23 @@ export async function sendEmail(payload: any, input: SendInput): Promise<Result>
 
   try {
     if (provider === 'none') {
-      res = { ok: false, error: 'Email is not set up yet (Email settings → Provider).' }
+      res = { ok: false, error: 'Email is not set up yet (Email settings → Provider).', failure: 'transient' }
     } else {
       const limit = Number(s.dailyLimit) > 0 ? Number(s.dailyLimit) : 400
       const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString()
       const sent = await payload.count({ collection: 'email-log', where: { and: [{ status: { equals: 'sent' } }, { createdAt: { greater_than: since } }] } })
       if (sent.totalDocs >= limit) {
-        res = { ok: false, error: `Daily send limit of ${limit} reached.` }
+        res = { ok: false, error: `Daily send limit of ${limit} reached.`, failure: 'transient' }
       } else if (provider === 'google') {
         res = await viaGoogle(s, input)
       } else if (provider === 'resend') {
         res = await viaResend(s, input)
       } else {
-        res = { ok: false, error: `Unknown provider "${provider}".` }
+        res = { ok: false, error: `Unknown provider "${provider}".`, failure: 'transient' }
       }
     }
   } catch (e) {
-    res = { ok: false, error: clean(e) }
+    res = { ok: false, error: clean(e), failure: classify(e as any) }
   }
 
   await record(payload, input, provider, res)
@@ -73,7 +75,7 @@ function fromHeader(s: any, fallback: string) {
 async function viaGoogle(s: any, input: SendInput): Promise<Result> {
   const user = s.googleUser || process.env.EMAIL_USER
   const pass = s.googleAppPassword ? decryptSecret(s.googleAppPassword) : process.env.EMAIL_APP_PASSWORD
-  if (!user || !pass) return { ok: false, error: 'Google account address or App Password is missing.' }
+  if (!user || !pass) return { ok: false, error: 'Google account address or App Password is missing.', failure: 'transient' }
   const transport = nodemailer.createTransport({
     host: process.env.EMAIL_SMTP_HOST || 'smtp.gmail.com',
     port: Number(process.env.EMAIL_SMTP_PORT || 465),
@@ -91,14 +93,14 @@ async function viaGoogle(s: any, input: SendInput): Promise<Result> {
     })
     return { ok: true }
   } catch (e) {
-    return { ok: false, error: clean(e) }
+    return { ok: false, error: clean(e), failure: classify(e as any) }
   }
 }
 
 async function viaResend(s: any, input: SendInput): Promise<Result> {
   const key = s.resendApiKey ? decryptSecret(s.resendApiKey) : process.env.RESEND_API_KEY
-  if (!key) return { ok: false, error: 'Resend API key is missing.' }
-  if (!s.senderEmail) return { ok: false, error: 'Sender email is missing (it must be on a domain verified in Resend).' }
+  if (!key) return { ok: false, error: 'Resend API key is missing.', failure: 'transient' }
+  if (!s.senderEmail) return { ok: false, error: 'Sender email is missing (it must be on a domain verified in Resend).', failure: 'transient' }
   const r = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
@@ -113,12 +115,12 @@ async function viaResend(s: any, input: SendInput): Promise<Result> {
   })
   if (r.ok) return { ok: true }
   const body = await r.text().catch(() => '')
-  return { ok: false, error: `Resend ${r.status}: ${body}`.slice(0, 300) }
+  return { ok: false, error: `Resend ${r.status}: ${body}`.slice(0, 300), failure: classify({ status: r.status }) }
 }
 
 // ---- Template rendering ----
 const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-const LINK_KEYS = ['trackingLink', 'createAccountLink', 'accountOrderLink', 'setupLink', 'resetLink', 'verifyLink']
+const LINK_KEYS = ['trackingLink', 'createAccountLink', 'accountOrderLink', 'setupLink', 'resetLink', 'verifyLink', 'orderLink']
 
 export function renderTemplate(tpl: string, vars: Record<string, string>, brand: { name: string; colour: string }) {
   // text version: plain substitution
@@ -136,14 +138,20 @@ export function renderTemplate(tpl: string, vars: Record<string, string>, brand:
   return { text, html: wrapped }
 }
 
-export async function sendTemplated(
-  payload: any,
-  opts: { to: string; kind: string; subject: string; body: string; vars: Record<string, string> },
-): Promise<Result> {
+/** Renders a template to a ready-to-send subject/text/html. Used at send time, so private links are never stored. */
+export async function buildTemplated(opts: { subject: string; body: string; vars: Record<string, string> }) {
   const site: any = await getSite()
   const vars = { brand: site.brandName, ...opts.vars }
   const brand = { name: site.brandName, colour: site.theme?.brand || '#774b30' }
   const subject = opts.subject.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? (vars as any)[k] : m))
   const { text, html } = renderTemplate(opts.body, vars, brand)
-  return sendEmail(payload, { to: opts.to, kind: opts.kind, subject, text, html })
+  return { subject, text, html }
+}
+
+export async function sendTemplated(
+  payload: any,
+  opts: { to: string; kind: string; subject: string; body: string; vars: Record<string, string> },
+): Promise<Result> {
+  const mail = await buildTemplated(opts)
+  return sendEmail(payload, { to: opts.to, kind: opts.kind, ...mail })
 }

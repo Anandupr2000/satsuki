@@ -3,6 +3,7 @@ import { isAdmin, isAdminUser, isStaff, isStaffUser, staffField } from '../lib/a
 import { restoreOrderStock, withStockLock } from '../lib/inventory'
 import { MANUAL_PAID, PAID_STATES, manualConfirmation } from '../lib/orderFlow'
 import { wasPaid } from '../lib/inventory'
+import { recordOrderEvents } from '../lib/orderNotify'
 
 // Moving an order into one of these puts its reserved stock back on the shelf, but only while the
 // payment was never confirmed. A paid order (gateway success or verified UPI) is never restocked
@@ -61,12 +62,7 @@ export const Orders: CollectionConfig = {
       async ({ doc, previousDoc, req }) => {
         if (doc?.paymentMethod === 'upi_qr' && !wasPaid(previousDoc || {}) && wasPaid(doc) && doc.confirmedVia === 'manual') {
           // Loaded on demand: lib/order reaches the Payload client, which imports this config.
-          // Detached on purpose: the email must not hold the staff save open, and this hook runs before that save commits.
-          // The helper waits (bounded) for the paid state to be visible. Anything it misses is retried by the receipt sweep.
-          const orderId = doc.id
-          void import('../lib/order')
-            .then((m) => m.afterOrderCreatedWhenVisible(req.payload, orderId))
-            .catch((e: unknown) => console.error(JSON.stringify({ scope: 'receipt', event: 'upi_hook_error', order: orderId, code: e instanceof Error ? e.name : 'unknown' })))
+          import('../lib/order').then((m) => m.afterOrderCreated(req.payload, doc)).catch((e: unknown) => console.error('UPI receipt failed', e instanceof Error ? e.message : e))
         }
         return doc
       },
@@ -77,6 +73,8 @@ export const Orders: CollectionConfig = {
         }
         return doc
       },
+      // T37/T38: record customer-email and staff-notification events for real status/flag changes (record only; see lib/orderNotify.ts).
+      recordOrderEvents,
     ],
   },
   fields: [

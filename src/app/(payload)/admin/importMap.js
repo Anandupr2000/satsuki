@@ -23,6 +23,7 @@ import { UnderlineFeatureClient as UnderlineFeatureClient_e70f5e05f09f93e00b997e
 import { BoldFeatureClient as BoldFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { ItalicFeatureClient as ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { ConfirmPaidDialog as ConfirmPaidDialog_36f2b97687f1a72ee499ce7ebaf3229d } from '../../../components/admin/ConfirmPaidDialog'
+import { NotificationCentre as NotificationCentre_6b0839dcded2e5aa23a9bbf20e0f174e } from '../../../components/admin/NotificationCentre'
 import { EmailTest as EmailTest_a30a65c5f2455ea25d8d209ec7da4449 } from '../../../components/admin/EmailTest'
 import { PlaceholderNote as PlaceholderNote_0952a473eb4371098fef66860346fcf9 } from '../../../components/admin/PlaceholderNote'
 import { PaymentPanel as PaymentPanel_9dfb989d6c3ab29e9b018f5e9f0fa9a0 } from '../../../components/admin/PaymentPanel'
@@ -59,6 +60,7 @@ export const importMap = {
   "@payloadcms/richtext-lexical/client#BoldFeatureClient": BoldFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "@payloadcms/richtext-lexical/client#ItalicFeatureClient": ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "/components/admin/ConfirmPaidDialog#ConfirmPaidDialog": ConfirmPaidDialog_36f2b97687f1a72ee499ce7ebaf3229d,
+  "/components/admin/NotificationCentre#NotificationCentre": NotificationCentre_6b0839dcded2e5aa23a9bbf20e0f174e,
   "/components/admin/EmailTest#EmailTest": EmailTest_a30a65c5f2455ea25d8d209ec7da4449,
   "/components/admin/PlaceholderNote#PlaceholderNote": PlaceholderNote_0952a473eb4371098fef66860346fcf9,
   "/components/admin/PaymentPanel#PaymentPanel": PaymentPanel_9dfb989d6c3ab29e9b018f5e9f0fa9a0,

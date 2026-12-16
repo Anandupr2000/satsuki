@@ -15,6 +15,8 @@ import { SiteSettings } from './globals/SiteSettings'
 
 import { Customers } from './collections/Customers'
 import { EmailLog } from './collections/EmailLog'
+import { EmailOutbox } from './collections/EmailOutbox'
+import { StaffNotifications, StaffNotificationReads } from './collections/StaffNotifications'
 import { SetupTokens } from './collections/SetupTokens'
 import { PaymentCredentials } from './collections/PaymentCredentials'
 import { PaymentAudit } from './collections/PaymentAudit'
@@ -52,7 +54,7 @@ export default buildConfig({
       },
     theme: 'all'
   },
-  collections: secureCollections([Users, Media, Products, Orders, Subscribers, Customers, EmailLog, SetupTokens, PaymentCredentials, PaymentAudit, PaymentProofs, StaffTokens, StaffSessions, AuthThrottle, AuditLog]),
+  collections: secureCollections([Users, Media, Products, Orders, Subscribers, Customers, EmailLog, EmailOutbox, StaffNotifications, StaffNotificationReads, SetupTokens, PaymentCredentials, PaymentAudit, PaymentProofs, StaffTokens, StaffSessions, AuthThrottle, AuditLog]),
   globals: secureGlobals([SiteSettings, HomePage, EmailSettings, AccountSettings, PaymentSettings]),
   // B04B: the durable audit store is installed once Payload is up, so mandatory auditing stops failing closed.
   onInit: async (payload) => { await installAuditStore(payload) },
