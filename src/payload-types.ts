@@ -1966,9 +1966,9 @@ export interface PaymentSetting {
    */
   paymentsEnabled?: boolean | null;
   /**
-   * Only one online gateway is active. The store never switches gateway by itself.
+   * Only one ONLINE gateway is active, and the store never switches by itself. Direct UPI QR is not an online gateway: it is enabled under Methods and works whichever choice is made here. A gateway also needs its credentials saved before shoppers can use it.
    */
-  activeOnlineProvider?: ('stripe' | 'razorpay') | null;
+  activeOnlineProvider?: ('none' | 'stripe' | 'razorpay') | null;
   /**
    * Migration switch. Save your Stripe credentials below (or run npm run payments:import-env), then untick this. After that, environment keys are never used for new checkouts.
    */

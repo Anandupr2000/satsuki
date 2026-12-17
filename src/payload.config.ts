@@ -50,7 +50,8 @@ export default buildConfig({
           dashboard: { Component : '/components/admin/Dashboard#Dashboard' },
           // T34: read-only list of order-made accounts waiting for a password (server checks customers.read).
           pendingAccounts: { Component: '/components/admin/PendingAccounts#PendingAccounts', path: '/pending-accounts' },
-        }
+        },
+        afterNavLinks:['/components/admin/NavScrollKeeper#NavScrollKeeper']
       },
     theme: 'all'
   },

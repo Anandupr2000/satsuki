@@ -29,6 +29,7 @@ import { EmailTest as EmailTest_a30a65c5f2455ea25d8d209ec7da4449 } from '../../.
 import { PlaceholderNote as PlaceholderNote_0952a473eb4371098fef66860346fcf9 } from '../../../components/admin/PlaceholderNote'
 import { PaymentPanel as PaymentPanel_9dfb989d6c3ab29e9b018f5e9f0fa9a0 } from '../../../components/admin/PaymentPanel'
 import { MethodOrderField as MethodOrderField_5949632ea7407c86c5bf85447c2e5f55 } from '../../../components/admin/MethodOrderField'
+import { NavScrollKeeper as NavScrollKeeper_18e46f90b3df1a196e21912016cbdaa5 } from '../../../components/admin/NavScrollKeeper'
 import { SessionWatcher as SessionWatcher_4ef136b840138dba6837ed3cef787e0c } from '../../../components/admin/SessionWatcher'
 import { Dashboard as Dashboard_16b88e9b8c48e393fa86591406efd08f } from '../../../components/admin/Dashboard'
 import { PendingAccounts as PendingAccounts_bc0218c6f0b62112caa30b32b6d753cf } from '../../../components/admin/PendingAccounts'
@@ -67,6 +68,7 @@ export const importMap = {
   "/components/admin/PlaceholderNote#PlaceholderNote": PlaceholderNote_0952a473eb4371098fef66860346fcf9,
   "/components/admin/PaymentPanel#PaymentPanel": PaymentPanel_9dfb989d6c3ab29e9b018f5e9f0fa9a0,
   "/components/admin/MethodOrderField#MethodOrderField": MethodOrderField_5949632ea7407c86c5bf85447c2e5f55,
+  "/components/admin/NavScrollKeeper#NavScrollKeeper": NavScrollKeeper_18e46f90b3df1a196e21912016cbdaa5,
   "/components/admin/SessionWatcher#SessionWatcher": SessionWatcher_4ef136b840138dba6837ed3cef787e0c,
   "/components/admin/Dashboard#Dashboard": Dashboard_16b88e9b8c48e393fa86591406efd08f,
   "/components/admin/PendingAccounts#PendingAccounts": PendingAccounts_bc0218c6f0b62112caa30b32b6d753cf,

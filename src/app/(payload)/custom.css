@@ -292,3 +292,14 @@ h1, .doc-header__title { font-family: var(--font-heading); font-weight: var(--fo
 .nav .nav__link { box-sizing: border-box; width: 100%; max-width: 100%; min-width: 0; white-space: normal; overflow-wrap: anywhere; word-break: normal; line-height: 1.5; }
 .nav .nav__link::before { flex: 0 0 var(--nav-icon-size); align-self: flex-start; margin-top: 2px; }
 .nav .nav__link-indicator { flex-shrink: 0; }
+
+/* ADMIN TAB BAR: WRAP INSTEAD OF SCROLLING SIDEWAYS
+   Payload puts every tab in one non-wrapping row inside a horizontal scroller. With many tabs (Account and order tracking has
+   13) the last ones sit off-screen, and a tab you scroll to and click can jump out of view again when the content changes.
+   Letting the tabs wrap onto extra rows keeps all of them visible and clickable, with no scrollbar. */
+
+/* .tabs-field__tabs-wrap { overflow-x: visible; overflow-y: visible; } */
+/* .tabs-field__tabs { display: flex; flex-wrap: wrap; min-width: 0; row-gap: 4px; } */
+.tabs-field__tabs-wrap { scrollbar-width: none; }
+.tabs-field__tabs .tabs-field__tab-button { flex: 0 0 auto; }
+ 
