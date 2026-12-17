@@ -653,7 +653,7 @@ export interface EmailOutbox {
     | number
     | boolean
     | null;
-  state: 'pending' | 'processing' | 'retry_scheduled' | 'accepted' | 'failed' | 'exhausted' | 'cancelled';
+  state: 'pending' | 'processing' | 'retry_scheduled' | 'on_hold' | 'accepted' | 'failed' | 'exhausted' | 'cancelled';
   attempts?: number | null;
   maxAttempts?: number | null;
   ambiguousCount?: number | null;
@@ -666,7 +666,17 @@ export interface EmailOutbox {
   lockedUntil?: string | null;
   lastAttemptAt?: string | null;
   acceptedAt?: string | null;
-  lastFailure?: ('transient' | 'permanent' | 'ambiguous') | null;
+  lastFailure?: ('transient' | 'permanent' | 'ambiguous' | 'config') | null;
+  /**
+   * On hold because email setup is wrong. Sent automatically once fixed; gives up after 7 days.
+   */
+  heldSince?: string | null;
+  /**
+   * Staff resends (limit 3).
+   */
+  manualResends?: number | null;
+  lastResendBy?: string | null;
+  lastResendAt?: string | null;
   /**
    * Cleaned of keys, tokens and private links.
    */
@@ -689,6 +699,28 @@ export interface StaffNotification {
   dedupeKey: string;
   orderId?: number | null;
   orderNumber?: string | null;
+  /**
+   * How many events this row stands for (events of a grouped type inside the window are merged).
+   */
+  count?: number | null;
+  groupKey?: string | null;
+  /**
+   * Set when someone marks it read. The next event then starts a fresh row.
+   */
+  closed?: boolean | null;
+  lastEventAt?: string | null;
+  /**
+   * Keys of recent events already counted, so a replay is not counted twice.
+   */
+  seen?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   /**
    * Tiny safe tags only. Never payment details, tokens or links.
    */
@@ -1322,6 +1354,10 @@ export interface EmailOutboxSelect<T extends boolean = true> {
   lastAttemptAt?: T;
   acceptedAt?: T;
   lastFailure?: T;
+  heldSince?: T;
+  manualResends?: T;
+  lastResendBy?: T;
+  lastResendAt?: T;
   lastError?: T;
   updatedAt?: T;
   createdAt?: T;
@@ -1335,6 +1371,11 @@ export interface StaffNotificationsSelect<T extends boolean = true> {
   dedupeKey?: T;
   orderId?: T;
   orderNumber?: T;
+  count?: T;
+  groupKey?: T;
+  closed?: T;
+  lastEventAt?: T;
+  seen?: T;
   meta?: T;
   updatedAt?: T;
   createdAt?: T;
