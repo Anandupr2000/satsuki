@@ -4,6 +4,8 @@
 export type Mode = 'test' | 'live'
 export type MethodId = 'upi_qr' | 'stripe' | 'razorpay'
 export type Provider = 'stripe' | 'razorpay'
+/** The online gateway choice. `none` = no online gateway; Direct UPI QR is a separate method and does not depend on this. */
+export type ActiveGateway = Provider | 'none'
 export const MODES: Mode[] = ['test', 'live']
 export const METHOD_IDS: MethodId[] = ['upi_qr', 'stripe', 'razorpay']
 
@@ -58,7 +60,7 @@ export type Settings = {
   /** Shopper-facing order, set by dragging rows in the CMS. Always contains every method exactly once. */
   methodOrder: MethodId[]
   paymentsEnabled: boolean
-  activeOnlineProvider: Provider
+  activeOnlineProvider: ActiveGateway
   legacyEnvCheckout: boolean
   unavailable: typeof PAYMENT_DEFAULTS.unavailable
   checkoutText: typeof PAYMENT_DEFAULTS.checkoutText
@@ -107,7 +109,7 @@ export function normalizeSettings(raw: any): Settings {
   return {
     methodOrder: normalizeOrder(raw?.methodOrder),
     paymentsEnabled: bool(raw?.paymentsEnabled, D.paymentsEnabled),
-    activeOnlineProvider: raw?.activeOnlineProvider === 'razorpay' ? 'razorpay' : 'stripe',
+    activeOnlineProvider: raw?.activeOnlineProvider === 'razorpay' ? 'razorpay' : raw?.activeOnlineProvider === 'none' ? 'none' : 'stripe',
     legacyEnvCheckout: bool(raw?.legacyEnvCheckout, D.legacyEnvCheckout),
     unavailable: {
       heading: str(raw?.unavailableHeading, D.unavailable.heading),
@@ -208,6 +210,13 @@ export function computeAvailability(s: Settings, legacy: LegacyStripe): Availabi
 
 export function sortedMethodIds(s: Settings): MethodId[] {
   return [...s.methodOrder]
+}
+
+/** What staff should see at a glance: the methods a shopper can really use at checkout right now (not the saved choice). */
+export function summarizeCheckout(a: Availability): { labels: string[]; state: 'live' | 'off' | 'none' } {
+  if (!a.master) return { labels: [], state: 'off' }
+  const labels = a.checkoutMethods.map((id) => CAPABILITIES[id].label)
+  return { labels, state: labels.length ? 'live' : 'none' }
 }
 
 // ---------- public (shopper-facing) view ----------

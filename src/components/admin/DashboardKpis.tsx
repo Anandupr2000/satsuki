@@ -1,4 +1,6 @@
 import type { Payload, User } from 'payload'
+import { summarizeCheckout } from '@/lib/payments/model'
+import { loadState } from '@/lib/payments/server'
 
 type Props = { payload: Payload; user?: User | null }
 
@@ -18,14 +20,16 @@ export async function DashboardKpis({ payload, user }: Props) {
     return n + (variants ? variants.reduce((s: number, v: any) => s + (v.stock || 0), 0) : p.stock || 0)
   }, 0)
   const qr = media?.docs.filter((m: any) => /qr/i.test(`${m.filename} ${m.alt}`)).length ?? 0
-  const on = !!pay?.paymentsEnabled
+  // The methods shoppers can really use (ready AND shown), not the saved gateway choice. Only read for staff who can read payment settings.
+  const state = pay ? await safe(() => loadState(payload), null) : null
+  const summary = state ? summarizeCheckout(state.availability) : null
 
   return (
     <section className="sat-kpis" aria-label="Key metrics">
       <Card label="Published products" value={products?.totalDocs ?? '–'} hint={stock != null ? `${stock} in stock` : ''} />
       <Card label="Media library" value={media?.totalDocs ?? '–'} hint={media ? `${media.totalDocs - qr} photos · ${qr} QR` : ''} />
       <Card label="Pending orders" value={pending?.totalDocs ?? '–'} hint="Awaiting dispatch" />
-      <Card label="Payment gateway" value={pay ? (pay.activeOnlineProvider || 'UPI QR') : '–'} text hint={pay ? (on ? 'Active' : 'Off') : ''} tone={pay ? (on ? 'ok' : 'warn') : undefined} />
+      <Card label="Live payment methods" value={summary ? (summary.state === 'live' ? summary.labels.join(' · ') : summary.state === 'off' ? 'Payments off' : 'None live') : '–'} text hint={summary ? (summary.state === 'live' ? 'Active' : summary.state === 'off' ? 'Off' : 'Check settings') : ''} tone={summary ? (summary.state === 'live' ? 'ok' : 'warn') : undefined} />
     </section>
   )
 }

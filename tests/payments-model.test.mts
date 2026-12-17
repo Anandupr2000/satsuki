@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   PAYMENT_DEFAULTS, buildPublicView, computeAvailability, isAllowedQrMime, isValidUpiId, normalizeSettings,
-  normalizeOrder, safeUrl, sessionIdMode, sortedMethodIds, stripeKeyMode, unavailableContent, validateCredentialFormat,
+  normalizeOrder, safeUrl, summarizeCheckout, sessionIdMode, sortedMethodIds, stripeKeyMode, unavailableContent, validateCredentialFormat,
 } from '../src/lib/payments/model.ts'
 
 const ref = { revisionId: 1, secretSet: true, webhookSet: true, publicSet: true }
@@ -166,4 +166,34 @@ test('screenshots: real image content only; proof mode defaults', async () => {
   assert.equal(normalizeSettings({}).upi.proofMode, 'optional')
   assert.equal(normalizeSettings({ upi: { proofMode: 'required' } }).upi.proofMode, 'required')
   assert.equal(normalizeSettings({ upi: { proofMode: 'bogus' } }).upi.proofMode, 'optional')
+})
+
+// ---- the "active online gateway" choice and the dashboard summary ----
+const upiOn = { upi: { enabled: true, displayEnabled: true, payeeName: 'Satsuki', upiId: 'satsuki@okaxis' } }
+
+test('gateway choice "none" is kept; anything else unknown still falls back to Stripe', () => {
+  assert.equal(normalizeSettings({ activeOnlineProvider: 'none' }).activeOnlineProvider, 'none')
+  assert.equal(normalizeSettings({ activeOnlineProvider: 'razorpay' }).activeOnlineProvider, 'razorpay')
+  assert.equal(normalizeSettings({ activeOnlineProvider: 'bogus' }).activeOnlineProvider, 'stripe')
+})
+
+test('with no online gateway, Direct UPI QR is the only live method and neither gateway is offered', () => {
+  const a = computeAvailability(normalizeSettings({ activeOnlineProvider: 'none', legacyEnvCheckout: false, ...upiOn }), NO_LEGACY)
+  assert.deepEqual(a.checkoutMethods, ['upi_qr'])
+  assert.equal(a.methods.stripe.ready, false); assert.equal(a.methods.razorpay.ready, false)
+  assert.equal(a.methods.upi_qr.ready, true)
+  assert.deepEqual(summarizeCheckout(a), { labels: ['Direct UPI QR'], state: 'live' })
+})
+
+test('the summary reports what checkout can really use, not the saved choice', () => {
+  // Stripe is the saved gateway but has no credentials: it is NOT reported as live.
+  const noCreds = computeAvailability(normalizeSettings({ activeOnlineProvider: 'stripe', legacyEnvCheckout: false, ...upiOn }), NO_LEGACY)
+  assert.deepEqual(summarizeCheckout(noCreds).labels, ['Direct UPI QR'])
+  // Nothing configured at all.
+  assert.deepEqual(summarizeCheckout(computeAvailability(normalizeSettings({ legacyEnvCheckout: false }), NO_LEGACY)), { labels: [], state: 'none' })
+  // Stripe configured and active, UPI also live: both, in the shoppers' order.
+  const both = computeAvailability(ready({ activeOnlineProvider: 'stripe', ...upiOn }), NO_LEGACY)
+  assert.deepEqual(summarizeCheckout(both).labels, ['Direct UPI QR', 'Stripe'])
+  // Master switch off wins over everything.
+  assert.deepEqual(summarizeCheckout(computeAvailability(ready({ paymentsEnabled: false, ...upiOn }), NO_LEGACY)), { labels: [], state: 'off' })
 })

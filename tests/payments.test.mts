@@ -110,6 +110,18 @@ test('validation: wrong prefix, razorpay active, bad UPI/contact URL, incomplete
   await save({ activeOnlineProvider: 'stripe', contactButtonUrl: '/contact', upi: { payeeName: 'Satsuki', upiId: 'satsuki@okaxis' } })
 })
 
+test('gateway "none" saves through the admin hook and leaves Direct UPI QR as the only live method', async () => {
+  const before: any = await settings()
+  await save({ activeOnlineProvider: 'none', paymentsEnabled: true, upi: { enabled: true, displayEnabled: true, payeeName: 'Satsuki', upiId: 'satsuki@okaxis' } })
+  const state = await server.loadState(p as any)
+  assert.equal(state!.settings.activeOnlineProvider, 'none')
+  assert.equal(state!.availability.methods.stripe.ready, false)
+  assert.equal(state!.availability.methods.razorpay.ready, false)
+  assert.deepEqual(state!.availability.checkoutMethods, ['upi_qr'])
+  // put back what the following tests expect
+  await save({ activeOnlineProvider: before.activeOnlineProvider, paymentsEnabled: before.paymentsEnabled, upi: { enabled: Boolean(before.upi?.enabled), displayEnabled: Boolean(before.upi?.displayEnabled) } })
+})
+
 test('razorpay credentials: encrypted, masked, config only', async () => {
   const rk = 'rzp_test_' + rnd(), rs = rnd(), rw = rnd()
   await save({ razorpay: { mode: 'test', test: { publicKey: rk, secretKey: rs, webhookSecret: rw } } })
