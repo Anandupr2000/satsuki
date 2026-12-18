@@ -1,3 +1,4 @@
+import { InviteStaffLink as InviteStaffLink_8e34bba77608c90d3b1bae0ed4160f9a } from '../../../components/admin/InviteStaffLink'
 import { ColourField as ColourField_71b502d4c50d4d8c5092e0457b2c49b3 } from '../../../components/admin/ColourField'
 import { RscEntryLexicalCell as RscEntryLexicalCell_44fe37237e0ebf4470c9990d8cb7b07e } from '@payloadcms/richtext-lexical/rsc'
 import { RscEntryLexicalField as RscEntryLexicalField_44fe37237e0ebf4470c9990d8cb7b07e } from '@payloadcms/richtext-lexical/rsc'
@@ -32,11 +33,16 @@ import { MethodOrderField as MethodOrderField_5949632ea7407c86c5bf85447c2e5f55 }
 import { NavScrollKeeper as NavScrollKeeper_18e46f90b3df1a196e21912016cbdaa5 } from '../../../components/admin/NavScrollKeeper'
 import { SessionWatcher as SessionWatcher_4ef136b840138dba6837ed3cef787e0c } from '../../../components/admin/SessionWatcher'
 import { Dashboard as Dashboard_16b88e9b8c48e393fa86591406efd08f } from '../../../components/admin/Dashboard'
+import { RoleEditor as RoleEditor_5b3f8f3cfdcd0ae40f4ed39b61686e8d } from '../../../components/admin/RoleEditor'
+import { StaffInvite as StaffInvite_e24c1b93abdebd9d2f2d3af94205e2c9 } from '../../../components/admin/StaffInvite'
+import { MyApprovals as MyApprovals_af98bd8832bdb95958ec2c4ada005117 } from '../../../components/admin/MyApprovals'
+import { MyPermissions as MyPermissions_6b49e6317053106bc03b272da030e989 } from '../../../components/admin/MyPermissions'
 import { PendingAccounts as PendingAccounts_bc0218c6f0b62112caa30b32b6d753cf } from '../../../components/admin/PendingAccounts'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 
 /** @type import('payload').ImportMap */
 export const importMap = {
+  "/components/admin/InviteStaffLink#InviteStaffLink": InviteStaffLink_8e34bba77608c90d3b1bae0ed4160f9a,
   "/components/admin/ColourField#ColourField": ColourField_71b502d4c50d4d8c5092e0457b2c49b3,
   "@payloadcms/richtext-lexical/rsc#RscEntryLexicalCell": RscEntryLexicalCell_44fe37237e0ebf4470c9990d8cb7b07e,
   "@payloadcms/richtext-lexical/rsc#RscEntryLexicalField": RscEntryLexicalField_44fe37237e0ebf4470c9990d8cb7b07e,
@@ -71,6 +77,10 @@ export const importMap = {
   "/components/admin/NavScrollKeeper#NavScrollKeeper": NavScrollKeeper_18e46f90b3df1a196e21912016cbdaa5,
   "/components/admin/SessionWatcher#SessionWatcher": SessionWatcher_4ef136b840138dba6837ed3cef787e0c,
   "/components/admin/Dashboard#Dashboard": Dashboard_16b88e9b8c48e393fa86591406efd08f,
+  "/components/admin/RoleEditor#RoleEditor": RoleEditor_5b3f8f3cfdcd0ae40f4ed39b61686e8d,
+  "/components/admin/StaffInvite#StaffInvite": StaffInvite_e24c1b93abdebd9d2f2d3af94205e2c9,
+  "/components/admin/MyApprovals#MyApprovals": MyApprovals_af98bd8832bdb95958ec2c4ada005117,
+  "/components/admin/MyPermissions#MyPermissions": MyPermissions_6b49e6317053106bc03b272da030e989,
   "/components/admin/PendingAccounts#PendingAccounts": PendingAccounts_bc0218c6f0b62112caa30b32b6d753cf,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1
 }

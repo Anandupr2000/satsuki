@@ -6,7 +6,7 @@
 import { can } from '../rbac/engine'
 import { staffIdentity } from '../rbac/identity'
 
-export type NotificationType = 'upi_reference_submitted' | 'upi_proof_uploaded' | 'order_needs_review' | 'email_delivery_failed'
+export type NotificationType = 'upi_reference_submitted' | 'upi_proof_uploaded' | 'order_needs_review' | 'email_delivery_failed' | 'approval_requested' | 'system_error'
 // Flood control (approved): each type is either INDIVIDUAL (one row per event; each needs its own action) or GROUPED
 // (events of the same group inside `windowMs` raise the count of one open row instead of adding rows).
 // UPI items stay individual, so their short-window need is met by the summary line (`summaryAbove`) instead of merging.
@@ -19,6 +19,10 @@ export const TYPES: Record<NotificationType, { label: string; permission: string
   upi_proof_uploaded: { label: 'UPI proof uploaded', permission: 'payments.read', grouped: false, summaryAbove: UPI_SUMMARY_ABOVE },
   order_needs_review: { label: 'Order needs review', permission: 'orders.read', grouped: true },
   email_delivery_failed: { label: 'Email not delivered', permission: 'orders.read', grouped: true },
+  // B08: reuses this centre. Visible to whoever holds staff.manage (Super Admins by default); the server still decides who may act.
+  approval_requested: { label: 'Approval needed', permission: 'staff.manage', grouped: false },
+  // OBS-01: a critical error or a stuck error-report delivery. Super Admins only; carries a category tag, never details.
+  system_error: { label: 'System error', permission: 'staff.manage', grouped: true },
 }
 /** Why a customer email gave up. One provider problem should be one notification, not one per order. */
 export type EmailCause = 'setup' | 'provider' | 'unclear' | 'recipient'
@@ -33,6 +37,8 @@ const TEXT: Record<string, { one: [string, string]; many: (n: number) => [string
   upi_reference_submitted: { one: ['UPI reference submitted', 'A shopper submitted a UPI reference. Open the order and check it against the bank statement. A reference alone does not confirm payment.'], many: (n) => [`${n} UPI references submitted`, 'Open each order and check it against the bank statement. A reference alone does not confirm payment.'] },
   upi_proof_uploaded: { one: ['UPI payment proof uploaded', 'A shopper uploaded payment proof. Review it on the order. A screenshot alone does not confirm payment.'], many: (n) => [`${n} payment proofs uploaded`, 'Review each on its order. A screenshot alone does not confirm payment.'] },
   order_needs_review: { one: ['Order needs review', 'An order is flagged for staff review. Open it to see why.'], many: (n) => [`${n} orders need review`, 'Orders are flagged for staff review. Filter the order list by "needs review".'] },
+  system_error: { one: ['A critical error was recorded', 'Open Errors in the admin for details. This notice never shows the error text.'], many: (n) => [`${n} critical error notices`, 'Open Errors in the admin for details.'] },
+  approval_requested: { one: ['Approval needed', 'A staff member asked to change their sign-in email address. Another Super Administrator must review it in My Approvals.'], many: (n) => [`${n} approvals need review`, 'Staff requests are waiting in My Approvals.'] },
   'email_delivery_failed:recipient': { one: ['An email could not be delivered', 'The mail provider rejected a customer email (for example a wrong address). Check the email outbox.'], many: (n) => [`${n} emails could not be delivered`, 'The mail provider rejected these emails. Check the email outbox.'] },
   'email_delivery_failed:setup': { one: ['Emails are not going out', 'Email is not set up or the provider rejected the settings. Fix Email settings: held emails send by themselves within about 15 minutes (they wait up to 7 days).'], many: (n) => [`Emails are not going out (${n} affected)`, 'Email is not set up or the provider rejected the settings. Fix Email settings: held emails send by themselves within about 15 minutes (they wait up to 7 days).'] },
   'email_delivery_failed:provider': { one: ['An email could not be delivered', 'The mail provider kept failing after retries. Check the email outbox.'], many: (n) => [`The mail provider is failing (${n} emails affected)`, 'These emails kept failing after retries. Check the provider status and the email outbox.'] },

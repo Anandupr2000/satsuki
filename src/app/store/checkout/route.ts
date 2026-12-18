@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import Stripe from 'stripe'
+import { withCapture } from '@/lib/obs/route'
 import { getPayloadClient } from '@/lib/payload'
 import { getCustomer } from '@/lib/customer'
 import { mergeLines, releaseOrderStock, reserveAndCreateOrder } from '@/lib/inventory'
@@ -12,7 +13,7 @@ import { stripeForOrder } from '@/lib/payments/server'
 import { validateDetails } from '@/lib/upi'
 import { createUpiOrder } from '@/lib/upiOrder'
 
-export async function POST(req: Request) {
+async function handle(req: Request) {
   const body = (await req.json().catch(() => ({}))) as { items?: { id: number; variantId?: string; quantity: number }[]; createAccount?: unknown; method?: unknown; details?: unknown }
   const payload = await getPayloadClient()
   // PAY-01 gate: master switch, readiness and the chosen method are checked FIRST, before any order, stock hold or provider call.
@@ -142,3 +143,5 @@ export async function POST(req: Request) {
   }
   return res
 }
+// OBS-01: unexpected failures and 5xx answers are recorded (redacted, non-blocking); expected 4xx are not.
+export const POST = withCapture('checkout', handle, 'checkout')

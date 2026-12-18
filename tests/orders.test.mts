@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { signedIn } from './helpers/roleConfig.mts'
 import { after, test } from 'node:test'
 import { randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync, readFileSync } from 'node:fs'
@@ -46,7 +47,7 @@ const staff = await p.create({
   collection: 'users', context: { staffService: true, generatedSecret: true },
   data: { email: 'finance@example.org', password: randomUUID(), role: 'finance' },
 })
-const finance = { ...staff, collection: 'users' } as const
+const finance = signedIn({ ...staff, collection: 'users' } as const)
 await p.updateGlobal({
   slug: 'email-settings',
   data: { provider: 'resend', senderEmail: 'store@example.org' },

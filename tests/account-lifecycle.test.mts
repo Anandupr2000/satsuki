@@ -1,6 +1,7 @@
 // Group C: T29 edge cases + T32 complete account lifecycle, across Stripe, UPI, the emailed link and the browser form.
 // Run: node --import tsx --test tests/account-lifecycle.test.mts
 // Throw-away SQLite, fake Stripe signatures, a fake mail provider. No network, no real data.
+import { signedIn } from './helpers/roleConfig.mts'
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
@@ -83,7 +84,7 @@ async function resetSubmit(email: string, password: string): Promise<Out> {
     throw e
   }
 }
-const mkStaff = async () => ({ ...(await p.create({ collection: 'users', context: { staffService: true, generatedSecret: true }, data: { email: `admin-${rnd()}@example.org`, password: 'Tq7#vLm9-Xe2!f' + rnd(), role: 'admin' } as any })), collection: 'users' as const })
+const mkStaff = async () => signedIn({ ...(await p.create({ collection: 'users', context: { staffService: true, generatedSecret: true }, data: { email: `admin-${rnd()}@example.org`, password: 'Tq7#vLm9-Xe2!f' + rnd(), role: 'admin' } as any })), collection: 'users' as const })
 
 // ============ T32 lifecycle 1: Stripe, then the BROWSER path, then email verification ============
 test('T32 Stripe + browser form: opt in, pay, choose a password on the thank-you page, log in, verify later', async () => {

@@ -62,7 +62,17 @@ export const Orders: CollectionConfig = {
       async ({ doc, previousDoc, req }) => {
         if (doc?.paymentMethod === 'upi_qr' && !wasPaid(previousDoc || {}) && wasPaid(doc) && doc.confirmedVia === 'manual') {
           // Loaded on demand: lib/order reaches the Payload client, which imports this config.
-          import('../lib/order').then((m) => m.afterOrderCreated(req.payload, doc)).catch((e: unknown) => console.error('UPI receipt failed', e instanceof Error ? e.message : e))
+          // This hook runs BEFORE the surrounding transaction commits. On PostgreSQL (read committed) the receipt code reads
+          // through another connection and can still see the order as unpaid ('not_paid'), so retry briefly until the
+          // commit is visible. SQLite happened to hide this. The periodic receipt sweep remains the safety net.
+          import('../lib/order')
+            .then(async (m) => {
+              for (const wait of [0, 150, 300, 600, 1200, 2500]) {
+                if (wait) await new Promise((r) => setTimeout(r, wait))
+                if ((await m.afterOrderCreated(req.payload, doc)) !== 'not_paid') return
+              }
+            })
+            .catch((e: unknown) => console.error('UPI receipt failed', e instanceof Error ? e.message : e))
         }
         return doc
       },

@@ -1,3 +1,4 @@
+import { can as allowed } from '../../lib/rbac/engine'
 import { DashboardKpis } from './DashboardKpis'
 
 const ORDER = ['Administration', 'Content', 'Collections', 'Payments', 'Shoppers']
@@ -21,6 +22,8 @@ export async function Dashboard(props: any) {
   }
   // T34: shortcut to the read-only pending-accounts list, for staff who may view customers.
   if (!perms || can(perms.collections?.customers?.read)) push('Shoppers', { label: 'Pending accounts', href: `${admin}/pending-accounts` })
+  if (allowed(user, 'roles.read')) push('Administration', { label: 'Role editor', href: `${admin}/roles` })
+  if (allowed(user, 'permissions.viewOwn')) push('Administration', { label: 'My permissions', href: `${admin}/my-permissions` })
   for (const g of payload.config.globals) {
     if (g.admin?.hidden === true || !g.admin?.group) continue
     if (perms && !can(perms.globals?.[g.slug]?.read)) continue

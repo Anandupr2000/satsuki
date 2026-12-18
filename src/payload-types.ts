@@ -71,6 +71,7 @@ export interface Config {
     users: User;
     media: Media;
     products: Product;
+    'product-collections': ProductCollection;
     orders: Order;
     subscribers: Subscriber;
     customers: Customer;
@@ -86,6 +87,10 @@ export interface Config {
     'staff-sessions': StaffSession;
     'auth-throttle': AuthThrottle;
     'audit-log': AuditLog;
+    'role-config-versions': RoleConfigVersion;
+    'role-config-drafts': RoleConfigDraft;
+    'staff-approvals': StaffApproval;
+    'error-events': ErrorEvent;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -96,6 +101,7 @@ export interface Config {
     users: UsersSelect<false> | UsersSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     products: ProductsSelect<false> | ProductsSelect<true>;
+    'product-collections': ProductCollectionsSelect<false> | ProductCollectionsSelect<true>;
     orders: OrdersSelect<false> | OrdersSelect<true>;
     subscribers: SubscribersSelect<false> | SubscribersSelect<true>;
     customers: CustomersSelect<false> | CustomersSelect<true>;
@@ -111,6 +117,10 @@ export interface Config {
     'staff-sessions': StaffSessionsSelect<false> | StaffSessionsSelect<true>;
     'auth-throttle': AuthThrottleSelect<false> | AuthThrottleSelect<true>;
     'audit-log': AuditLogSelect<false> | AuditLogSelect<true>;
+    'role-config-versions': RoleConfigVersionsSelect<false> | RoleConfigVersionsSelect<true>;
+    'role-config-drafts': RoleConfigDraftsSelect<false> | RoleConfigDraftsSelect<true>;
+    'staff-approvals': StaffApprovalsSelect<false> | StaffApprovalsSelect<true>;
+    'error-events': ErrorEventsSelect<false> | ErrorEventsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -126,6 +136,8 @@ export interface Config {
     'email-settings': EmailSetting;
     'account-settings': AccountSetting;
     'payment-settings': PaymentSetting;
+    'storage-settings': StorageSetting;
+    'observability-settings': ObservabilitySetting;
   };
   globalsSelect: {
     'site-settings': SiteSettingsSelect<false> | SiteSettingsSelect<true>;
@@ -133,6 +145,8 @@ export interface Config {
     'email-settings': EmailSettingsSelect<false> | EmailSettingsSelect<true>;
     'account-settings': AccountSettingsSelect<false> | AccountSettingsSelect<true>;
     'payment-settings': PaymentSettingsSelect<false> | PaymentSettingsSelect<true>;
+    'storage-settings': StorageSettingsSelect<false> | StorageSettingsSelect<true>;
+    'observability-settings': ObservabilitySettingsSelect<false> | ObservabilitySettingsSelect<true>;
   };
   locale: null;
   widgets: {
@@ -247,6 +261,8 @@ export interface User {
 export interface Media {
   id: number;
   alt: string;
+  prefix?: string | null;
+  _objectKey?: string | null;
   updatedAt: string;
   createdAt: string;
   url?: string | null;
@@ -285,6 +301,10 @@ export interface Product {
   id: number;
   title: string;
   slug?: string | null;
+  /**
+   * A product can be in several collections.
+   */
+  collections?: (number | ProductCollection)[] | null;
   status?: ('draft' | 'published') | null;
   /**
    * e.g. Dusty Rose
@@ -359,6 +379,41 @@ export interface Product {
         id?: string | null;
       }[]
     | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Groups of products shown on the shop. A product can be in several collections (choose them on the product).
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "product-collections".
+ */
+export interface ProductCollection {
+  id: number;
+  title: string;
+  /**
+   * Used in the address /collections/<slug>. Made from the title if left empty.
+   */
+  slug?: string | null;
+  status?: ('draft' | 'published' | 'archived') | null;
+  /**
+   * Shown under the collection name on its page and in the collections list.
+   */
+  intro?: string | null;
+  /**
+   * Used on the collections list and at the top of the collection page.
+   */
+  image?: (number | null) | Media;
+  /**
+   * Lower numbers come first in the collections list.
+   */
+  order?: number | null;
+  featuredOnHome?: boolean | null;
+  /**
+   * Lower numbers come first.
+   */
+  homeOrder?: number | null;
+  homeLimit?: number | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -549,6 +604,8 @@ export interface Order {
 export interface PaymentProof {
   id: number;
   orderNumber?: string | null;
+  prefix?: string | null;
+  _objectKey?: string | null;
   updatedAt: string;
   createdAt: string;
   url?: string | null;
@@ -692,7 +749,13 @@ export interface EmailOutbox {
  */
 export interface StaffNotification {
   id: number;
-  type: 'upi_reference_submitted' | 'upi_proof_uploaded' | 'order_needs_review' | 'email_delivery_failed';
+  type:
+    | 'upi_reference_submitted'
+    | 'upi_proof_uploaded'
+    | 'order_needs_review'
+    | 'email_delivery_failed'
+    | 'approval_requested'
+    | 'system_error';
   /**
    * Stops the same event creating a second notification.
    */
@@ -836,7 +899,7 @@ export interface PaymentAudit {
 export interface StaffToken {
   id: number;
   tokenHash: string;
-  purpose: 'staff_invite' | 'staff_reset';
+  purpose: 'staff_invite' | 'staff_reset' | 'staff_email_verify';
   user: number | User;
   expiresAt: string;
   consumedAt?: string | null;
@@ -857,6 +920,7 @@ export interface StaffSession {
   lastActivityAt: string;
   revokedAt?: string | null;
   permissionVersion?: number | null;
+  roleConfigVersion?: number | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -877,7 +941,8 @@ export interface AuthThrottle {
     | 'cust-forgot-email'
     | 'cust-forgot-ip'
     | 'cust-register-ip'
-    | 'cust-setup-ip';
+    | 'cust-setup-ip'
+    | 'client-error-ip';
   count: number;
   windowStart?: string | null;
   cooldownUntil?: string | null;
@@ -937,6 +1002,163 @@ export interface AuditLog {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "role-config-versions".
+ */
+export interface RoleConfigVersion {
+  id: number;
+  key: string;
+  role: string;
+  version: number;
+  previousGrants:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  grants:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  operation: string;
+  restoredFromVersion?: number | null;
+  reason: string;
+  actorId: string;
+  actorName?: string | null;
+  at: string;
+  auditEventId: string;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "role-config-drafts".
+ */
+export interface RoleConfigDraft {
+  id: number;
+  key: string;
+  role: string;
+  baseVersion: number;
+  revision: number;
+  grants?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  discarded?: boolean | null;
+  actorId: string;
+  at: string;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Requests that need another Super Administrator. Use My Approvals to review them.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "staff-approvals".
+ */
+export interface StaffApproval {
+  id: number;
+  workflow: 'staff_email_change';
+  status: 'pending' | 'approved' | 'rejected' | 'cancelled' | 'expired' | 'completed' | 'failed';
+  subject: number | User;
+  requester: number | User;
+  reviewer?: (number | null) | User;
+  oldEmail?: string | null;
+  newEmail?: string | null;
+  reason?: string | null;
+  reviewNote?: string | null;
+  /**
+   * The request must be reviewed before this time.
+   */
+  expiresAt: string;
+  reviewedAt?: string | null;
+  /**
+   * After approval the new address must be verified before this time (24 hours).
+   */
+  verifyExpiresAt?: string | null;
+  completedAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Failures captured across the site (redacted). Super Administrator only. A copy goes to the configured Google Sheet.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "error-events".
+ */
+export interface ErrorEvent {
+  id: number;
+  fingerprint: string;
+  category:
+    | 'checkout'
+    | 'payment'
+    | 'upi'
+    | 'auth'
+    | 'order'
+    | 'email'
+    | 'inventory'
+    | 'cms_admin'
+    | 'api_server'
+    | 'frontend'
+    | 'system';
+  severity: 'critical' | 'error' | 'warning' | 'info';
+  module: string;
+  operation?: string | null;
+  environment?: string | null;
+  message: string;
+  stack?: string | null;
+  entityRef?: string | null;
+  firstSeenAt: string;
+  lastSeenAt: string;
+  occurrences: number;
+  lastEventId?: string | null;
+  lastCorrelationId?: string | null;
+  /**
+   * Bounded sample of the last occurrences (time and event id).
+   */
+  recent?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  status: 'open' | 'acknowledged' | 'resolved';
+  statusBy?: string | null;
+  resolvedAt?: string | null;
+  alertedAt?: string | null;
+  sheetState: 'pending' | 'processing' | 'sent' | 'dead' | 'skipped';
+  sheetAttempts?: number | null;
+  sheetNextAttemptAt?: string | null;
+  sheetLockToken?: string | null;
+  sheetLockedUntil?: string | null;
+  sheetLastSentAt?: string | null;
+  sheetLastError?: string | null;
+  overviewRow?: number | null;
+  categoryRow?: number | null;
+  /**
+   * The status last written to the sheet.
+   */
+  statusSynced?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -970,6 +1192,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'products';
         value: number | Product;
+      } | null)
+    | ({
+        relationTo: 'product-collections';
+        value: number | ProductCollection;
       } | null)
     | ({
         relationTo: 'orders';
@@ -1030,6 +1256,22 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'audit-log';
         value: number | AuditLog;
+      } | null)
+    | ({
+        relationTo: 'role-config-versions';
+        value: number | RoleConfigVersion;
+      } | null)
+    | ({
+        relationTo: 'role-config-drafts';
+        value: number | RoleConfigDraft;
+      } | null)
+    | ({
+        relationTo: 'staff-approvals';
+        value: number | StaffApproval;
+      } | null)
+    | ({
+        relationTo: 'error-events';
+        value: number | ErrorEvent;
       } | null);
   globalSlug?: string | null;
   user:
@@ -1133,6 +1375,8 @@ export interface UsersSelect<T extends boolean = true> {
  */
 export interface MediaSelect<T extends boolean = true> {
   alt?: T;
+  prefix?: T;
+  _objectKey?: T;
   updatedAt?: T;
   createdAt?: T;
   url?: T;
@@ -1176,6 +1420,7 @@ export interface MediaSelect<T extends boolean = true> {
 export interface ProductsSelect<T extends boolean = true> {
   title?: T;
   slug?: T;
+  collections?: T;
   status?: T;
   colour?: T;
   tagline?: T;
@@ -1200,6 +1445,23 @@ export interface ProductsSelect<T extends boolean = true> {
         value?: T;
         id?: T;
       };
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "product-collections_select".
+ */
+export interface ProductCollectionsSelect<T extends boolean = true> {
+  title?: T;
+  slug?: T;
+  status?: T;
+  intro?: T;
+  image?: T;
+  order?: T;
+  featuredOnHome?: T;
+  homeOrder?: T;
+  homeLimit?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -1450,6 +1712,8 @@ export interface PaymentAuditSelect<T extends boolean = true> {
  */
 export interface PaymentProofsSelect<T extends boolean = true> {
   orderNumber?: T;
+  prefix?: T;
+  _objectKey?: T;
   updatedAt?: T;
   createdAt?: T;
   url?: T;
@@ -1487,6 +1751,7 @@ export interface StaffSessionsSelect<T extends boolean = true> {
   lastActivityAt?: T;
   revokedAt?: T;
   permissionVersion?: T;
+  roleConfigVersion?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -1529,6 +1794,100 @@ export interface AuditLogSelect<T extends boolean = true> {
   after?: T;
   ip?: T;
   userAgent?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "role-config-versions_select".
+ */
+export interface RoleConfigVersionsSelect<T extends boolean = true> {
+  key?: T;
+  role?: T;
+  version?: T;
+  previousGrants?: T;
+  grants?: T;
+  operation?: T;
+  restoredFromVersion?: T;
+  reason?: T;
+  actorId?: T;
+  actorName?: T;
+  at?: T;
+  auditEventId?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "role-config-drafts_select".
+ */
+export interface RoleConfigDraftsSelect<T extends boolean = true> {
+  key?: T;
+  role?: T;
+  baseVersion?: T;
+  revision?: T;
+  grants?: T;
+  discarded?: T;
+  actorId?: T;
+  at?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "staff-approvals_select".
+ */
+export interface StaffApprovalsSelect<T extends boolean = true> {
+  workflow?: T;
+  status?: T;
+  subject?: T;
+  requester?: T;
+  reviewer?: T;
+  oldEmail?: T;
+  newEmail?: T;
+  reason?: T;
+  reviewNote?: T;
+  expiresAt?: T;
+  reviewedAt?: T;
+  verifyExpiresAt?: T;
+  completedAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "error-events_select".
+ */
+export interface ErrorEventsSelect<T extends boolean = true> {
+  fingerprint?: T;
+  category?: T;
+  severity?: T;
+  module?: T;
+  operation?: T;
+  environment?: T;
+  message?: T;
+  stack?: T;
+  entityRef?: T;
+  firstSeenAt?: T;
+  lastSeenAt?: T;
+  occurrences?: T;
+  lastEventId?: T;
+  lastCorrelationId?: T;
+  recent?: T;
+  status?: T;
+  statusBy?: T;
+  resolvedAt?: T;
+  alertedAt?: T;
+  sheetState?: T;
+  sheetAttempts?: T;
+  sheetNextAttemptAt?: T;
+  sheetLockToken?: T;
+  sheetLockedUntil?: T;
+  sheetLastSentAt?: T;
+  sheetLastError?: T;
+  overviewRow?: T;
+  categoryRow?: T;
+  statusSynced?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -2193,6 +2552,85 @@ export interface PaymentSetting {
   createdAt?: string | null;
 }
 /**
+ * Where uploaded files (product images, media, payment screenshots) are kept. Super Administrator only.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "storage-settings".
+ */
+export interface StorageSetting {
+  id: number;
+  /**
+   * Changing this affects NEW uploads at once. Files already stored stay readable from where they are.
+   */
+  provider?: ('auto' | 'local' | 's3') | null;
+  /**
+   * R2: https://<account-id>.r2.cloudflarestorage.com (no bucket name).
+   */
+  endpoint?: string | null;
+  /**
+   * R2 uses "auto".
+   */
+  region?: string | null;
+  /**
+   * Product images and other public media.
+   */
+  bucketMedia?: string | null;
+  /**
+   * Private. Leave empty to use the media bucket. Keep this bucket private.
+   */
+  bucketProofs?: string | null;
+  /**
+   * Write-only. Leave blank to keep the saved one.
+   */
+  accessKeyId?: string | null;
+  /**
+   * Write-only. Leave blank to keep the saved one.
+   */
+  secretAccessKey?: string | null;
+  /**
+   * Shows whether a value is saved. The value itself is never shown.
+   */
+  accessKeyIdSet?: boolean | null;
+  /**
+   * Shows whether a value is saved. The value itself is never shown.
+   */
+  secretAccessKeySet?: boolean | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * Failures are always stored in the database. Optionally a copy is sent to one Google Sheet for easy viewing. Super Administrator only.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "observability-settings".
+ */
+export interface ObservabilitySetting {
+  id: number;
+  enabled?: boolean | null;
+  /**
+   * Open the sheet, copy its address from the browser. Share the sheet (Editor) with the service-account email shown below; you may also share it with your own sending email account as Viewer.
+   */
+  sheetUrl?: string | null;
+  spreadsheetId?: string | null;
+  /**
+   * Write-only. Paste the JSON key file contents. Leave blank to keep the saved key.
+   */
+  serviceAccountKey?: string | null;
+  /**
+   * Shows whether a key is saved. The key itself is never shown.
+   */
+  keySet?: boolean | null;
+  serviceAccountEmail?: string | null;
+  lastDeliveryAt?: string | null;
+  lastDeliveryError?: string | null;
+  lastAttemptAt?: string | null;
+  failuresSinceOk?: number | null;
+  firstFailureAt?: string | null;
+  lastAlertAt?: string | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "site-settings_select".
  */
@@ -2664,6 +3102,45 @@ export interface PaymentSettingsSelect<T extends boolean = true> {
         payHoldMinutes?: T;
         verifyHoldHours?: T;
       };
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "storage-settings_select".
+ */
+export interface StorageSettingsSelect<T extends boolean = true> {
+  provider?: T;
+  endpoint?: T;
+  region?: T;
+  bucketMedia?: T;
+  bucketProofs?: T;
+  accessKeyId?: T;
+  secretAccessKey?: T;
+  accessKeyIdSet?: T;
+  secretAccessKeySet?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "observability-settings_select".
+ */
+export interface ObservabilitySettingsSelect<T extends boolean = true> {
+  enabled?: T;
+  sheetUrl?: T;
+  spreadsheetId?: T;
+  serviceAccountKey?: T;
+  keySet?: T;
+  serviceAccountEmail?: T;
+  lastDeliveryAt?: T;
+  lastDeliveryError?: T;
+  lastAttemptAt?: T;
+  failuresSinceOk?: T;
+  firstFailureAt?: T;
+  lastAlertAt?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

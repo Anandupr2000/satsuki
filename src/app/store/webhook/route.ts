@@ -1,12 +1,13 @@
 import { NextResponse } from 'next/server'
 import type Stripe from 'stripe'
+import { withCapture } from '@/lib/obs/route'
 import { getPayloadClient } from '@/lib/payload'
 import { releaseOrderStock } from '@/lib/inventory'
 import { confirmPayment, findOrderForSession } from '@/lib/orderFlow'
 import { afterOrderCreated } from '@/lib/order'
 import { orderScopeAllows, verifyStripeWebhook } from '@/lib/payments/server'
 
-export async function POST(req: Request) {
+async function handle(req: Request) {
   const sig = req.headers.get('stripe-signature')
   const raw = await req.text()
   const payload = await getPayloadClient()
@@ -62,3 +63,6 @@ export async function POST(req: Request) {
 
   return NextResponse.json({ received: true })
 }
+
+// OBS-01: unexpected failures and 5xx answers are recorded (redacted, non-blocking); expected 4xx are not.
+export const POST = withCapture('stripe-webhook', handle, 'payment')

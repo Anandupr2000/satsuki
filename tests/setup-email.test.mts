@@ -1,10 +1,11 @@
 // T26: the one-time "choose your password" link in the order-received email.
 // Run: node --import tsx --test tests/setup-email.test.mts
 // Throw-away SQLite, fake Stripe signatures, a fake mail provider. No network, no real data.
+import { signedIn } from './helpers/roleConfig.mts'
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { DatabaseSync } from 'node:sqlite'
+import { makeDbContains } from './helpers/dbContains.mts'
 import Stripe from 'stripe'
 
 const rnd = () => randomUUID().replace(/-/g, '').slice(0, 20)
@@ -57,16 +58,7 @@ const waitFor = async (cond: () => boolean, ms = 4000) => { const end = Date.now
 const mkCustomer = (e: string, extra: Record<string, any> = {}) =>
   p.create({ collection: 'customers', data: { email: e, password: 'Tq7#vLm9-Xe2!' + rnd(), emailVerified: false, ...extra } as any })
 
-const dbPath = process.env.DATABASE_URI!.replace(/^file:/, '')
-function dbContains(text: string) {
-  const db = new DatabaseSync(dbPath, { readOnly: true })
-  try {
-    for (const t of db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all() as any[]) {
-      if (JSON.stringify(db.prepare(`SELECT * FROM "${t.name}"`).all(), (_k, v) => (typeof v === 'bigint' ? String(v) : v)).includes(text)) return true
-    }
-    return false
-  } finally { db.close() }
-}
+const dbContains = makeDbContains(p)
 
 // ---------------- eligible customer ----------------
 test('T26 an opted-in, paid order gets one setup link; only its hash is stored, bound to this customer and order, 24 hours', async () => {
@@ -86,7 +78,7 @@ test('T26 an opted-in, paid order gets one setup link; only its hash is stored, 
   assert.equal(String(typeof row.order === 'object' ? row.order.id : row.order), String(o.id))
   const life = new Date(row.expiresAt).getTime() - before
   assert.ok(life > 23.9 * 3600_000 && life <= 24 * 3600_000 + 60_000, 'configured 24 hour expiry')
-  assert.equal(dbContains(raw!), false, 'the raw code is in no table (tokens, email log, orders, customers…)') // …never the code
+  assert.equal(await dbContains(raw!), false, 'the raw code is in no table (tokens, email log, orders, customers…)') // …never the code
   // The account is untouched by issuing: still closed and unverified, and nobody was signed in.
   assert.deepEqual([c.emailVerified, c.passwordSet, c.accountOrigin], [false, false, 'order_opt_in'])
   await assert.rejects(p.login({ collection: 'customers', data: { email: buyer, password: raw! } }))
@@ -270,7 +262,7 @@ test('T26 Stripe: a failed or expired session never issues a code', async () => 
 })
 
 // ---------------- UPI manual confirmation ----------------
-const mkStaff = async (role: string) => ({ ...(await p.create({ collection: 'users', context: { staffService: true, generatedSecret: true }, data: { email: `${role}-${rnd()}@example.org`, password: 'Tq7#vLm9-Xe2!f' + rnd(), role } as any })), collection: 'users' as const })
+const mkStaff = async (role: string) => signedIn({ ...(await p.create({ collection: 'users', context: { staffService: true, generatedSecret: true }, data: { email: `${role}-${rnd()}@example.org`, password: 'Tq7#vLm9-Xe2!f' + rnd(), role } as any })), collection: 'users' as const })
 const upiOrder = async (buyer: string, wantsAccount: boolean) => {
   const f = await h.product(10)
   const d = { name: 'Asha K', email: buyer, phone: '+919876543210', line1: '12 Lake Rd', line2: '', city: 'Kochi', state: 'Kerala', postalCode: '682001' }
@@ -302,7 +294,7 @@ test('T26 UPI: reference and screenshot never issue a code; staff confirmation d
   assert.deepEqual([c.emailVerified, c.passwordSet], [false, false])
   const mine = await rows(o.id)
   assert.equal(mine.length, 1); assert.equal(mine[0].tokenHash, hashSetupToken('email_setup', raw!))
-  assert.equal(dbContains(raw!), false)
+  assert.equal(await dbContains(raw!), false)
 
   // Further saves of an already confirmed order (status moves, repeated "Paid") send nothing more.
   await p.update({ collection: 'orders', id: o.id, data: { status: 'paid' } as any, user: staff, overrideAccess: false })
@@ -338,7 +330,7 @@ test('T26 no raw code reached any log line, any stored row or any API-readable r
   const logs = printed.join('\n')
   for (const r of raws) {
     assert.ok(!logs.includes(r), 'never printed')
-    assert.equal(dbContains(r), false, 'never stored')
+    assert.equal(await dbContains(r), false, 'never stored')
   }
   const log = (await p.find({ collection: 'email-log', limit: 500, depth: 0 })).docs
   for (const r of raws) assert.ok(!JSON.stringify(log).includes(r), 'not in the email log')

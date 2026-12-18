@@ -1,0 +1,43 @@
+# B04C: Render blueprint (draft; nothing is deployed from here without the owner's approval).
+# Secrets are declared with `sync: false`: Render asks for them in the dashboard; they are never stored in git.
+services:
+  - type: web
+    name: satsuki
+    runtime: node
+    plan: starter                       # owner decision: paid plan
+    region: singapore                   # owner decision: keep close to the Neon region
+    buildCommand: npm ci && npm run build
+    # Migrations run as the OWNER role before the new version starts; the app itself connects as satsuki_app (docs/b04c/db-roles.sql).
+    preDeployCommand: DATABASE_URI="$MIGRATION_DATABASE_URI" npx payload migrate
+    startCommand: npm run start
+    healthCheckPath: /store/health
+    autoDeploy: false
+    envVars:
+      - { key: NODE_ENV, value: production }
+      - { key: NEXT_PUBLIC_SITE_URL, sync: false }          # https://your-domain
+      - { key: DATABASE_URI, sync: false }                  # Neon, role satsuki_app (pooled URL is fine for the app)
+      - { key: MIGRATION_DATABASE_URI, sync: false }        # Neon, owner role, DIRECT (non-pooled) URL
+      - { key: DB_POOL_MAX, value: "5" }
+      - { key: PAYLOAD_SECRET, sync: false }
+      - { key: ORDER_LINK_SECRET, sync: false }
+      - { key: ENCRYPTION_KEY, sync: false }                # 64 hex characters
+      - { key: CRON_SECRET, sync: false }
+      - { key: STRIPE_SECRET_KEY, sync: false }
+      - { key: STRIPE_WEBHOOK_SECRET, sync: false }
+      - { key: R2_ENDPOINT, sync: false }
+      - { key: R2_ACCESS_KEY_ID, sync: false }
+      - { key: R2_SECRET_ACCESS_KEY, sync: false }
+      - { key: R2_BUCKET, sync: false }
+      - { key: R2_BUCKET_PROOFS, sync: false }
+
+  # Scheduler: every minute. One call does order expiry, the email outbox, the receipt safety net, setup-code purge and
+  # notification retention. Safe to overlap or repeat (database-level claims); Render marks the run failed when the
+  # app answers non-2xx, which is the "scheduler is failing" signal in the dashboard.
+  - type: cron
+    name: satsuki-scheduler
+    runtime: docker
+    dockerfilePath: ./render-cron.Dockerfile
+    schedule: "* * * * *"
+    envVars:
+      - { key: APP_URL, sync: false }                       # same as NEXT_PUBLIC_SITE_URL
+      - { key: CRON_SECRET, sync: false }                   # same value as the web service

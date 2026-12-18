@@ -1,5 +1,6 @@
 // T35: customer account security hardening (logout sessions, closed REST auth endpoints, rate limits, staff access).
 // Run: node --import tsx --test tests/customer-security.test.mts
+import { signedIn } from './helpers/roleConfig.mts'
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
@@ -21,7 +22,7 @@ after(async () => { globalThis.fetch = originalFetch; await h.stop() })
 
 const pw = () => 'Tq7#vLm9-Xe2!' + rnd()
 const mkCustomer = (extra: Record<string, any> = {}) => p.create({ collection: 'customers', data: { email: `t35-${rnd()}@example.org`, password: pw(), ...extra } as any }) as Promise<any>
-const mkStaff = async (role: string) => ({ ...(await p.create({ collection: 'users', context: { staffService: true, generatedSecret: true }, data: { email: `staff-${rnd()}@example.org`, password: 'Tq7#vLm9-Xe2!f' + rnd(), role } as any })), collection: 'users' as const })
+const mkStaff = async (role: string) => signedIn({ ...(await p.create({ collection: 'users', context: { staffService: true, generatedSecret: true }, data: { email: `staff-${rnd()}@example.org`, password: 'Tq7#vLm9-Xe2!f' + rnd(), role } as any })), collection: 'users' as const })
 
 test('T35 1 logout ends the session on the server: a copied token stops working, other devices stay signed in', async () => {
   const c = await mkCustomer()

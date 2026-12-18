@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import type Stripe from 'stripe'
 import type { Payload } from 'payload'
-import { atomic, releaseOrderStock, retakeStock, wasPaid, withStockLock } from './inventory'
+import { atomic, lockRows, releaseOrderStock, retakeStock, wasPaid, withStockLock } from './inventory'
 export { PAID_STATES } from './inventory'
 
 type Session = Stripe.Checkout.Session
@@ -73,6 +73,12 @@ export { MANUAL_PAID } from './manualConfirmRule'
  */
 export async function manualConfirmation(payload: Payload, order: any, req: any) {
   const notes: string[] = []
+  // B04C: two staff confirming at once must not both take stock again. Lock the order, then trust its current state.
+  if (req?.transactionID != null) {
+    await lockRows(payload, req, 'orders', [order.id])
+    const fresh: any = await payload.findByID({ collection: 'orders', id: order.id, depth: 0, req }).catch(() => null)
+    if (fresh) order = { ...order, stockReserved: fresh.stockReserved }
+  }
   let reserved = Boolean(order.stockReserved)
   if (!reserved) {
     reserved = await withStockLock(() => retakeStock(payload, order, req))

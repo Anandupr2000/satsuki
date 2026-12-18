@@ -29,6 +29,7 @@ export const Products: CollectionConfig = {
   fields: [
     { name: 'title', type: 'text', required: true },
     { name: 'slug', type: 'text', unique: true, index: true, admin: { position: 'sidebar' } },
+    { name: 'collections', label: 'Collections', type: 'relationship', relationTo: 'product-collections', hasMany: true, index: true, admin: { position: 'sidebar', description: 'A product can be in several collections.' } },
     {
       name: 'status',
       type: 'select',

@@ -1,5 +1,6 @@
 // T34: read-only pending-accounts list for staff.
 // Run: node --import tsx --test tests/pending-accounts.test.mts
+import { signedIn } from './helpers/roleConfig.mts'
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
@@ -22,7 +23,7 @@ await p.updateGlobal({ slug: 'email-settings', data: { provider: 'resend', sende
 let n = 0
 const email = (tag = 'p') => `t34${tag}${++n}-${rnd()}@example.org`
 const { hold } = await h.product(500)
-const mkStaff = async (role: string) => ({ ...(await p.create({ collection: 'users', context: { staffService: true, generatedSecret: true }, data: { email: `staff-${rnd()}@example.org`, password: 'Tq7#vLm9-Xe2!f' + rnd(), role } as any })), collection: 'users' as const })
+const mkStaff = async (role: string) => signedIn({ ...(await p.create({ collection: 'users', context: { staffService: true, generatedSecret: true }, data: { email: `staff-${rnd()}@example.org`, password: 'Tq7#vLm9-Xe2!f' + rnd(), role } as any })), collection: 'users' as const })
 const sa = await mkStaff('superAdmin'), sm = await mkStaff('storeManager'), om = await mkStaff('orderManager'), cm = await mkStaff('contentManager')
 
 async function pendingViaCheckout(name = 'Pending Person') {

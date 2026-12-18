@@ -4,6 +4,11 @@ import * as migration_20261215_024342_t26 from './20261215_024342_t26';
 import * as migration_20261216_172600_new from './20261216_172600_new';
 import * as migration_20261216_185841_email_notifications from './20261216_185841_email_notifications';
 import * as migration_20261216_204948_email_notifications_flood from './20261216_204948_email_notifications_flood';
+import * as migration_20261217_172219_perm_mngr_migrate from './20261217_172219_perm_mngr_migrate';
+import * as migration_20261217_205503_storage_settings from './20261217_205503_storage_settings';
+import * as migration_20261217_235905_staff_approvals from './20261217_235905_staff_approvals';
+import * as migration_20261218_003715_obs_error_events from './20261218_003715_obs_error_events';
+import * as migration_20261218_011859_product_collections from './20261218_011859_product_collections';
 
 export const migrations = [
   {
@@ -34,6 +39,31 @@ export const migrations = [
   {
     up: migration_20261216_204948_email_notifications_flood.up,
     down: migration_20261216_204948_email_notifications_flood.down,
-    name: '20261216_204948_email_notifications_flood'
+    name: '20261216_204948_email_notifications_flood',
+  },
+  {
+    up: migration_20261217_172219_perm_mngr_migrate.up,
+    down: migration_20261217_172219_perm_mngr_migrate.down,
+    name: '20261217_172219_perm_mngr_migrate',
+  },
+  {
+    up: migration_20261217_205503_storage_settings.up,
+    down: migration_20261217_205503_storage_settings.down,
+    name: '20261217_205503_storage_settings',
+  },
+  {
+    up: migration_20261217_235905_staff_approvals.up,
+    down: migration_20261217_235905_staff_approvals.down,
+    name: '20261217_235905_staff_approvals',
+  },
+  {
+    up: migration_20261218_003715_obs_error_events.up,
+    down: migration_20261218_003715_obs_error_events.down,
+    name: '20261218_003715_obs_error_events',
+  },
+  {
+    up: migration_20261218_011859_product_collections.up,
+    down: migration_20261218_011859_product_collections.down,
+    name: '20261218_011859_product_collections'
   },
 ];

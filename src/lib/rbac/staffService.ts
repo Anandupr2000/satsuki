@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import type { Payload } from 'payload'
-import { atomic } from '../inventory'
+import { atomic, lockRows } from '../inventory'
 import { hashSetupToken } from '../orderToken'
 import { recordAudit, requireReason, tryAudit } from './audit'
 import { alertSuperAdmins, defaultDeliver, type Deliver } from './alerts'
@@ -49,6 +49,10 @@ const isActiveComplete = (u: any) => u.status !== 'inactive' && u.onboardingStat
 
 /** Active, onboarded Super Admins other than `exceptId`. A change that would leave zero is refused. */
 async function otherActiveSuperAdmins(payload: Payload, req: any, exceptId: Id): Promise<number> {
+  // B04C: "at least one active Super Admin" is a check-then-change across several rows. Lock every Super Admin row first
+  // (in id order), so two simultaneous demotions/deactivations serialise in the database and the second sees the first.
+  const supers = await payload.find({ collection: 'users', req, overrideAccess: true, depth: 0, pagination: false, select: { id: true } as any, where: { or: [{ role: { equals: 'superAdmin' } }, { role: { equals: 'admin' } }] } as any })
+  await lockRows(payload, req, 'users', supers.docs.map((d: any) => d.id))
   const r = await payload.count({
     collection: 'users', req, overrideAccess: true,
     where: { and: [

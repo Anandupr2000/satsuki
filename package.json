@@ -16,26 +16,31 @@
     "test:notifications": "node --import tsx --test tests/email-delivery.test.mts tests/order-notifications.test.mts tests/staff-notifications.test.mts",
     "test:orders": "node --import tsx --test tests/orders.test.mts",
     "test:payments": "node --import tsx --test tests/payments-model.test.mts tests/payments.test.mts",
-    "test:rbac": "node --import tsx --test tests/rbac-engine.test.mts tests/rbac-identity.test.mts tests/rbac-staff.test.mts tests/rbac-audit.test.mts tests/rbac-audit-foundation.test.mts tests/rbac-audit-policy.test.mts tests/rbac-audit-store.test.mts tests/db-concurrency.test.mts",
+    "test:rbac": "node --import tsx --test --test-force-exit tests/rbac-engine.test.mts tests/rbac-identity.test.mts tests/rbac-staff.test.mts tests/rbac-audit-foundation.test.mts tests/rbac-audit-policy.test.mts tests/rbac-audit-store.test.mts tests/rbac-role-config.test.mts",
     "test:accounts": "node --import tsx --test tests/account-setup.test.mts tests/account-password-setup.test.mts tests/setup-email.test.mts tests/browser-setup.test.mts tests/cart-account-opt-in.test.mts tests/account-lifecycle.test.mts tests/staff-setup-resend.test.mts tests/pending-accounts.test.mts tests/customer-security.test.mts",
     "seed": "payload run src/seed.ts",
     "seed:variants": "payload run src/seed-variants.ts",
     "rbac:migrate-roles": "payload run src/scripts/rbac-migrate-roles.ts",
-    "rbac:provision-emergency": "payload run src/scripts/rbac-provision-emergency.ts"
+    "rbac:provision-emergency": "payload run src/scripts/rbac-provision-emergency.ts",
+    "files:migrate-r2": "node --import tsx src/scripts/migrate-files-to-r2.ts",
+    "db:copy-from-sqlite": "node --import tsx src/scripts/sqlite-to-postgres.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "3.1193.0",
+    "@payloadcms/db-postgres": "3.91.0",
     "@payloadcms/db-sqlite": "3.91.0",
     "@payloadcms/next": "3.91.0",
+    "@payloadcms/plugin-cloud-storage": "3.91.0",
     "@payloadcms/richtext-lexical": "3.91.0",
     "graphql": "^16.9.0",
     "next": "^16.3.3",
+    "nodemailer": "^6.10.0",
     "payload": "3.91.0",
     "qrcode": "^1.5.4",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "sharp": "^0.34.0",
-    "stripe": "^17.0.0",
-    "nodemailer": "^6.10.0"
+    "stripe": "^17.0.0"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
@@ -43,6 +48,7 @@
     "@types/qrcode": "^1.5.5",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "s3rver": "3.7.1",
     "typescript": "^5.7.0"
   },
   "engines": {

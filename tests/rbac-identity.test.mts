@@ -81,9 +81,9 @@ test('role, status, designation, permission version and history cannot be change
 
 test('email addresses of staff cannot be changed by anyone, including through the staff service', async () => {
   const sa: any = await mkStaff('superAdmin'); const target: any = await mkStaff('orderManager')
-  await assert.rejects(p.update({ collection: 'users', id: target.id, data: { email: 'new@example.org' } as any, user: asUser(target), overrideAccess: false }), /not available yet/)
-  await assert.rejects(p.update({ collection: 'users', id: target.id, data: { email: 'new@example.org' } as any, user: asUser(sa), overrideAccess: false }), /not available yet/)
-  await assert.rejects(p.update({ collection: 'users', id: target.id, context: SVC, data: { email: 'new@example.org' } as any }), /not available yet/)
+  await assert.rejects(p.update({ collection: 'users', id: target.id, data: { email: 'new@example.org' } as any, user: asUser(target), overrideAccess: false }), /needs approval from another Super Administrator/)
+  await assert.rejects(p.update({ collection: 'users', id: target.id, data: { email: 'new@example.org' } as any, user: asUser(sa), overrideAccess: false }), /needs approval from another Super Administrator/)
+  await assert.rejects(p.update({ collection: 'users', id: target.id, context: SVC, data: { email: 'new@example.org' } as any }), /needs approval from another Super Administrator/)
   await p.update({ collection: 'users', id: target.id, data: { name: 'Same email ok', email: target.email.toUpperCase() } as any, user: asUser(target), overrideAccess: false })
 })
 

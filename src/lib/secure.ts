@@ -1,6 +1,8 @@
 import type { CollectionConfig, Field, GlobalConfig } from 'payload'
 import { adminOnly, isAdminUser, isCustomerUser, isStaffUser, staffField, staffOnly } from './access'
 import { can, canAny } from './rbac/engine'
+import { wasPaid } from './inventory'
+import { MANUAL_PAID } from './manualConfirmRule'
 
 const hasField = (fields: Field[] | undefined, name: string) => (fields || []).some((f: any) => f.name === name)
 
@@ -90,6 +92,24 @@ function extendOrders(orders: CollectionConfig): CollectionConfig {
     return data
   }
 
+  // B06: a staff request can never write payment evidence, create an order as paid, or move a never-paid order to a paid
+  // (or refunded) status without payments.confirmManual. Runs first, so the server's own manual-confirmation step
+  // (which sets the evidence after a permitted change) is unaffected. Server code without a user is not restricted here.
+  const EVIDENCE = ['paidAt', 'amountPaid', 'confirmedVia', 'confirmedBy', 'confirmedAt', 'stockReserved', 'stockReleasedAt', 'expiresAt', 'stripeSessionId', 'stripePaymentIntentId']
+  const paymentGuard = ({ data, originalDoc, operation, req }: any) => {
+    if (!isStaffUser(req.user) || req.context?.stockHandled || !data) return data
+    for (const k of EVIDENCE) delete data[k]
+    if (operation === 'create') {
+      if (data.status && data.status !== 'awaiting_payment') throw new Error('An order cannot be created as paid or beyond. Payments are confirmed by staff after checking the bank.')
+      return data
+    }
+    if (operation === 'update' && originalDoc && data.status && data.status !== originalDoc.status && !wasPaid(originalDoc)) {
+      const toPaid = MANUAL_PAID.includes(data.status)
+      if ((toPaid && !can(req.user, 'payments.confirmManual')) || data.status === 'refunded') throw new Error('This order has not been paid. Only staff allowed to confirm payments can mark it paid, and a never-paid order cannot be refunded.')
+    }
+    return data
+  }
+
   return {
     ...orders,
     access: {
@@ -104,7 +124,7 @@ function extendOrders(orders: CollectionConfig): CollectionConfig {
     },
     hooks: {
       ...orders.hooks,
-      beforeChange: [...(orders.hooks?.beforeChange || []), historyHook],
+      beforeChange: [paymentGuard, ...(orders.hooks?.beforeChange || []), historyHook],
       afterRead: [
         ...(orders.hooks?.afterRead || []),
         ({ doc, req, overrideAccess }) => {

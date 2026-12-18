@@ -5,8 +5,12 @@ import { mkdtempSync, rmSync } from 'node:fs'
 
 export async function startHarness() {
   const dir = mkdtempSync('.satsuki-test-')
+  // B04C: TEST_DATABASE_URI runs the suite on a DISPOSABLE Postgres. It is wiped (migrateFresh) on start, so only
+  // a localhost database whose name contains "test" is accepted.
+  const pg = process.env.TEST_DATABASE_URI
+  if (pg && !/^postgres(ql)?:\/\/[^/]*@(localhost|127\.0\.0\.1)(:\d+)?\/[^/?]*test/.test(pg)) throw new Error('TEST_DATABASE_URI must be a localhost database with "test" in its name')
   Object.assign(process.env, {
-    DATABASE_URI: 'file:./' + dir + '/test.db',
+    DATABASE_URI: pg ?? 'file:./' + dir + '/test.db',
     PAYLOAD_SECRET: randomUUID(),
     ORDER_LINK_SECRET: 'test-link-secret',
     ENCRYPTION_KEY: '0123456789abcdef'.repeat(4), // 64 hex characters = 32 bytes, as lib/crypto.ts requires
@@ -20,6 +24,7 @@ export async function startHarness() {
   const inv = await import('../../src/lib/inventory.ts')
   const flow = await import('../../src/lib/orderFlow.ts')
   const p: any = await getPayload({ config })
+  if (pg) await p.db.migrateFresh({ forceAcceptWarning: true })
 
   async function product(stock = 10) {
     const prod: any = await p.create({ collection: 'products', data: { title: 'Test ' + randomUUID(), price: 120, status: 'published', variants: [{ name: 'red', stock, hex: '#cc0000' }] } })

@@ -73,3 +73,25 @@ Source: original detailed log through Part AF/row 121; latest owner decisions su
 - T37: Orders afterChange hook records events only; emails for shipped/delivered/cancelled(after paid)/refunded; UPI needs staff-manual confirmation; templates in `EMAIL_DEFAULTS.orderStatus` (not CMS-editable). Receipt/setup/reset emails NOT moved onto the outbox yet.
 - T38: `staff-notifications` + per-user `staff-notification-reads`, endpoints `/api/staff-notifications/*`, list-view component, 90-day retention; permissions reuse `payments.read` / `orders.read`.
 - Flood control added (2 h grouping, cause grouping, UPI individual + summary above 5, cap 200). Email setup errors now HOLD emails (re-checked every 15 min, up to 7 days, no retries used); Super Admin resend (max 3, duplicate-risk confirm); stalled-scheduler banner (overdue > 15 min). Tests: `npm run test:notifications` → 57/57 (pure). Still to do on a real checkout: generate types + importmap, migration (new tables; back up, DB copy first), tsc, build, existing suites, browser check of the notification list. Details: PROGRESS.md Part AH.
+
+## 2026-12-17 baseline (master prompt)
+- tsc: 1 error (`lib/delivery/payloadStore.ts` missing get/adminUpdate/overdue). test:rbac: script lists 2 missing files; 4 suites pass all tests but never exit (hang). B05 source present, unintegrated. Next: fix these, then B05 audit. Details: PROGRESS.md Part AI.
+- 2026-12-17: tsc clean; test:rbac 116/116 (script fixed, force-exit). B05 first-pass audit done, MyPermissions fixed; PG/browser evidence outstanding. Next: B06 (needs STORE-01 spec + payments.settings.manage approval), B07, B08, B04C. See PROGRESS.md Part AJ.
+- 2026-12-17 B07: blocked — no staff invitation screen/endpoint exists (only `createStaff()` service + tests). Needs owner decision to build it. PROGRESS.md Part AK.
+- 2026-12-17 B07 built: /admin/staff-invite + /api/users/invite + create redirect; rbac 117/117, tsc ok; browser check pending. 4 pre-existing failures in order-payment-permission.test.mts (B06). PROGRESS.md Part AL.
+- 2026-12-17 B06 slice: order payment guard in secure.ts; order-payment-permission 8/8. 1 pre-existing failure: receipt-reliability R1B rollback test. PROGRESS.md Part AM.
+- 2026-12-17: R1B orphan-account regression (from 90108b1) fixed by restoring atomic ensureConsentAccount; 102/102 on related suites. PROGRESS.md Part AN.
+- 2026-12-17 B04C started: adapter switch + docs/b04c/B04C-plan.md; no Postgres server available yet. PROGRESS.md Part AO.
+- 2026-12-17 B04C: PG baseline generated+applied on disposable docker PG; rbac-role-config 18/18 on PG; PG append-only triggers added; receipt-reliability/payments need adapter-neutral tests. PROGRESS.md Part AP.
+- 2026-12-17 B04C: fixed receiptClaim.ts (SQLite-only run) + PG test helpers; ~all suites pass on PG; open: setup-email test 15 hang, account-lifecycle T32 on PG. PROGRESS.md Part AQ.
+- 2026-12-17 B04C: fixed PG-only lost UPI receipt (hook ran pre-commit; retry on not_paid). account-lifecycle 12/12, setup-email 17/17 on PG. PROGRESS.md Part AR.
+- 2026-12-17 B04C: locks replaced with DB row locks/SKIP LOCKED on PG; pg-concurrency 5/5 (+negative control); 2 real races fixed; SQLite all pass. PROGRESS.md Part AS.
+- 2026-12-17 B04C: least-privilege role tested; SQLite->PG copy script rehearsed on a copy (counts + app-level hashes equal). Open: R2, scheduler, Neon/Render, backups. PROGRESS.md Part AT.
+- 2026-12-17 B04C: R2 storage (env-gated, tested on S3 emulator) + scheduler (receipt sweep added, health, render.yaml) done; build ok. Awaiting real R2 creds to verify. PROGRESS.md Part AU.
+- 2026-12-17 B04C: storage provider switchable in admin (Super Admin 'File storage' global, runtime adapter, tested SQLite+PG). New migrations created, NOT applied to owner DB: owner must back up and run payload migrate. PROGRESS.md Part AV.
+- 2026-12-17 B04C: runbook written (docs/b04c/RUNBOOK.md), restore drill done on PG; CSRF origin allow-list left as open item. PROGRESS.md Part AW.
+- 2026-12-18 B08: shared approvals + staff email change implemented and tested (SQLite+PG). Open: owner confirms 7-day review window and workflow permissions; migrations not applied to owner DB; browser check pending. PROGRESS.md Part AX.
+- 2026-12-18 B08: owner confirmed 7-day review window and Super-Admin-only approvers (staff.manage).
+- 2026-12-18 OBS-01: planning proposal written (docs/obs01/OBS-01-plan.md); stopped at owner-approval gate, nothing built.
+- 2026-12-18 OBS-01: capture+redaction+durable store+Sheets delivery (fake Google tested, SQLite+PG), settings global (Super Admin), alerts, retention. Owner pending: Google service account + sheet + key (docs/obs01/SETUP.md); migrations not applied to owner DB. PROGRESS.md Part AY.
+- 2026-12-18 storefront: hero lace sprigs + mobile card banner + newsletter blossom card (Decor.tsx, globals.css). Dev DB backed up (backups/satsuki-20261218-010605.db) and migrated (storage, approvals, obs).

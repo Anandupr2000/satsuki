@@ -1,4 +1,5 @@
 import type { Payload, PayloadRequest } from 'payload'
+import { sql } from '@payloadcms/db-postgres'
 import type { Product } from '../payload-types'
 
 type Line = { id: number; variantId: string; quantity: number }
@@ -25,12 +26,28 @@ export function mergeLines(input: unknown): Line[] | null {
   return [...result.values()]
 }
 
-// Serialise local checkouts. SQLite transactions also cover failed writes and the separate expiry job.
+// B04C. PostgreSQL: correctness comes from the database, never from this process. Writers lock the rows they read-modify-write
+// (`lockRows`, SELECT … FOR UPDATE, always in id order so two requests cannot deadlock), and there is NO in-process queue,
+// so any number of instances behave the same. SQLite (local development) has one writer at a time, so a local queue keeps
+// its transactions from overlapping; lockRows is a no-op there.
+const onPostgres = () => /^postgres(ql)?:\/\//.test(process.env.DATABASE_URI || '')
 const queue = globalThis as typeof globalThis & { satsukiStock?: Promise<void> }
 export function withStockLock<T>(work: () => Promise<T>): Promise<T> {
+  if (onPostgres()) return work()
   const task = (queue.satsukiStock ?? Promise.resolve()).then(work)
   queue.satsukiStock = task.then(() => {}, () => {})
   return task
+}
+
+/** Locks rows for the rest of the caller's transaction (PostgreSQL). Waits for any other transaction holding them. */
+export async function lockRows(payload: Payload, req: RequestContext | undefined, table: string, ids: (number | string)[]) {
+  if (!onPostgres() || !ids.length) return
+  if (!/^[a-z_]+$/.test(table)) throw new Error('bad table')
+  const tx: any = await req?.transactionID
+  const db = (tx != null && (payload.db as any).sessions?.[tx]?.db) || (payload.db as any).drizzle
+  if (tx != null && db === (payload.db as any).drizzle) throw new Error('lockRows: transaction session not found')
+  const sorted = [...new Set(ids.map(Number))].sort((a, b) => a - b)
+  await db.execute(sql`SELECT id FROM ${sql.raw(table)} WHERE id IN (${sql.join(sorted.map((i) => sql`${i}`), sql`, `)}) ORDER BY id FOR UPDATE`)
 }
 
 export function atomic<T>(payload: Payload, work: (req: RequestContext) => Promise<T>) {
@@ -73,6 +90,7 @@ export const planDeduct = (products: Product[], lines: Line[], checkout = true) 
 export const planRestore = (products: Product[], lines: Line[]) => plan(products, lines, 1, false)
 
 async function change(payload: Payload, req: RequestContext, lines: Line[], action: 'reserve' | 'restore' | 'retake') {
+  await lockRows(payload, req, 'products', lines.map(l => l.id)) // read-modify-write of stock: nobody else may change these products meanwhile
   const { docs } = await payload.find({ collection: 'products', req, depth: 0, pagination: false,
     where: { id: { in: lines.map(l => l.id) } } })
   const result = action === 'restore' ? planRestore(docs, lines) : planDeduct(docs, lines, action === 'reserve')
@@ -110,6 +128,7 @@ export async function retakeStock(payload: Payload, order: any, req: RequestCont
 export function releaseOrderStock(payload: Payload, id: number,
   data: { status: 'cancelled' | 'expired' | 'payment_failed'; needsReview?: boolean }) {
   return atomic(payload, async req => {
+    await lockRows(payload, req, 'orders', [id]) // two releases of one order (expiry job on two instances, cancel, webhook): only the first may restore stock
     const order: any = await payload.findByID({ collection: 'orders', id, depth: 0, req })
     if (!order.stockReserved || wasPaid(order) || order.status !== 'awaiting_payment' || !['stripe', 'upi_qr'].includes(order.paymentMethod)) return false
     await restoreOrderStock(payload, order, req)

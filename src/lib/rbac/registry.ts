@@ -167,3 +167,16 @@ export function validateRegistry(): string[] {
   }
   return errors
 }
+
+// ---------- B05: what the role editor may change ----------
+/** Always held by every staff role; the editor cannot remove them. */
+export const MANDATORY_PERMISSIONS: readonly string[] = ['profile.edit', 'permissions.viewOwn']
+/** Where a permission really gates something today. Anything not listed is not enforced until B06. */
+const ENFORCED: readonly string[] = ['orders.read', 'payments.read', 'payments.confirmManual', 'customers.read', 'customers.setup.resend', 'audit.read.scoped']
+const PARTLY: readonly string[] = ['orders.process', 'orders.cancel.unpaid', 'orders.cancelRequest.paid']
+export type Enforcement = 'enforced' | 'partly' | 'not-yet'
+export const enforcementOf = (id: string): Enforcement => (ENFORCED.includes(id) ? 'enforced' : PARTLY.includes(id) ? 'partly' : 'not-yet')
+/** Locked in the editor: mandatory, or removing it would change nothing yet. */
+export const isLocked = (id: string): boolean => MANDATORY_PERMISSIONS.includes(id) || enforcementOf(id) === 'not-yet'
+export const SENSITIVE_GROUP_PREFIXES: readonly string[] = ['orders.', 'payments.', 'customers.', 'inventory.']
+export const isSensitive = (id: string): boolean => SENSITIVE_GROUP_PREFIXES.some((p) => id.startsWith(p))

@@ -1,0 +1,33 @@
+import * as migration_20261217_192534_baseline_pg from './20261217_192534_baseline_pg';
+import * as migration_20261217_205507_storage_settings_pg from './20261217_205507_storage_settings_pg';
+import * as migration_20261217_235928_staff_approvals_pg from './20261217_235928_staff_approvals_pg';
+import * as migration_20261218_003720_obs_error_events_pg from './20261218_003720_obs_error_events_pg';
+import * as migration_20261218_011905_product_collections_pg from './20261218_011905_product_collections_pg';
+
+export const migrations = [
+  {
+    up: migration_20261217_192534_baseline_pg.up,
+    down: migration_20261217_192534_baseline_pg.down,
+    name: '20261217_192534_baseline_pg',
+  },
+  {
+    up: migration_20261217_205507_storage_settings_pg.up,
+    down: migration_20261217_205507_storage_settings_pg.down,
+    name: '20261217_205507_storage_settings_pg',
+  },
+  {
+    up: migration_20261217_235928_staff_approvals_pg.up,
+    down: migration_20261217_235928_staff_approvals_pg.down,
+    name: '20261217_235928_staff_approvals_pg',
+  },
+  {
+    up: migration_20261218_003720_obs_error_events_pg.up,
+    down: migration_20261218_003720_obs_error_events_pg.down,
+    name: '20261218_003720_obs_error_events_pg',
+  },
+  {
+    up: migration_20261218_011905_product_collections_pg.up,
+    down: migration_20261218_011905_product_collections_pg.down,
+    name: '20261218_011905_product_collections_pg'
+  },
+];

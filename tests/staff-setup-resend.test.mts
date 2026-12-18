@@ -1,10 +1,11 @@
 // T33: staff resend of the account setup link.
 // Run: node --import tsx --test tests/staff-setup-resend.test.mts
 // Throw-away SQLite, a fake mail provider, no network, no real data.
+import { signedIn } from './helpers/roleConfig.mts'
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { DatabaseSync } from 'node:sqlite'
+import { makeDbContains } from './helpers/dbContains.mts'
 
 const rnd = () => randomUUID().replace(/-/g, '').slice(0, 20)
 Object.assign(process.env, { RESEND_API_KEY: 'local-fixture', STRIPE_SECRET_KEY: 'sk_test_t33' + rnd(), STRIPE_WEBHOOK_SECRET: 'whsec_t33' + rnd(), CRON_SECRET: randomUUID() })
@@ -42,7 +43,7 @@ const email = () => `t33buyer${++n}-${rnd()}@example.org`
 const { hold } = await h.product(500)
 const MIN = 60_000
 const later = () => Date.now() + 11 * MIN // past the 10 minute cooldown that the receipt link itself starts
-const mkStaff = async (role: string) => ({ ...(await p.create({ collection: 'users', context: { staffService: true, generatedSecret: true }, data: { email: `staff-${rnd()}@example.org`, password: 'Tq7#vLm9-Xe2!f' + rnd(), role } as any })), collection: 'users' as const })
+const mkStaff = async (role: string) => signedIn({ ...(await p.create({ collection: 'users', context: { staffService: true, generatedSecret: true }, data: { email: `staff-${rnd()}@example.org`, password: 'Tq7#vLm9-Xe2!f' + rnd(), role } as any })), collection: 'users' as const })
 const superAdmin = await mkStaff('superAdmin')
 const storeManager = await mkStaff('storeManager')
 const orderManager = await mkStaff('orderManager')
@@ -61,16 +62,7 @@ async function optedInAccount(extraOrder: Record<string, any> = {}) {
 const rows = async (orderId: any) => (await p.find({ collection: 'account-setup-tokens', depth: 0, limit: 100, sort: 'createdAt', where: { order: { equals: orderId } } })).docs as any[]
 const linkOf = (m: { text: string }) => m.text.match(/\/account\/setup\?token=([A-Za-z0-9_-]{43})/)?.[1] ?? null
 const mailsTo = (to: string) => mails.filter((m) => m.to.includes(to))
-const dbPath = process.env.DATABASE_URI!.replace(/^file:/, '')
-function dbContains(text: string) {
-  const db = new DatabaseSync(dbPath, { readOnly: true })
-  try {
-    for (const t of db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all() as any[]) {
-      if (JSON.stringify(db.prepare(`SELECT * FROM "${t.name}"`).all(), (_k, v) => (typeof v === 'bigint' ? String(v) : v)).includes(text)) return true
-    }
-    return false
-  } finally { db.close() }
-}
+const dbContains = makeDbContains(p)
 const auditRows = async () => (await p.find({ collection: 'audit-log' as any, depth: 0, limit: 200, overrideAccess: true, where: { action: { equals: 'customer.setupLink.resend' } } as any })).docs as any[]
 
 test('T33 1 eligible account: super admin resend sends the existing setup email; replacement is hashed, bound, 24h; old link replaced only after delivery', async () => {
@@ -103,7 +95,7 @@ test('T33 1 eligible account: super admin resend sends the existing setup email;
   const c: any = await p.findByID({ collection: 'customers', id: customer.id, depth: 0 })
   assert.deepEqual([c.passwordSet, c.emailVerified, c.accountOrigin], [false, false, 'order_opt_in'])
   // No raw code in any table, in the audit log, or in what was printed.
-  assert.equal(dbContains(raw), false)
+  assert.equal(await dbContains(raw), false)
   assert.equal(printed.some((l) => l.includes(raw)), false)
   // The new code is single use.
   assert.ok(await tok.consumeSetupToken(p, 'email_setup', raw))

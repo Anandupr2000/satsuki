@@ -240,12 +240,6 @@ test('Group B the email link and the browser code are separate: one does not use
 test('Group B no raw browser code is stored anywhere', async () => {
   const s = await eligible()
   const offer: any = await offerFor(s)
-  const { DatabaseSync } = await import('node:sqlite')
-  const db = new DatabaseSync(process.env.DATABASE_URI!.replace(/^file:/, ''), { readOnly: true })
-  try {
-    for (const t of db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all() as any[]) {
-      const dump = JSON.stringify(db.prepare(`SELECT * FROM "${t.name}"`).all(), (_k, v) => (typeof v === 'bigint' ? String(v) : v))
-      assert.ok(!dump.includes(offer.token), `not in ${t.name}`)
-    }
-  } finally { db.close() }
+  const { makeDbContains } = await import('./helpers/dbContains.mts')
+  assert.equal(await makeDbContains(p)(offer.token), false, 'the browser code is in no table')
 })

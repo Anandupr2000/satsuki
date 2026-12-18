@@ -67,6 +67,8 @@ export function NotificationCentre() {
             </div>
             <div style={{ display: 'flex', gap: 8 }}>
               {n.orderId ? <a href={`/admin/collections/orders/${n.orderId}`}>Open order</a> : null}
+              {n.type === 'approval_requested' ? <a href="/admin/approvals">Open My Approvals</a> : null}
+              {n.type === 'system_error' ? <a href="/admin/collections/error-events">Open Errors</a> : null}
               <button type="button" disabled={busy} onClick={() => act(`/${n.id}/${n.read ? 'unread' : 'read'}`)}>{n.read ? 'Mark unread' : 'Mark read'}</button>
             </div>
           </div>

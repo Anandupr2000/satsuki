@@ -1,5 +1,6 @@
 // PAY-01 integration tests (real Payload config + throw-away SQLite, fake Stripe signatures, no network).
 // Run: node --import tsx --test tests/payments.test.mts
+import { signedIn } from './helpers/roleConfig.mts'
 import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
 import { randomUUID } from 'node:crypto'
@@ -25,7 +26,7 @@ let REV_A = 0, REV_B = 0
 const rnd = () => randomUUID().replace(/-/g, '').slice(0, 20)
 const SK_A = 'sk_test_A' + rnd(), WH_A = 'whsec_A' + rnd()
 const SK_B = 'sk_test_B' + rnd(), WH_B = 'whsec_B' + rnd()
-const mk = async (role: string) => ({ ...(await p.create({ collection: 'users', context: { staffService: true, generatedSecret: true }, data: { email: `${role}-${rnd()}@example.org`, password: 'Tq7#vLm9-Xe2!f' + rnd(), role } as any })), collection: 'users' as const })
+const mk = async (role: string) => signedIn({ ...(await p.create({ collection: 'users', context: { staffService: true, generatedSecret: true }, data: { email: `${role}-${rnd()}@example.org`, password: 'Tq7#vLm9-Xe2!f' + rnd(), role } as any })), collection: 'users' as const })
 const admin: any = await mk('admin')
 const finance: any = await mk('finance')
 const customer: any = { ...(await p.create({ collection: 'customers', data: { email: `c-${rnd()}@example.org`, password: randomUUID(), emailVerified: true } as any })), collection: 'customers' }
@@ -34,11 +35,19 @@ const settings = () => (p as any).findGlobal({ slug: 'payment-settings', depth: 
 const revisions = async (where: any = {}) => (await (p as any).find({ collection: 'payment-credentials', depth: 0, limit: 100, sort: 'createdAt', overrideAccess: true, where })).docs
 const orderCount = async () => (await p.count({ collection: 'orders' })).totalDocs
 const dbPath = process.env.DATABASE_URI!.replace(/^file:/, '')
-function dbContains(text: string) {
+const big = (_k: string, v: unknown) => (typeof v === 'bigint' ? String(v) : v)
+/** True if `text` appears anywhere in the database (SQLite file or the Postgres test database). */
+async function dbContains(text: string) {
+  const pool = (p as any).db.pool
+  if (pool) {
+    const tables = (await pool.query(`SELECT table_name FROM information_schema.tables WHERE table_schema = current_schema()`)).rows
+    for (const t of tables) if (JSON.stringify((await pool.query(`SELECT * FROM "${t.table_name}"`)).rows, big).includes(text)) return true
+    return false
+  }
   const db = new DatabaseSync(dbPath, { readOnly: true })
   try {
     for (const t of db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all() as any[]) {
-      if (JSON.stringify(db.prepare(`SELECT * FROM "${t.name}"`).all(), (_k, v) => (typeof v === 'bigint' ? String(v) : v)).includes(text)) return true
+      if (JSON.stringify(db.prepare(`SELECT * FROM "${t.name}"`).all(), big).includes(text)) return true
     }
     return false
   } finally { db.close() }
@@ -80,7 +89,7 @@ test('save Stripe test credentials: encrypted once, never readable, blank keeps,
   assert.equal(asAdmin.secretKeyEnc, ''); assert.equal(asAdmin.webhookSecretEnc, '')
   const g = await (p as any).findGlobal({ slug: 'payment-settings', user: admin, overrideAccess: false })
   assert.equal(g.stripe.test.secretKey, ''); assert.equal(g.stripe.test.secretKeySet, true); assert.equal(g.stripe.test.webhookSecretSet, true)
-  assert.equal(dbContains(SK_A), false); assert.equal(dbContains(WH_A), false)
+  assert.equal(await dbContains(SK_A), false); assert.equal(await dbContains(WH_A), false)
   // unrelated edit, blank secret, forged revisionId: nothing changes
   await save({ stripe: { label: 'Pay online', test: { secretKey: '', revisionId: 999 } } })
   const s = await settings()
@@ -113,7 +122,7 @@ test('validation: wrong prefix, razorpay active, bad UPI/contact URL, incomplete
 test('razorpay credentials: encrypted, masked, config only', async () => {
   const rk = 'rzp_test_' + rnd(), rs = rnd(), rw = rnd()
   await save({ razorpay: { mode: 'test', test: { publicKey: rk, secretKey: rs, webhookSecret: rw } } })
-  assert.equal(dbContains(rs), false); assert.equal(dbContains(rw), false)
+  assert.equal(await dbContains(rs), false); assert.equal(await dbContains(rw), false)
   const s = await settings(); assert.equal(s.razorpay.test.secretKeySet, true); assert.equal(s.razorpay.test.publicKeySet, true)
   await save({ razorpay: { enabled: true, displayEnabled: true } }) // configured, but never executable
   assert.equal(server.legacyStatus().ok, true)
@@ -279,7 +288,7 @@ test('ENV import is idempotent, non-destructive, never prints secrets; backfill 
   const r1 = await importLegacyStripeEnv(p, { backfill: true })
   assert.equal(r1.imported, true); assert.equal(r1.mode, 'test')
   assert.ok(!JSON.stringify(r1).includes(LEGACY_SK) && !JSON.stringify(r1).includes(LEGACY_WH))
-  assert.equal(dbContains(LEGACY_SK), false)
+  assert.equal(await dbContains(LEGACY_SK), false)
   const imported = await revisions({ source: { equals: 'env_import' } })
   assert.equal(imported.length, 1)
   const [a, b, c] = await Promise.all(legacyOrders.map((x) => h.read(x.o.id) as any))

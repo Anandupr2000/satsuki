@@ -1,12 +1,13 @@
 // T38: staff notification centre. Run: node --import tsx --test tests/staff-notifications.test.mts
 // Real RBAC engine and identity code; in-memory store. No database, no network.
+import { signedIn } from './helpers/roleConfig.mts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { list, markAllRead, notify, purgeOld, setRead, emailFailureCause, NotifyError, TYPES, HOUR, GROUP_WINDOW_MS, UNREAD_CAP } from '../src/lib/notify/core.ts'
 import { staffNoticesFor } from '../src/lib/orderEvents.ts'
 import { memoryNotify } from './helpers/memoryNotify.mts'
 
-const staff = (id: number, role: string) => ({ id, collection: 'users', role, status: 'active', permissionVersion: 0 })
+const staff = (id: number, role: string) => signedIn({ id, collection: 'users', role, status: 'active', permissionVersion: 0 })
 const SA = staff(1, 'superAdmin'), SM = staff(2, 'storeManager'), FM = staff(3, 'financeManager'), OM = staff(4, 'orderManager'), CM = staff(5, 'contentManager')
 const shopper = { id: 9, collection: 'customers', email: 'x@y.z' }
 const code = async (p: Promise<unknown>) => { try { await p; return 'ok' } catch (e) { return e instanceof NotifyError ? `${e.status}:${e.code}` : 'other' } }

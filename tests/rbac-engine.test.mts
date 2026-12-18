@@ -1,5 +1,6 @@
 // B02: permission registry, deny-by-default engine, configuration validation and the audit contract. No database.
 // Run: node --import tsx --test tests/rbac-engine.test.mts
+import { signedIn } from './helpers/roleConfig.mts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { ACTIVE_PERMISSION_IDS, CONFIGURABLE_ROLES, DEFAULT_GRANTS, PERMISSIONS, PERMISSION_BY_ID, ROLES, validateRegistry } from '../src/lib/rbac/registry.ts'
@@ -7,7 +8,7 @@ import { can, canAny, decide, effectiveGrants, permissionSummary, validateGrants
 import { resolveRole, staffIdentity } from '../src/lib/rbac/identity.ts'
 import { MemoryAuditSink, buildAuditEvent, csvCell, csvRow, installAuditSink, recordAudit, requireReason, sanitize } from '../src/lib/rbac/audit.ts'
 
-const staff = (role: string, extra: Record<string, unknown> = {}) => ({ id: 1, collection: 'users', role, ...extra })
+const staff = (role: string, extra: Record<string, unknown> = {}) => signedIn({ id: 1, collection: 'users', role, ...extra })
 
 test('registry is consistent: unique IDs, defaults inside ceilings, dependencies satisfiable', () => {
   assert.deepEqual(validateRegistry(), [])

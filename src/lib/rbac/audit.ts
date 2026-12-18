@@ -46,6 +46,7 @@ export const REASON_REQUIRED_ACTIONS: ReadonlySet<string> = new Set([
   'audit.export', 'staff.credentials.change',
   'payment.master.switch', 'payment.gateway.switch', 'store.availability.set',
   'staff.resetPassword.admin', 'staff.superAdmin.appoint',
+  'staff.emailChange.request', 'staff.emailChange.reject',
 ])
 
 export const MIN_REASON_LENGTH = 5

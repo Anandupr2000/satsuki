@@ -24,8 +24,12 @@ export const RECEIPT_RECENT_MS = 3 * 24 * 3600 * 1000 // the sweep only looks at
 export const RECEIPT_UNSTARTED_GRACE_MS = 5 * 60 * 1000 // a paid order nobody has tried yet is picked up after this
 
 const iso = (t: number) => new Date(t).toISOString()
-const db = (payload: any) => payload.db.drizzle
-const changed = (res: any) => Number(res?.rowsAffected ?? res?.changes ?? 0)
+// Adapter-neutral: SQLite's drizzle has `run` (libsql: rowsAffected / better-sqlite: changes), Postgres' has `execute` (rowCount).
+const db = (payload: any) => {
+  const d = payload.db.drizzle
+  return { run: (q: any) => (typeof d.run === 'function' ? d.run(q) : d.execute(q)) }
+}
+const changed = (res: any) => Number(res?.rowsAffected ?? res?.changes ?? res?.rowCount ?? 0)
 
 /** The SQLite adapter's busy timeout is 0, so a write that meets another writer fails at once. These statements are tiny:
  *  retry them briefly (about 3 s in total) instead of failing a payment event over a momentary lock. */

@@ -1,5 +1,6 @@
 // B04B (pure): retention, severity, scope, row mapping, event canonicalisation, file links, alert text. No database.
 // Run: node --import tsx --test tests/rbac-audit-policy.test.mts
+import { signedIn } from './helpers/roleConfig.mts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { retentionOf, severityOf, shouldEmail, alertText, scopeFor, scopeWhere, rowVisible, networkVisible, restrictedArea, eventToRow, rowToEvent, RETENTION } from '../src/lib/rbac/audit-store/policy.ts'
@@ -10,7 +11,7 @@ import { signFileLink, verifyFileLink, canOpenPrivateFile } from '../src/lib/rba
 import { AUDIT_CATEGORIES } from '../src/lib/rbac/audit-foundation/catalog.ts'
 import { buildAuditEvent } from '../src/lib/rbac/audit.ts'
 
-const user = (role: string, id: number | string = 1) => ({ id, collection: 'users', role, status: 'active', permissionVersion: 0 })
+const user = (role: string, id: number | string = 1) => signedIn({ id, collection: 'users', role, status: 'active', permissionVersion: 0 })
 
 test('retention: every category has a label; owner decisions for store/email/export are 7 years; nothing is deleted', () => {
   for (const c of AUDIT_CATEGORIES) assert.ok(RETENTION[c], c)

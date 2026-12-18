@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import type { Payload } from 'payload'
-import { atomic, wasPaid } from './inventory'
+import { atomic, lockRows, wasPaid } from './inventory'
 import { hashSetupToken } from './orderToken'
 
 /**
@@ -125,6 +125,10 @@ export async function consumeSetupTokenIn(payload: Payload, req: any, purpose: S
   if (!req?.transactionID) throw new Error('consumeSetupTokenIn needs an open transaction')
   const found = await lookup(payload, req, purpose, token, expect, now)
   if (!found) return null
+  // B04C: single use across instances. Lock the row, then look again: a concurrent consumer that committed first wins.
+  await lockRows(payload, req, 'account_setup_tokens', [found.row.id])
+  const again: any = await payload.findByID({ collection: 'account-setup-tokens' as any, req, id: found.row.id, depth: 0 })
+  if (again.consumedAt || again.revokedAt) return null
   await payload.update({
     collection: 'account-setup-tokens' as any, req, id: found.row.id, depth: 0, context: { stockHandled: true },
     data: { consumedAt: new Date(now).toISOString() } as any,

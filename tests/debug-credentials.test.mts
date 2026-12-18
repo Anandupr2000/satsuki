@@ -28,7 +28,7 @@ async function look(label: string, id: number) {
   console.error('DIAG ' + label + ' ' + JSON.stringify({ id, rawInDatabase: raw, payloadReturnsSecret: Boolean(viaPayload.secretKeyEnc), secretDecrypts: resolves }))
 }
 
-test('where does the secret go?', async () => {
+test('where does the secret go?', { skip: process.env.TEST_DATABASE_URI ? 'SQLite-only diagnostic' : false }, async () => {
   await save({ stripe: { test: { secretKey: SK_A, webhookSecret: WH_A } } })
   const revA = (await settings()).stripe.test.revisionId
   await look('1 after saving key A', revA)

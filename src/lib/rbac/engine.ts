@@ -13,6 +13,8 @@ import { staffIdentity, type StaffIdentity } from './identity'
  * Record scope, field scope, business state and approvals are layered on top by the caller using `decide()` results
  * (B06+); this module never trusts the UI or a role name found anywhere else.
  */
+/** The published configuration of the person's role, attached by the server at authentication (B05). */
+export type ResolvedRoleConfig = { role: Role; version: number; grants: readonly string[] }
 export type Grants = Partial<Record<Exclude<Role, 'superAdmin'>, readonly string[]>>
 export type EngineConfig = {
   /** Published grants per configurable role. Defaults to the approved code defaults until B05 adds the editor. */
@@ -22,7 +24,7 @@ export type EngineConfig = {
 }
 
 export type Decision = { allowed: true; role: Role } | { allowed: false; reason: DenyReason }
-export type DenyReason = 'not-staff' | 'inactive-or-no-role' | 'unknown-permission' | 'reserved-permission' | 'not-granted' | 'stale-permission-version'
+export type DenyReason = 'not-staff' | 'inactive-or-no-role' | 'unknown-permission' | 'reserved-permission' | 'not-granted' | 'stale-permission-version' | 'role-config-unavailable'
 
 /** The effective grants for a role: code for Super Admin, ceiling-and-dependency-checked config for the rest. */
 export function effectiveGrants(role: Role, config: EngineConfig = {}): ReadonlySet<string> {
@@ -44,6 +46,16 @@ export function effectiveGrants(role: Role, config: EngineConfig = {}): Readonly
   return set
 }
 
+/**
+ * Which configuration applies to this person. An explicit `config.grants` wins (reviews and tests). Otherwise a
+ * configurable role needs the server-attached published configuration; without it we cannot know what was removed, so deny.
+ */
+function configFor(user: any, role: Role, config: EngineConfig): EngineConfig | null {
+  if (role === 'superAdmin' || config.grants) return config
+  const rc: ResolvedRoleConfig | undefined = user?.roleConfig
+  return rc && rc.role === role ? { ...config, grants: { [role]: rc.grants } } : null
+}
+
 export function decide(user: unknown, permissionId: string, config: EngineConfig = {}): Decision {
   const who: StaffIdentity | null = staffIdentity(user)
   if (!who) return { allowed: false, reason: (user as any)?.collection === 'users' ? 'inactive-or-no-role' : 'not-staff' }
@@ -51,7 +63,9 @@ export function decide(user: unknown, permissionId: string, config: EngineConfig
   if (!def) return { allowed: false, reason: 'unknown-permission' }
   if (def.status !== 'active') return { allowed: false, reason: 'reserved-permission' }
   if (config.publishedVersion !== undefined && who.permissionVersion !== config.publishedVersion) return { allowed: false, reason: 'stale-permission-version' }
-  if (!effectiveGrants(who.role, config).has(permissionId)) return { allowed: false, reason: 'not-granted' }
+  const resolved = configFor(user, who.role, config)
+  if (!resolved) return { allowed: false, reason: 'role-config-unavailable' }
+  if (!effectiveGrants(who.role, resolved).has(permissionId)) return { allowed: false, reason: 'not-granted' }
   return { allowed: true, role: who.role }
 }
 
@@ -71,7 +85,8 @@ export function assertCan(user: unknown, permissionId: string, config: EngineCon
 export function permissionSummary(user: unknown, config: EngineConfig = {}) {
   const who = staffIdentity(user)
   if (!who) return null
-  const held = effectiveGrants(who.role, config)
+  const resolved = configFor(user, who.role, config)
+  const held = resolved ? effectiveGrants(who.role, resolved) : new Set<string>()
   const groups: Record<string, { id: string; label: string }[]> = {}
   for (const id of held) {
     const d = PERMISSION_BY_ID.get(id)!

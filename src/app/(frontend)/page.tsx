@@ -4,7 +4,9 @@ import { imageOf } from '@/lib/format'
 import { SmartLink } from '@/components/SmartLink'
 import { SubscribeForm } from '@/components/SubscribeForm'
 import { getVariants } from '@/lib/variants'
+import { featuredCollections, listCollections } from '@/lib/collections'
 import { ProductCard } from '@/components/ProductCard'
+import { FloralSketch, LaceSprig } from '@/components/Decor'
 
 export const dynamic = 'force-dynamic'
 
@@ -32,6 +34,10 @@ export default async function Home() {
     docs = res.docs
   }
 
+  // Collections staff chose for the home page (each with a link beside its name); none chosen = the classic single products section.
+  const featured = await featuredCollections(payload)
+  const allCollections = featured.length ? await listCollections(payload) : []
+
   // Hero photo: the one chosen in the CMS, else the Soft Peach piece, else the first product.
   const fallback = docs.find((p) => /peach/i.test(p.colour || p.title)) ?? docs[0]
   const fallbackPic = fallback ? getVariants(fallback)[0]?.pics[0] : undefined
@@ -42,6 +48,7 @@ export default async function Home() {
       <section className="hero">
         {hero.src && <img className="hero-img" src={hero.src} alt={hero.alt || home.hero.heading} />}
         <div className="hero-fade" />
+        <LaceSprig />
         <div className="hero-copy">
           {home.hero.eyebrow && <p className="eyebrow">{home.hero.eyebrow}</p>}
           <h1>{home.hero.heading}</h1>
@@ -52,6 +59,28 @@ export default async function Home() {
         </div>
       </section>
 
+      {featured.length > 0 ? (
+        <>
+          {featured.map(({ collection: c, products }) => (
+            <section className="section" key={c.id}>
+              <div className="section-head">
+                <h2>{c.title}</h2>
+                <SmartLink href={`/collections/${c.slug}`} className="view-all-link">View collection <span>→</span></SmartLink>
+              </div>
+              <div className="grid">
+                {products.map((p) => (
+                  <ProductCard key={p.id} href={`/product/${p.slug}`} title={p.colour || p.title} tagline={p.tagline} price={p.price} compareAtPrice={p.compareAtPrice} variants={getVariants(p)} />
+                ))}
+              </div>
+            </section>
+          ))}
+          {allCollections.length > 1 && (
+            <section className="section" style={{ paddingTop: 0 }}>
+              <div className="section-head"><h2>All collections</h2><SmartLink href="/collections" className="view-all-link">Browse all <span>→</span></SmartLink></div>
+            </section>
+          )}
+        </>
+      ) : (
       <section className="section">
         <div className="section-head">
           <h2>{home.products.title}</h2>
@@ -73,12 +102,16 @@ export default async function Home() {
           ))}
         </div>
       </section>
+      )}
 
       {home.notify.show && (
         <section className="notify" id="notify">
-          <h2>{home.notify.heading}</h2>
-          <p>{home.notify.body}</p>
-          <SubscribeForm placeholder={home.notify.placeholder} buttonLabel={home.notify.buttonLabel} />
+          <FloralSketch className="notify-art" />
+          <div className="notify-body">
+            <h2>{home.notify.heading}</h2>
+            <p>{home.notify.body}</p>
+            <SubscribeForm placeholder={home.notify.placeholder} buttonLabel={home.notify.buttonLabel} />
+          </div>
         </section>
       )}
     </>

@@ -12,7 +12,7 @@ export const StaffTokens: CollectionConfig = {
   access: serverOnly,
   fields: [
     { name: 'tokenHash', type: 'text', required: true, unique: true, index: true },
-    { name: 'purpose', type: 'select', required: true, options: [{ label: 'Invitation (24 hours)', value: 'staff_invite' }, { label: 'Password reset (30 minutes)', value: 'staff_reset' }] },
+    { name: 'purpose', type: 'select', required: true, options: [{ label: 'Invitation (24 hours)', value: 'staff_invite' }, { label: 'Password reset (30 minutes)', value: 'staff_reset' }, { label: 'New email verification (24 hours)', value: 'staff_email_verify' }] },
     { name: 'user', type: 'relationship', relationTo: 'users', required: true, index: true },
     { name: 'expiresAt', type: 'date', required: true },
     { name: 'consumedAt', type: 'date' },
@@ -31,6 +31,7 @@ export const StaffSessions: CollectionConfig = {
     { name: 'lastActivityAt', type: 'date', required: true },
     { name: 'revokedAt', type: 'date' },
     { name: 'permissionVersion', type: 'number' },
+    { name: 'roleConfigVersion', type: 'number' },
   ],
 }
 
@@ -41,7 +42,7 @@ export const AuthThrottle: CollectionConfig = {
   access: serverOnly,
   fields: [
     { name: 'key', type: 'text', required: true, unique: true, index: true },
-    { name: 'kind', type: 'select', required: true, options: ['account', 'ip', 'reset-email', 'reset-ip', 'cust-forgot-email', 'cust-forgot-ip', 'cust-register-ip', 'cust-setup-ip'].map((v) => ({ label: v, value: v })) },
+    { name: 'kind', type: 'select', required: true, options: ['account', 'ip', 'reset-email', 'reset-ip', 'cust-forgot-email', 'cust-forgot-ip', 'cust-register-ip', 'cust-setup-ip', 'client-error-ip'].map((v) => ({ label: v, value: v })) },
     { name: 'count', type: 'number', required: true, defaultValue: 0 },
     { name: 'windowStart', type: 'date' },
     { name: 'cooldownUntil', type: 'date' },

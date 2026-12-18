@@ -4,8 +4,16 @@ import { expireStaleOrders } from '@/lib/orderFlow'
 import { stripeForOrder } from '@/lib/payments/server'
 import { purgeSetupTokens } from '@/lib/setupTokens'
 import { runOutbox } from '@/lib/delivery'
+import { retryPendingReceipts } from '@/lib/order'
+import { flushErrorBacklog } from '@/lib/obs/store'
+import { captureError } from '@/lib/obs/capture'
+import { runSheetsDelivery, purgeOldErrors } from '@/lib/obs/worker'
+import { expireOverdueApprovals } from '@/lib/rbac/staffApprovals'
 import { purgeOld } from '@/lib/notify/core'
 import { payloadNotify } from '@/lib/notify/payloadStore'
+
+// OBS-01: a failing scheduler step is recorded (redacted), never allowed to stop the other steps.
+const step = <T,>(operation: string, work: Promise<T>, fallback: unknown) => work.catch((error) => { captureError({ category: 'system', severity: 'error', module: 'cron', operation, error, context: { job: operation } }); return fallback as T })
 
 export async function POST(request: Request) {
   const secret = process.env.CRON_SECRET
@@ -18,12 +26,21 @@ export async function POST(request: Request) {
   // Expiry keeps running when checkout is switched off: each order is checked with its own credentials.
   const payload = await getPayloadClient()
   const result = await expireStaleOrders(payload, (order) => stripeForOrder(payload, order))
+  if (result.failed) captureError({ category: 'order', severity: 'error', module: 'cron', operation: 'expire-orders', message: `${result.failed} orders could not be expired`, context: { job: 'expire-orders' } })
   // Housekeeping for account setup codes that ended over a week ago (hashes only). Never affects the order result.
-  await purgeSetupTokens(payload).catch(() => undefined)
+  await step('setup-token-retention', purgeSetupTokens(payload), undefined)
   // T36: the email retry runner. Same secret, same schedule; call this endpoint every 1-2 minutes. Failures here never change the order result.
-  const outbox = await runOutbox(payload).catch(() => ({ error: true }))
+  const outbox = await step('outbox', runOutbox(payload), { error: true })
+  // R1B safety net: paid orders whose receipt / setup email was never confirmed sent (failed, interrupted, or not yet started).
+  const receipts = await step('receipts', retryPendingReceipts(payload), { error: true })
   // T38: 90-day retention for staff notifications.
-  const purged = await purgeOld(payloadNotify(payload)).catch(() => -1)
-  return Response.json({ ...result, outbox, notificationsPurged: purged }, { status: result.failed ? 503 : 200, headers: { 'Cache-Control': 'no-store' } })
+  const purged = await step('notification-retention', purgeOld(payloadNotify(payload)), -1)
+  // B08: settle staff approval requests that were never reviewed / verified in time.
+  // OBS-01: copy new error reports to the Google Sheet (a no-op until an admin turns it on); retention for resolved/old errors.
+  await step('error-backlog', flushErrorBacklog(payload), 0)
+  const errorReports = await step('error-report-delivery', runSheetsDelivery(payload), { error: true })
+  const errorsPurged = await step('error-retention', purgeOldErrors(payload), -1)
+  const approvalsExpired = await step('approvals-expiry', expireOverdueApprovals(payload), -1)
+  return Response.json({ ...result, outbox, receipts, notificationsPurged: purged, approvalsExpired, errorReports, errorsPurged, at: new Date().toISOString() }, { status: result.failed ? 503 : 200, headers: { 'Cache-Control': 'no-store' } })
 }
 export const GET = POST

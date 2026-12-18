@@ -6,6 +6,7 @@ import { tryAudit } from '../lib/rbac/audit'
 import { checkPassword } from '../lib/rbac/passwordPolicy'
 import { clearLoginFailures, clientIp, gateLoginAttempt } from '../lib/rbac/loginThrottle'
 import { ABSOLUTE_MS, recordSession, revokeStaffSessions, sidFromToken, staffSessionStrategy } from '../lib/rbac/sessions'
+import { roleConfigVersionFor } from '../lib/rbac/roleConfigRead'
 import { staffEndpoints } from '../lib/rbac/staffEndpoints'
 
 /**
@@ -33,7 +34,7 @@ if (RELAXED_PASSWORDS) console.warn('[rbac] RBAC_DEV_RELAXED_PASSWORDS is on: th
 
 export const Users: CollectionConfig = {
   slug: 'users',
-  admin: { useAsTitle: 'email', group: 'Administration', defaultColumns: ['email', 'name', 'role', 'status'] },
+  admin: { components: { beforeList: ['/components/admin/InviteStaffLink#InviteStaffLink'] }, useAsTitle: 'email', group: 'Administration', defaultColumns: ['email', 'name', 'role', 'status'] },
   auth: {
     // Payload's own lockout is replaced by the progressive account/IP limits in lib/rbac/loginThrottle.ts.
     maxLoginAttempts: 0,
@@ -48,7 +49,7 @@ export const Users: CollectionConfig = {
   access: {
     admin: ({ req }) => isStaffUser(req.user), // inactive, unfinished-onboarding and role-less accounts never open the CMS
     read: staffOnly,
-    create: adminOnly,
+    create: () => false, // B07: no direct create (hides Create New). First user: Payload's setup screen; everyone else: /admin/staff-invite via createStaff
     update: ({ req, id }) => isAdminUser(req.user) || (isStaffUser(req.user) && String(req.user!.id) === String(id)),
     delete: () => false, // accounts are deactivated, never deleted: history stays
   },
@@ -87,7 +88,7 @@ export const Users: CollectionConfig = {
         const u: any = user
         const sid = sidFromToken(token)
         await clearLoginFailures(req.payload, u.email, req)
-        if (sid) await recordSession(req.payload, { sid, userId: u.id, permissionVersion: u.permissionVersion, req })
+        if (sid) await recordSession(req.payload, { sid, userId: u.id, permissionVersion: u.permissionVersion, roleConfigVersion: await roleConfigVersionFor(req.payload, u.role, req), req })
         await req.payload.update({ collection: 'users', id: u.id, req, depth: 0, overrideAccess: true, context: { staffService: true }, data: { lastLoginAt: new Date().toISOString() } as any })
         await tryAudit({ ...u, collection: 'users' }, { category: 'auth', action: u.isEmergency ? 'staff.login.emergency' : 'staff.login', resource: { type: 'users', id: u.id }, network: { ip: clientIp(req.headers), userAgent: req.headers.get('user-agent') ?? undefined } }, { req })
         if (u.isEmergency) {
@@ -134,8 +135,8 @@ export const Users: CollectionConfig = {
           if (data?.isEmergency && !(context as any)?.trustedProvisioning) throw deny('This account type cannot be created here.')
           return data
         }
-        // Changing a staff email is not available until the approval workflow exists (B08), for anyone.
-        if (data?.email !== undefined && String(data.email).toLowerCase() !== String(originalDoc?.email ?? '').toLowerCase()) throw deny('Changing a staff email address is not available yet.')
+        // B08: an email can only change through the approved-and-verified workflow (staffApprovals.completeEmailChange sets this flag in code).
+        if (data?.email !== undefined && String(data.email).toLowerCase() !== String(originalDoc?.email ?? '').toLowerCase() && !(service && (context as any)?.approvedEmailChange === true)) throw deny('Changing a staff email address needs approval from another Super Administrator. Use My Approvals.')
         if (!service) {
           const next: Record<string, unknown> = { ...data }
           // Put the stored value back (never delete: required fields must stay present for validation).

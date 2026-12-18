@@ -1,5 +1,6 @@
 // T21 (expired/cancelled orders read as Cancelled, stock released once, no resume) and T22 (the four-step flow).
 // Run: node --import tsx --test tests/order-closed-view.test.mts
+import { signedIn } from './helpers/roleConfig.mts'
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { startHarness, fakeStripe } from './helpers/harness.mts'
@@ -142,7 +143,7 @@ test('T22 the four steps and where each status sits (Packed reads as Order proce
 test('T22 staff can walk an order to Delivered and the shopper dates follow the history', async () => {
   const { hold } = await h.product(10)
   const staff = await p.create({ collection: 'users', context: { staffService: true, generatedSecret: true }, data: { email: 'ops@example.org', password: 'Tq7#vLm9-Xe2!ops', role: 'finance' } })
-  const user = { ...staff, collection: 'users' }
+  const user = signedIn({ ...staff, collection: 'users' })
   const order = await hold({})
   await p.update({ collection: 'orders', id: order.id, data: { status: 'paid', paidAt: new Date().toISOString() }, context: { stockHandled: true } })
   for (const status of ['packed', 'shipped', 'delivered']) {

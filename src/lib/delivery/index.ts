@@ -1,3 +1,4 @@
+import { captureError } from '../obs/capture'
 // T36 entry points. One outbox, one runner. Used by T37 (customer order emails) and feeds T38 (staff alert on failure).
 import { enqueue, processDue, redact, type Config, type Row, type SendResult, type Summary } from './core'
 import { payloadOutbox } from './payloadStore'
@@ -25,6 +26,8 @@ export async function runOutbox(payload: any, cfg?: Partial<Config>): Promise<Su
       return res.ok ? { ok: true } : { ok: false, error: res.error || 'Unknown error', failure: res.failure ?? 'transient' }
     },
     onTerminal: async (row, state) => {
+      // OBS-01: an email that gave up is an operational failure (kind and state only; the recipient and text are never copied).
+      captureError({ category: 'email', severity: 'error', module: 'email-outbox', operation: String(row.kind || 'email'), message: `Email ${state}: ${row.lastFailure ?? 'unknown'}`, context: { kind: String(row.kind || ''), orderId: row.ref?.orderId as any } })
       // T38: tell staff that an email gave up. Never changes the order. The recipient address is not copied.
       await notify(payloadNotify(payload), { type: 'email_delivery_failed', dedupeKey: `email_delivery_failed:${row.id}`, orderId: row.ref?.orderId as any, meta: { emailKind: row.kind, state } })
     },

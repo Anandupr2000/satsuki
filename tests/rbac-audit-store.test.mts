@@ -1,5 +1,6 @@
 // B04B: durable audit store, append-only enforcement, atomicity, scoped reads, export, alerts, private evidence files.
 // Run: node --import tsx --test tests/rbac-audit-store.test.mts
+import { signedIn } from './helpers/roleConfig.mts'
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { rmSync } from 'node:fs'
@@ -21,9 +22,9 @@ after(async () => { A.installAuditSink(null); await h.stop() })
 const GOOD = 'Tq7#vLm9-Xe2!ok'
 let n = 0
 const SVC = { staffService: true, generatedSecret: true }
-const mk = async (role: string) => ({ ...(await p.create({ collection: 'users', context: SVC, data: { email: `store${++n}@example.org`, password: GOOD, role, name: `Person ${n}` } as any })), collection: 'users' }) as any
+const mk = async (role: string) => signedIn({ ...(await p.create({ collection: 'users', context: SVC, data: { email: `store${++n}@example.org`, password: GOOD, role, name: `Person ${n}` } as any })), collection: 'users' }) as any
 const rows = async (where: any = {}, limit = 200) => (await p.find({ collection: 'audit-log', where, limit, sort: 'at', depth: 0, overrideAccess: true, context: {} })).docs as any[]
-const sql = (q: string) => (p.db as any).client.execute(q)
+const sql = (q: string) => ((p.db as any).pool ? (p.db as any).pool.query(q) : (p.db as any).client.execute(q))
 const quiet = () => p.count({ collection: 'audit-log', overrideAccess: true })
 const sa = await mk('superAdmin')
 const om = await mk('orderManager'), fm = await mk('financeManager'), cm = await mk('contentManager'), sm = await mk('storeManager')

@@ -54,14 +54,16 @@ const live = (rs: any[]) => rs.filter((r) => !r.revokedAt && !r.consumedAt)
 
 // ---- failure injection: ESM exports cannot be patched, so wrap the adapter methods the code goes through ----
 function inject(name: 'create' | 'updateOne' | 'run', when: (args: any) => boolean, times = 1) {
+  const pgDb = !!(p.db as any).pool
+  const key = name === 'run' && pgDb ? 'execute' : name
   const target = name === 'run' ? p.db.drizzle : p.db
-  const original = target[name]
+  const original = target[key]
   let left = times
-  target[name] = function (...a: any[]) {
+  target[key] = function (...a: any[]) {
     if (left > 0 && when(a[0])) { left--; throw new Error('injected failure') }
     return original.apply(this, a)
   }
-  return { restore: () => { target[name] = original }, fired: () => times - left }
+  return { restore: () => { target[key] = original }, fired: () => times - left }
 }
 const sqlText = (q: any) => String((q?.queryChunks || []).map((c: any) => (typeof c === 'string' ? c : Array.isArray(c?.value) ? c.value.join('') : '')).join(''))
 
@@ -142,12 +144,19 @@ test('R1B the lease is a database compare-and-set: concurrent claims and a secon
   const o = await paidOrder({ customerEmail: email() })
   const results = await Promise.all([1, 2, 3, 4, 5].map(() => claim.claimReceipt(p, o.id)))
   assert.equal(results.filter(Boolean).length, 1)
-  const db = new DatabaseSync(process.env.DATABASE_URI!.replace(/^file:/, ''))
-  try {
-    const r: any = db.prepare(`UPDATE orders SET receipt_claimed_at = ?, receipt_attempts = COALESCE(receipt_attempts, 0) + 1 WHERE id = ? AND order_received_email_at IS NULL AND (receipt_claimed_at IS NULL OR receipt_claimed_at < ?)`)
-      .run(new Date().toISOString(), o.id, new Date(Date.now() - claim.RECEIPT_LEASE_MS).toISOString())
-    assert.equal(Number(r.changes), 0, 'a second connection cannot take a live lease')
-  } finally { db.close() }
+  const stale = new Date(Date.now() - claim.RECEIPT_LEASE_MS).toISOString()
+  const pool = (p.db as any).pool
+  if (pool) {
+    const r = await pool.query(`UPDATE orders SET receipt_claimed_at = $1, receipt_attempts = COALESCE(receipt_attempts, 0) + 1 WHERE id = $2 AND order_received_email_at IS NULL AND (receipt_claimed_at IS NULL OR receipt_claimed_at < $3)`, [new Date().toISOString(), o.id, stale])
+    assert.equal(Number(r.rowCount), 0, 'a second connection cannot take a live lease')
+  } else {
+    const db = new DatabaseSync(process.env.DATABASE_URI!.replace(/^file:/, ''))
+    try {
+      const r: any = db.prepare(`UPDATE orders SET receipt_claimed_at = ?, receipt_attempts = COALESCE(receipt_attempts, 0) + 1 WHERE id = ? AND order_received_email_at IS NULL AND (receipt_claimed_at IS NULL OR receipt_claimed_at < ?)`)
+        .run(new Date().toISOString(), o.id, stale)
+      assert.equal(Number(r.changes), 0, 'a second connection cannot take a live lease')
+    } finally { db.close() }
+  }
   assert.equal((await h.read(o.id)).receiptAttempts, 1)
   assert.equal(await claim.claimReceipt(p, o.id, Date.now() + claim.RECEIPT_LEASE_MS + 1000), true, 'an expired lease can be taken over')
 })

@@ -57,7 +57,7 @@ export async function clearLoginFailures(payload: Payload, email: string, outer?
 }
 
 /** Simple fixed-window limiter (used for password-reset requests). True = allowed, and the attempt is counted. */
-export async function rateLimit(payload: Payload, input: { kind: CustomerLimitKind | 'reset-email' | 'reset-ip'; value: string; max: number; windowMs: number; now?: number }): Promise<boolean> {
+export async function rateLimit(payload: Payload, input: { kind: CustomerLimitKind | 'reset-email' | 'reset-ip' | 'client-error-ip'; value: string; max: number; windowMs: number; now?: number }): Promise<boolean> {
   const now = input.now ?? Date.now()
   return inTx(payload, undefined, async (req) => {
     const k = key(input.kind, input.value || 'unknown')

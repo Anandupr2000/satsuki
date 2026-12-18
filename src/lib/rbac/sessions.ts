@@ -1,6 +1,8 @@
 import { JWTAuthentication, type AuthStrategy, type Payload } from 'payload'
 import { atomic } from '../inventory'
 import { inTx } from './tx'
+import { resolveRole } from './identity'
+import { currentRoleConfig } from './roleConfigRead'
 
 /**
  * Staff sessions (B03).
@@ -36,9 +38,9 @@ export const sidFromToken = (token: string): string | null => {
   try { const p = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString('utf8')); return typeof p.sid === 'string' ? p.sid : null } catch { return null }
 }
 
-export async function recordSession(payload: Payload, input: { sid: string; userId: string | number; permissionVersion?: number; now?: number; req?: any }) {
+export async function recordSession(payload: Payload, input: { sid: string; userId: string | number; permissionVersion?: number; roleConfigVersion?: number; now?: number; req?: any }) {
   const at = new Date(input.now ?? Date.now()).toISOString()
-  await inTx(payload, input.req, (req) => payload.create({ collection: col, req, depth: 0, data: { sid: input.sid, user: input.userId, lastActivityAt: at, permissionVersion: input.permissionVersion ?? 0 } as any }))
+  await inTx(payload, input.req, (req) => payload.create({ collection: col, req, depth: 0, data: { sid: input.sid, user: input.userId, lastActivityAt: at, permissionVersion: input.permissionVersion ?? 0, roleConfigVersion: input.roleConfigVersion ?? 0 } as any }))
 }
 
 async function findSession(payload: Payload, sid: string): Promise<any | null> {
@@ -76,6 +78,16 @@ export const staffSessionStrategy: AuthStrategy = {
       await revokeStaffSessions(payload, user.id, { onlySid: sid }).catch(() => undefined)
       return { user: null }
     }
+    // B05: a publish makes every older session of that role invalid on every instance, the moment it commits.
+    const role = resolveRole(user.role)
+    if (role) {
+      const config = await currentRoleConfig(payload, role)
+      if (Number(rec.roleConfigVersion ?? 0) !== config.version) {
+        await revokeStaffSessions(payload, user.id, { onlySid: sid }).catch(() => undefined)
+        return { user: null }
+      }
+      user.roleConfig = config // always set here, so nothing stored or sent by a client is ever used
+    }
     const background = args.headers?.get?.('x-satsuki-background') === '1'
     if (!background && now - new Date(rec.lastActivityAt).getTime() > TOUCH_THROTTLE_MS) {
       await atomic(payload, (req) => payload.update({ collection: col, req, id: rec.id, depth: 0, data: { lastActivityAt: new Date(now).toISOString() } as any })).catch(() => undefined)
@@ -96,4 +108,19 @@ export async function touchSession(payload: Payload, sid: string, now = Date.now
 export async function currentSessionState(payload: Payload, sid: string, now = Date.now()): Promise<SessionState> {
   const rec = await findSession(payload, sid)
   return sessionState(rec ? { createdAt: rec.createdAt, lastActivityAt: rec.lastActivityAt, revokedAt: rec.revokedAt } : null, now)
+}
+
+/**
+ * Payload tries its own `local-jwt` strategy after ours when ours returns no user. For staff that would undo an idle,
+ * expired or out-of-date rejection, so it may only authenticate non-staff. Call once at start-up.
+ */
+export function blockStaffJwtFallback(payload: Payload) {
+  const jwt: any = (payload as any).authStrategies?.find((s: any) => s.name === 'local-jwt')
+  if (!jwt || jwt.satsukiGuarded) return
+  const original = jwt.authenticate
+  jwt.authenticate = async (args: any) => {
+    const result: any = await original(args)
+    return result?.user?.collection === 'users' ? { ...result, user: null } : result
+  }
+  jwt.satsukiGuarded = true
 }

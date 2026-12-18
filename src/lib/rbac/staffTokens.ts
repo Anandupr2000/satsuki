@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import type { Payload } from 'payload'
-import { atomic } from '../inventory'
+import { atomic, lockRows } from '../inventory'
 import { hashSetupToken } from '../orderToken'
 
 /**
@@ -8,8 +8,8 @@ import { hashSetupToken } from '../orderToken'
  * only a hash is stored (purpose included), a code works once (consumed inside a transaction), issuing a new one for the
  * same person and purpose cancels the old one, and a code is bound to one staff account.
  */
-export type StaffTokenPurpose = 'staff_invite' | 'staff_reset'
-export const STAFF_TOKEN_TTL_MS: Record<StaffTokenPurpose, number> = { staff_invite: 24 * 3600_000, staff_reset: 30 * 60_000 }
+export type StaffTokenPurpose = 'staff_invite' | 'staff_reset' | 'staff_email_verify'
+export const STAFF_TOKEN_TTL_MS: Record<StaffTokenPurpose, number> = { staff_invite: 24 * 3600_000, staff_reset: 30 * 60_000, staff_email_verify: 24 * 3600_000 }
 const SHAPE = /^[A-Za-z0-9_-]{43}$/
 type Id = string | number
 const hash = (purpose: StaffTokenPurpose, token: string) => hashSetupToken('staff:' + purpose, token)
@@ -46,6 +46,9 @@ export async function checkStaffToken(payload: Payload, purpose: StaffTokenPurpo
 export async function consumeStaffTokenIn(payload: Payload, req: any, purpose: StaffTokenPurpose, token: string, now = Date.now()) {
   const row = await find(payload, req, purpose, token, now)
   if (!row) return null
+  // B04C: single use across instances. Lock the row, then look again: whoever committed first wins.
+  await lockRows(payload, req, 'staff_tokens', [row.id])
+  if (!(await find(payload, req, purpose, token, now))) return null
   await payload.update({ collection: col, req, id: row.id, depth: 0, data: { consumedAt: new Date(now).toISOString() } as any })
   return (typeof row.user === 'object' ? row.user.id : row.user) as Id
 }
