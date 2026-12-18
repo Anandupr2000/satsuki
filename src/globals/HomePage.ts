@@ -30,7 +30,7 @@ export const HomePage: GlobalConfig = {
             t('eyebrow', 'Small line above the heading', '', 'Optional. Leave empty to hide.'),
             t('heading', 'Heading', 'Collection One'),
             { name: 'subheading', type: 'textarea', defaultValue: 'Embroidered unstitched salwar suit sets, selected in Kerala and ready to be made yours.' },
-            t('buttonLabel', 'Button label', 'Shop the collection', 'Leave empty to hide the button.'),
+            t('buttonLabel', 'Button label', 'Explore', 'Leave empty to hide the button.'),
             t('buttonUrl', 'Button link', '/shop'),
           ],
         },

@@ -1968,6 +1968,10 @@ export interface SiteSetting {
   };
   footer?: {
     tagline?: string | null;
+    /**
+     * Shown at the bottom of every page. {year} becomes the current year. Leave empty to hide.
+     */
+    copyright?: string | null;
     links?:
       | {
           label: string;
@@ -2664,6 +2668,7 @@ export interface SiteSettingsSelect<T extends boolean = true> {
     | T
     | {
         tagline?: T;
+        copyright?: T;
         links?:
           | T
           | {

@@ -6,7 +6,7 @@ import { SubscribeForm } from '@/components/SubscribeForm'
 import { getVariants } from '@/lib/variants'
 import { featuredCollections, listCollections } from '@/lib/collections'
 import { ProductCard } from '@/components/ProductCard'
-import { FloralSketch, LaceSprig } from '@/components/Decor'
+import { FloralSketch, LeafShadow } from '@/components/Decor'
 
 export const dynamic = 'force-dynamic'
 
@@ -48,7 +48,7 @@ export default async function Home() {
       <section className="hero">
         {hero.src && <img className="hero-img" src={hero.src} alt={hero.alt || home.hero.heading} />}
         <div className="hero-fade" />
-        <LaceSprig />
+        <LeafShadow />
         <div className="hero-copy">
           {home.hero.eyebrow && <p className="eyebrow">{home.hero.eyebrow}</p>}
           <h1>{home.hero.heading}</h1>

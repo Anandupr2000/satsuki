@@ -95,3 +95,4 @@ Source: original detailed log through Part AF/row 121; latest owner decisions su
 - 2026-12-18 OBS-01: planning proposal written (docs/obs01/OBS-01-plan.md); stopped at owner-approval gate, nothing built.
 - 2026-12-18 OBS-01: capture+redaction+durable store+Sheets delivery (fake Google tested, SQLite+PG), settings global (Super Admin), alerts, retention. Owner pending: Google service account + sheet + key (docs/obs01/SETUP.md); migrations not applied to owner DB. PROGRESS.md Part AY.
 - 2026-12-18 storefront: hero lace sprigs + mobile card banner + newsletter blossom card (Decor.tsx, globals.css). Dev DB backed up (backups/satsuki-20261218-010605.db) and migrated (storage, approvals, obs).
+- 2026-12-18 collections: many-to-many collections, /collections index + page, home featured sections w/ link, permissions reuse (taxonomy.manage / content.site.edit). Dev DB migrated+seeded (backup taken). PROGRESS.md Part AZ.

@@ -47,6 +47,7 @@ export default async function FrontendLayout({ children }: { children: React.Rea
               {site.footer.links.map((l, i) => (
                 <SmartLink key={i} href={l.url} newTab={l.newTab} className="footer-link">{l.label}</SmartLink>
               ))}
+              {site.footer.copyright && <p className="footer-copy">{site.footer.copyright.replace('{year}', String(new Date().getFullYear()))}</p>}
             </footer>
             <ErrorReporter />
             <UnfinishedOrderToast text={accountSettings.reminder} />

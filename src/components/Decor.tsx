@@ -1,27 +1,16 @@
 // Quiet decorative artwork for the storefront (pure SVG, no image files, hidden from screen readers).
-// LaceSprig: soft white embroidery sprigs laid over the left edge of the hero photo.
+// LeafShadow: a soft leaf-branch shadow on the wall at the left of the hero photo.
 // FloralSketch: a fine line-art blossom for the "new pieces and restocks" card.
 
-const sprig = (x: number, y: number, s: number, r: number, k: string) => (
-  <g key={k} transform={`translate(${x} ${y}) rotate(${r}) scale(${s})`}>
-    <path d="M0 0 C -4 -22 4 -44 0 -70" fill="none" stroke="#fff" strokeOpacity=".75" strokeWidth="1.4" strokeLinecap="round" />
-    {[0, 60, 120, 180, 240, 300].map((a) => <ellipse key={a} cx="0" cy="-70" rx="4.2" ry="11" transform={`rotate(${a} 0 -70)`} fill="#fff" fillOpacity=".62" />)}
-    <circle cx="0" cy="-70" r="3" fill="#f4dcd0" fillOpacity=".9" />
-    <ellipse cx="-9" cy="-30" rx="3.2" ry="8" transform="rotate(-38 -9 -30)" fill="#fff" fillOpacity=".55" />
-    <ellipse cx="9" cy="-46" rx="3.2" ry="8" transform="rotate(38 9 -46)" fill="#fff" fillOpacity=".55" />
-  </g>
-)
-
-export function LaceSprig({ className = '' }: { className?: string }) {
+export function LeafShadow({ className = '' }: { className?: string }) {
+  // Soft shadow of a leafy branch, as if cast on the wall behind the model.
+  const leaves: [number, number, number, number][] = [[58, 70, -38, 1], [92, 120, 34, 1.1], [52, 170, -42, 1.15], [98, 222, 38, 1.05], [60, 268, -34, 1], [104, 62, 44, .8], [46, 120, -64, .75], [90, 300, 30, .9]]
   return (
-    <svg className={`decor-lace ${className}`} viewBox="0 0 120 420" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
-      <defs><filter id="lace-soft"><feGaussianBlur stdDeviation=".55" /></filter></defs>
-      <g filter="url(#lace-soft)">
-        {sprig(34, 150, 1, -14, 'a')}
-        {sprig(78, 290, 1.15, 12, 'b')}
-        {sprig(30, 410, 1.05, -6, 'c')}
-        {sprig(92, 70, .7, 18, 'd')}
-        {[[58, 40], [22, 210], [100, 200], [64, 350], [14, 320], [104, 128]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r={i % 2 ? 2 : 3} fill="#fff" fillOpacity=".6" />)}
+    <svg className={`decor-leaf ${className}`} viewBox="0 0 160 340" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+      <defs><filter id="leaf-soft"><feGaussianBlur stdDeviation="3.2" /></filter></defs>
+      <g filter="url(#leaf-soft)" fill="#8a6657">
+        <path d="M76 340 C 70 260 84 160 74 40" fill="none" stroke="#8a6657" strokeWidth="3" strokeLinecap="round" />
+        {leaves.map(([x, y, r, k], i) => <ellipse key={i} cx={x} cy={y} rx={9 * k} ry={24 * k} transform={`rotate(${r} ${x} ${y})`} />)}
       </g>
     </svg>
   )

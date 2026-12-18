@@ -81,6 +81,7 @@ export const SiteSettings: GlobalConfig = {
           label: 'Footer',
           fields: [
             t('tagline', 'Line under the logo', 'Selected in Kerala'),
+            t('copyright', 'Copyright line', '© {year} Satsuki. All rights reserved.', 'Shown at the bottom of every page. {year} becomes the current year. Leave empty to hide.'),
             { name: 'links', type: 'array', fields: linkFields, defaultValue: [{ label: '@satsuki.co on Instagram', url: 'https://www.instagram.com/satsuki.co', newTab: true }] },
           ],
         },
