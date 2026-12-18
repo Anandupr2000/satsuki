@@ -188,6 +188,7 @@ export const Users: CollectionConfig = {
     { name: 'mustChangePassword', type: 'checkbox', defaultValue: false, access: { update: never }, admin: { position: 'sidebar', readOnly: true } },
     { name: 'tempPasswordExpiresAt', type: 'date', access: { read: never, update: never }, admin: { hidden: true } },
     { name: 'tempPasswordFingerprint', type: 'text', access: { read: never, update: never }, admin: { hidden: true } },
+    { name: 'resendInvite', type: 'ui', admin: { components: { Field: '/components/admin/ResendInviteButton#ResendInviteButton' } } },
     { name: 'isEmergency', label: 'Protected emergency account', type: 'checkbox', defaultValue: false, access: { create: never, update: never }, admin: { position: 'sidebar', readOnly: true } },
     { name: 'permissionVersion', type: 'number', defaultValue: 0, access: { create: never, update: never }, admin: { position: 'sidebar', readOnly: true } },
     { name: 'createdBy', type: 'relationship', relationTo: 'users', access: { update: never }, admin: { position: 'sidebar', readOnly: true } },

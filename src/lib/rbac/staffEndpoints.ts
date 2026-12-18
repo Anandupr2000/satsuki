@@ -1,9 +1,10 @@
 import type { Endpoint, PayloadRequest } from 'payload'
+import { captureError } from '../obs/capture'
 import { clientIp } from './loginThrottle'
 import { currentSessionState, touchSession } from './sessions'
 import { sameOrigin } from './roleConfigEndpoints'
 import { approveEmailChange, cancelEmailChange, completeEmailChange, listApprovals, rejectEmailChange, requestEmailChange, type Tab } from './staffApprovals'
-import { acceptInvitation, createStaff, completePasswordReset, completeTemporaryPassword, requestPasswordReset } from './staffService'
+import { acceptInvitation, createStaff, reissueOnboarding, completePasswordReset, completeTemporaryPassword, requestPasswordReset } from './staffService'
 
 /**
  * REST endpoints on /api/users/*. They REPLACE Payload's built-in forgot-password, reset-password and refresh-token
@@ -16,6 +17,7 @@ const outcome = (o: any) => (o.ok ? json({ ok: true }) : json({ ok: false, reaso
 const guarded = async (fn: () => Promise<unknown>) => {
   try { return json({ ok: true, ...(await fn() as object) }) } catch (e: any) {
     const known = typeof e?.code === 'string' && typeof e?.status === 'number'
+    if (!known) captureError({ category: 'auth', severity: 'error', module: 'staff-endpoints', operation: 'staff.mutation', error: e })
     return json(known ? { ok: false, code: e.code, message: e.message } : { ok: false, code: 'FAILED', message: 'Nothing was changed. Please try again.' }, known ? e.status : 500)
   }
 }
@@ -37,10 +39,13 @@ export const staffEndpoints: Endpoint[] = [
         return json({ ok: true, mode: r.mode, emailed: r.emailed, temporaryPassword: r.temporaryPassword })
       } catch (e: any) {
         const known = typeof e?.code === 'string' && typeof e?.status === 'number'
+        if (!known) captureError({ category: 'auth', severity: 'error', module: 'staff-endpoints', operation: 'staff.invite', error: e })
         return json(known ? { ok: false, code: e.code, message: e.message } : { ok: false, code: 'FAILED', message: 'Nothing was created. Please try again.' }, known ? e.status : 500)
       }
     },
   },
+  // Resend: replaces an unused invitation / temporary password with a fresh one. reissueOnboarding checks staff.manage.
+  { path: '/:id/resend-invite', method: 'post', handler: async (req) => mutate(req, async (u) => { const r = await reissueOnboarding(req.payload, u, /^\d+$/.test(String(req.routeParams?.id)) ? Number(req.routeParams?.id) : String(req.routeParams?.id)); return { mode: r.mode, emailed: r.emailed, temporaryPassword: r.temporaryPassword } }) },
   // B08: shared approvals. Signed-in + same-origin for changes; the service re-checks permission, self-approval, expiry and state.
   {
     path: '/approvals', method: 'get',
