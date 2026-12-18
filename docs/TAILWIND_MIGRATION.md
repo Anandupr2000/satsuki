@@ -17,6 +17,6 @@ Branch: `tailwind-migration`.
 In Chrome on the running dev site, run a script that loads each page in 390px and 1280px iframes, hashes the computed style of every element, stores it in `localStorage` (`cap_before`), then re-runs after the change (`cap_after`) and lists elements whose hash differs. Interactive states (open mobile menu, lightbox, hover) are not covered: check those by hand.
 
 ## Done
-- Footer, collection tiles, collection page.
+- Footer, collection tiles, collection page, header (incl. mobile menu).
 ## Not done
-- Header (and its open mobile menu), home page, shop/product cards, product page, cart/checkout, account forms, order pages, UPI pages, toasts, the four `*.module.css` files; then enable Tailwind preflight and remove `_legacy.scss`.
+- Home page, shop/product cards, product page, cart/checkout, account forms, order pages, UPI pages, toasts, the four `*.module.css` files; then enable Tailwind preflight and remove `_legacy.scss`.
