@@ -1,5 +1,5 @@
 // One-time, safe schema repair for the payment features. Adds ONLY missing columns/tables/indexes; drops nothing.
-// Run from the project root with the dev server STOPPED:   node fix-payment-settings-schema.mjs
+// Run from the project root with the dev server STOPPED:   node scripts/one-off/fix-payment-settings-schema.mjs
 // Back up your .db file first. Re-running is harmless (existing items are skipped).
 import { createClient } from '@libsql/client'
 

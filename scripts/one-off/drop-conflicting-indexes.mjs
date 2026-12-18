@@ -1,6 +1,6 @@
 // Fixes "index ... already exists" at start-up. Drops ONLY ordinary indexes on the tables below; Payload recreates them
 // itself on the next start. No table or row data is touched. Run with the dev server STOPPED (back up the .db file first):
-//   node drop-conflicting-indexes.mjs
+//   node scripts/one-off/drop-conflicting-indexes.mjs
 import { createClient } from '@libsql/client'
 
 const db = createClient({ url: process.env.DATABASE_URI || 'file:./satsuki.db' })
