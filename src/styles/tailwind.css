@@ -1,0 +1,24 @@
+/*
+ * Tailwind entry (plain CSS, processed by PostCSS; Tailwind advises against running it through Sass).
+ * Layer order: legacy rules live in "components", utilities come after and win, CMS custom CSS is unlayered and wins last.
+ * Preflight is NOT imported while the old stylesheet still provides the reset (see _legacy.scss).
+ */
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
+
+/* Bridge to the CMS-controlled CSS variables, so bg-paper / text-brand etc. follow the colours chosen in the admin. */
+@theme inline {
+  --color-paper: var(--paper);
+  --color-band: var(--band);
+  --color-field: var(--field);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-brand: var(--brand);
+  --color-brand-dark: var(--brand-dark);
+  --color-blush: var(--blush);
+  --color-rose: var(--rose);
+  --font-display: var(--display);
+  --font-body: var(--body);
+}

@@ -67,7 +67,7 @@ Postgres test container (if missing): `docker run -d --name satsuki-pg-test -e P
 
 - Reads live in `src/lib/collections.ts`: small functions (`listCollections`, `getCollection`, `productsOf`, `featuredCollections`) taking a `payload` client. Validate any URL param (the slug is regex-checked) and always filter `published`.
 - Pages are server components under `src/app/(frontend)/`: `collections/page.tsx` (index), `collections/[slug]/page.tsx` (note `params` is a Promise in this Next version: `await params`), `shop/page.tsx`, home `page.tsx`. Use `export const dynamic = 'force-dynamic'` for CMS-driven pages and call `notFound()` for unknown slugs.
-- Shared UI: `components/CollectionTiles.tsx`, `ProductCard`. Styles are plain CSS in `src/app/(frontend)/globals.css`; mobile rules sit in the `@media (max-width: 600px)` block.
+- Shared UI: `components/CollectionTiles.tsx`, `ProductCard`. Styles are plain CSS in `src/styles/_legacy.scss` (old rules) and Tailwind utilities in the markup; mobile rules sit in the `@media (max-width: 600px)` block.
 - Home page behaviour: sections for collections marked "show on home" (ordered, each with its own product limit), a link beside each name, falling back to the old section when none are marked. Fall back gracefully whenever CMS data may be empty.
 
 ## 6. Tests

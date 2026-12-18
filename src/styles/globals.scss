@@ -1,0 +1,7 @@
+// Storefront stylesheet entry. Old hand-written rules sit in the "components" layer so Tailwind utilities override them
+// during the migration. Add new partials with @use and include them here.
+@use 'sass:meta';
+
+@layer components {
+  @include meta.load-css('legacy');
+}

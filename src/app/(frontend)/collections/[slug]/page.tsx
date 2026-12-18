@@ -24,8 +24,8 @@ export default async function CollectionPage({ params }: { params: Promise<{ slu
     <>
       <section className="section" style={{ paddingBottom: 0 }}>
         <p className="eyebrow"><Link href="/collections">Collections</Link></p>
-        <div className="coll-head">
-          {c.image && <img className="coll-banner" src={c.image.src} alt={c.image.alt || c.title} />}
+        <div className="mt-2 grid grid-cols-1 items-center gap-6 min-[800px]:grid-cols-[5fr_6fr]">
+          {c.image && <img className="max-h-[22rem] w-full rounded-[.8rem] object-cover" src={c.image.src} alt={c.image.alt || c.title} />}
           <div>
             <h1 className="page-title" style={{ marginBottom: '.75rem' }}>{c.title}</h1>
             {c.intro && <p className="muted" style={{ maxWidth: '38rem' }}>{c.intro}</p>}

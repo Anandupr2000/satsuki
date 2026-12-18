@@ -1,7 +1,8 @@
 import type { Metadata } from 'next'
 import type { CSSProperties } from 'react'
 import { Cormorant_Garamond, Karla } from 'next/font/google'
-import './globals.css'
+import '@/styles/tailwind.css'
+import '@/styles/globals.scss'
 import { CartProvider } from '@/components/CartProvider'
 import { SiteProvider } from '@/components/SiteProvider'
 import { SmartLink } from '@/components/SmartLink'
@@ -43,13 +44,13 @@ export default async function FrontendLayout({ children }: { children: React.Rea
           <CartProvider>
             <Header accountLabel={accountSettings.general.accountLabel} />
             <main>{children}</main>
-            <footer className="footer">
-              <img src={site.logoUrl} alt={site.logoAlt} className="footer-logo" />
-              {site.footer.tagline && <p className="eyebrow">{site.footer.tagline}</p>}
+            <footer className="grid justify-items-center gap-4 border-t border-line bg-paper px-4 pt-14 pb-14 text-center max-[800px]:pt-[1.8rem] max-[800px]:pb-[2.3rem] max-[600px]:gap-3">
+              <img src={site.logoUrl} alt={site.logoAlt} className="h-[2.2rem] w-auto" />
+              {site.footer.tagline && <p className="eyebrow text-muted">{site.footer.tagline}</p>}
               {site.footer.links.map((l, i) => (
-                <SmartLink key={i} href={l.url} newTab={l.newTab} className="footer-link">{l.label}</SmartLink>
+                <SmartLink key={i} href={l.url} newTab={l.newTab} className="text-[.95rem] text-brand underline underline-offset-4 hover:text-brand-dark">{l.label}</SmartLink>
               ))}
-              {site.footer.copyright && <p className="footer-copy">{site.footer.copyright.replace('{year}', String(new Date().getFullYear()))}</p>}
+              {site.footer.copyright && <p className="mt-2 mb-0 text-[.8rem] text-muted">{site.footer.copyright.replace('{year}', String(new Date().getFullYear()))}</p>}
             </footer>
             <ErrorReporter />
             <UnfinishedOrderToast text={accountSettings.reminder} />
