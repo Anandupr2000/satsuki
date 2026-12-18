@@ -49,7 +49,7 @@ export const Users: CollectionConfig = {
   access: {
     admin: ({ req }) => isStaffUser(req.user), // inactive, unfinished-onboarding and role-less accounts never open the CMS
     read: staffOnly,
-    create: () => false, // B07: no direct create (hides Create New). First user: Payload's setup screen; everyone else: /admin/staff-invite via createStaff
+    create: () => false, // B07: no direct create (hides Create New). First user: Payload's setup screen; everyone else: the Invite staff popup on the Users list (createStaff)
     update: ({ req, id }) => isAdminUser(req.user) || (isStaffUser(req.user) && String(req.user!.id) === String(id)),
     delete: () => false, // accounts are deactivated, never deleted: history stays
   },

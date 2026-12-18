@@ -34,7 +34,6 @@ import { NavScrollKeeper as NavScrollKeeper_18e46f90b3df1a196e21912016cbdaa5 } f
 import { SessionWatcher as SessionWatcher_4ef136b840138dba6837ed3cef787e0c } from '../../../components/admin/SessionWatcher'
 import { Dashboard as Dashboard_16b88e9b8c48e393fa86591406efd08f } from '../../../components/admin/Dashboard'
 import { RoleEditor as RoleEditor_5b3f8f3cfdcd0ae40f4ed39b61686e8d } from '../../../components/admin/RoleEditor'
-import { StaffInvite as StaffInvite_e24c1b93abdebd9d2f2d3af94205e2c9 } from '../../../components/admin/StaffInvite'
 import { MyApprovals as MyApprovals_af98bd8832bdb95958ec2c4ada005117 } from '../../../components/admin/MyApprovals'
 import { MyPermissions as MyPermissions_6b49e6317053106bc03b272da030e989 } from '../../../components/admin/MyPermissions'
 import { PendingAccounts as PendingAccounts_bc0218c6f0b62112caa30b32b6d753cf } from '../../../components/admin/PendingAccounts'
@@ -78,7 +77,6 @@ export const importMap = {
   "/components/admin/SessionWatcher#SessionWatcher": SessionWatcher_4ef136b840138dba6837ed3cef787e0c,
   "/components/admin/Dashboard#Dashboard": Dashboard_16b88e9b8c48e393fa86591406efd08f,
   "/components/admin/RoleEditor#RoleEditor": RoleEditor_5b3f8f3cfdcd0ae40f4ed39b61686e8d,
-  "/components/admin/StaffInvite#StaffInvite": StaffInvite_e24c1b93abdebd9d2f2d3af94205e2c9,
   "/components/admin/MyApprovals#MyApprovals": MyApprovals_af98bd8832bdb95958ec2c4ada005117,
   "/components/admin/MyPermissions#MyPermissions": MyPermissions_6b49e6317053106bc03b272da030e989,
   "/components/admin/PendingAccounts#PendingAccounts": PendingAccounts_bc0218c6f0b62112caa30b32b6d753cf,

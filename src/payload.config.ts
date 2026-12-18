@@ -63,7 +63,6 @@ export default buildConfig({
           dashboard: { Component : '/components/admin/Dashboard#Dashboard' },
           // T34: read-only list of order-made accounts waiting for a password (server checks customers.read).
           roleEditor: { Component: '/components/admin/RoleEditor#RoleEditor', path: '/roles' },
-          staffInvite: { Component: '/components/admin/StaffInvite#StaffInvite', path: '/staff-invite' },
           myApprovals: { Component: '/components/admin/MyApprovals#MyApprovals', path: '/approvals' },
           myPermissions: { Component: '/components/admin/MyPermissions#MyPermissions', path: '/my-permissions' },
           pendingAccounts: { Component: '/components/admin/PendingAccounts#PendingAccounts', path: '/pending-accounts' },

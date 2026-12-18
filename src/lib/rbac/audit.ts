@@ -110,8 +110,9 @@ export function buildAuditEvent(actor: any, input: AuditInput): AuditEvent {
   }
 }
 
-let sink: AuditSink | null = null
-export const installAuditSink = (s: AuditSink | null) => { sink = s }
+// Kept on globalThis: Next bundles Payload's init and each route separately, so plain module state is not shared between them.
+const g = globalThis as unknown as { __satsukiAuditSink?: AuditSink | null }
+export const installAuditSink = (s: AuditSink | null) => { g.__satsukiAuditSink = s }
 
 /**
  * Records an event through the installed sink. With no sink installed this THROWS, so a mandatory audit can never be
@@ -119,6 +120,7 @@ export const installAuditSink = (s: AuditSink | null) => { sink = s }
  */
 export async function recordAudit(actor: any, input: AuditInput, ctx?: { req?: unknown }): Promise<AuditEvent> {
   const event = buildAuditEvent(actor, input)
+  const sink = g.__satsukiAuditSink
   if (!sink) throw Object.assign(new Error('Audit is not available, so this action was stopped.'), { status: 503, code: 'AUDIT_UNAVAILABLE' })
   await sink.append(event, ctx)
   return event
