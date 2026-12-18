@@ -4,6 +4,7 @@ import { atomic, lockRows } from '../inventory'
 import { hashSetupToken } from '../orderToken'
 import { recordAudit, requireReason, tryAudit } from './audit'
 import { alertSuperAdmins, defaultDeliver, type Deliver } from './alerts'
+import { inviteHtml, resetHtml } from './staffMail'
 import { assertCan } from './engine'
 import { resolveRole } from './identity'
 import { checkPassword } from './passwordPolicy'
@@ -102,13 +103,14 @@ export async function createStaff(payload: Payload, actor: any, input: InviteInp
     return { user, token }
   })
   let emailed = false
-  if (out.token) emailed = await sendInvite(payload, email, out.token, opts.deliver)
+  if (out.token) emailed = await sendInvite(payload, email, out.token, opts.deliver, input.role)
   return { userId: out.user.id, mode: input.mode, emailed, ...(temp ? { temporaryPassword: temp } : {}) }
 }
 
-async function sendInvite(payload: Payload, to: string, token: string, deliver?: Deliver) {
+async function sendInvite(payload: Payload, to: string, token: string, deliver?: Deliver, role?: string) {
   const d = deliver ?? defaultDeliver(payload)
-  try { return await d(to, 'Your SATSUKI staff invitation', `You have been invited to the SATSUKI admin.\nChoose your password within 24 hours:\n${baseUrl()}/staff/accept?token=${token}\nIf you were not expecting this, ignore this email.`) } catch { return false }
+  const url = `${baseUrl()}/staff/accept?token=${token}`
+  try { return await d(to, 'Your SATSUKI staff invitation', `You have been invited to the SATSUKI admin.\nChoose your password within 24 hours:\n${url}\nIf you were not expecting this, ignore this email.`, inviteHtml(url, { role })) } catch { return false }
 }
 
 /** Replaces an unused invitation or temporary password with a fresh one (old ones stop working at once). */
@@ -128,7 +130,7 @@ export async function reissueOnboarding(payload: Payload, actor: any, userId: Id
     return { u, temp, token }
   })
   let emailed = false
-  if (result.token) emailed = await sendInvite(payload, result.u.email, result.token, opts.deliver)
+  if (result.token) emailed = await sendInvite(payload, result.u.email, result.token, opts.deliver, result.u.role)
   return { userId, mode: result.temp ? 'temporary' : 'invite', emailed, ...(result.temp ? { temporaryPassword: result.temp } : {}) }
 }
 
@@ -186,7 +188,8 @@ export async function requestPasswordReset(payload: Payload, input: { email: str
   if (!u || !isActiveComplete(u)) return { ok: true }
   const { token } = await issueStaffToken(payload, { purpose: 'staff_reset', userId: u.id })
   const d = opts.deliver ?? defaultDeliver(payload)
-  try { await d(u.email, 'Reset your SATSUKI staff password', `Use this link within 30 minutes to choose a new password:\n${baseUrl()}/staff/reset?token=${token}\nIf you did not ask for this, ignore this email; your password has not changed.`) } catch { /* generic answer regardless */ }
+  const url = `${baseUrl()}/staff/reset?token=${token}`
+  try { await d(u.email, 'Reset your SATSUKI staff password', `Use this link within 30 minutes to choose a new password:\n${url}\nIf you did not ask for this, ignore this email; your password has not changed.`, resetHtml(url, 'We received a request to choose a new password for your staff account. Use the button below within 30 minutes.')) } catch { /* generic answer regardless */ }
   return { ok: true }
 }
 
@@ -226,7 +229,8 @@ export async function adminTriggerReset(payload: Payload, actor: any, userId: Id
   })
   const d = opts.deliver ?? defaultDeliver(payload)
   let emailed = false
-  try { emailed = await d(u.email, 'Reset your SATSUKI staff password', `A Super Administrator sent you a link. Use it within 30 minutes to choose a new password:\n${baseUrl()}/staff/reset?token=${token}`) } catch { /* */ }
+  const url = `${baseUrl()}/staff/reset?token=${token}`
+  try { emailed = await d(u.email, 'Reset your SATSUKI staff password', `A Super Administrator sent you a link. Use it within 30 minutes to choose a new password:\n${url}`, resetHtml(url, 'A Super Administrator sent you this link. Use it within 30 minutes to choose a new password.')) } catch { /* */ }
   return { ok: true as const, emailed }
 }
 

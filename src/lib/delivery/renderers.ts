@@ -20,6 +20,7 @@ export async function renderOrderStatus(payload: any, row: Row): Promise<MailCon
   return buildTemplated({
     subject: tpl.subject,
     body: tpl.body,
+    kind: `order-${event}`,
     vars: {
       name: order.customerName || 'there',
       orderNumber: order.orderNumber,

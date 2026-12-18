@@ -4,6 +4,8 @@ import { EMAIL_DEFAULTS } from './emailTemplates'
 import { mergeDefaults } from './accountText'
 import { getSite } from './site'
 import { classify, type Failure } from './delivery/core'
+import { renderTemplate } from './emailRender'
+export { renderTemplate }
 
 export type SendInput = { to: string; subject: string; text: string; html: string; kind: string }
 // `failure` (T36) tells the outbox whether a retry is sensible. Existing callers ignore it.
@@ -119,32 +121,13 @@ async function viaResend(s: any, input: SendInput): Promise<Result> {
 }
 
 // ---- Template rendering ----
-const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-const LINK_KEYS = ['trackingLink', 'createAccountLink', 'accountOrderLink', 'setupLink', 'resetLink', 'verifyLink', 'orderLink']
-
-export function renderTemplate(tpl: string, vars: Record<string, string>, brand: { name: string; colour: string }) {
-  // text version: plain substitution
-  const text = tpl.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m))
-  // html version: escape everything first, then insert links and values safely
-  const html = esc(tpl)
-    .replace(/\{(\w+)\}/g, (m, k) => {
-      if (!(k in vars)) return m
-      return LINK_KEYS.includes(k) ? `<a href="${esc(vars[k])}" style="color:${brand.colour}">${esc(vars[k])}</a>` : esc(vars[k])
-    })
-    .split(/\n{2,}/)
-    .map((p) => `<p style="margin:0 0 16px">${p.replace(/\n/g, '<br>')}</p>`)
-    .join('')
-  const wrapped = `<div style="font-family:Georgia,serif;color:#3f2a1c;max-width:560px;margin:0 auto;padding:24px;line-height:1.6"><div style="font-size:22px;letter-spacing:.08em;color:${brand.colour};margin-bottom:24px">${esc(brand.name)}</div>${html}</div>`
-  return { text, html: wrapped }
-}
-
 /** Renders a template to a ready-to-send subject/text/html. Used at send time, so private links are never stored. */
-export async function buildTemplated(opts: { subject: string; body: string; vars: Record<string, string> }) {
+export async function buildTemplated(opts: { subject: string; body: string; vars: Record<string, string>; kind?: string }) {
   const site: any = await getSite()
   const vars = { brand: site.brandName, ...opts.vars }
   const brand = { name: site.brandName, colour: site.theme?.brand || '#774b30' }
   const subject = opts.subject.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? (vars as any)[k] : m))
-  const { text, html } = renderTemplate(opts.body, vars, brand)
+  const { text, html } = renderTemplate(opts.body, vars, brand, opts.kind)
   return { subject, text, html }
 }
 
@@ -152,6 +135,6 @@ export async function sendTemplated(
   payload: any,
   opts: { to: string; kind: string; subject: string; body: string; vars: Record<string, string> },
 ): Promise<Result> {
-  const mail = await buildTemplated(opts)
+  const mail = await buildTemplated({ ...opts, kind: opts.kind })
   return sendEmail(payload, { to: opts.to, kind: opts.kind, ...mail })
 }

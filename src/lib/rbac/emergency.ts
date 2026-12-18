@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import type { Payload } from 'payload'
 import { atomic } from '../inventory'
 import { defaultDeliver, type Deliver } from './alerts'
+import { inviteHtml } from './staffMail'
 import { assertCan } from './engine'
 import { recordAudit } from './audit'
 import { staffIdentity } from './identity'
@@ -56,7 +57,7 @@ export async function inviteEmergencySuperAdmin(payload: Payload, actor: any, in
   if (out.status !== 'created') return out
   let emailed = false
   try {
-    emailed = await (input.deliver ?? defaultDeliver(payload))(email, 'Your SATSUKI emergency administrator invitation', `You have been invited as the SATSUKI emergency administrator.\nChoose your password within 24 hours:\n${baseUrl()}/staff/accept?token=${out.token}\nKeep this account for emergencies only. If you were not expecting this, ignore this email.`)
+    emailed = await (input.deliver ?? defaultDeliver(payload))(email, 'Your SATSUKI emergency administrator invitation', `You have been invited as the SATSUKI emergency administrator.\nChoose your password within 24 hours:\n${baseUrl()}/staff/accept?token=${out.token}\nKeep this account for emergencies only. If you were not expecting this, ignore this email.`, inviteHtml(`${baseUrl()}/staff/accept?token=${out.token}`, { role: 'superAdmin', emergency: true }))
   } catch { /* the invitation can be reissued from the staff screen */ }
   return { status: 'invited', userId: out.user.id, emailed }
 }

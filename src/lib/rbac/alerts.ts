@@ -1,15 +1,16 @@
 import type { Payload } from 'payload'
 import { sendEmail } from '../email'
+import { noticeHtml } from './staffMail'
 
 /**
  * Essential security emails to the other active Super Admins. Never contains secrets, passwords, codes or the
  * account's email: just that something happened and where to look. Best effort: a mail problem never blocks the
  * sign-in or the action that triggered it (the in-app alert and audit record are B04).
  */
-export type Deliver = (to: string, subject: string, text: string) => Promise<boolean>
+export type Deliver = (to: string, subject: string, text: string, html?: string) => Promise<boolean>
 
-export const defaultDeliver = (payload: Payload): Deliver => async (to, subject, text) => {
-  const res = await sendEmail(payload, { to, kind: 'staff-security', subject, text, html: '<p>' + text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\n/g, '<br>') + '</p>' })
+export const defaultDeliver = (payload: Payload): Deliver => async (to, subject, text, html) => {
+  const res = await sendEmail(payload, { to, kind: 'staff-security', subject, text, html: html ?? noticeHtml(subject, text) })
   return res.ok
 }
 
