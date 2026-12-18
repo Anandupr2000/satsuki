@@ -1263,6 +1263,32 @@
     @apply min-h-6;
   }
 
+  .auth-redirect {
+    @apply flex flex-col gap-3 border border-current/20 p-4 text-[.95rem];
+  }
+
+  .auth-redirect-row {
+    @apply flex items-center gap-3;
+  }
+
+  .auth-redirect-count {
+    @apply inline-flex h-9 w-9 items-center justify-center rounded-full border border-current text-lg font-semibold;
+  }
+
+  .auth-redirect-bar {
+    @apply h-1 w-full overflow-hidden bg-current/15;
+  }
+
+  .auth-redirect-fill {
+    @apply h-full w-full origin-left bg-current;
+    animation: auth-redirect-shrink linear forwards;
+  }
+
+  @keyframes auth-redirect-shrink {
+    from { transform: scaleX(1); }
+    to { transform: scaleX(0); }
+  }
+
   .auth-hint {
     @apply -mt-2 mb-0 text-[.9rem] text-muted;
   }

@@ -5,6 +5,7 @@ import { getTemplates, sendTemplated } from './email'
 import { inr } from './format'
 import { accountOrderUrl, createAccountUrl, setupUrl, trackUrl } from './orderLinks'
 import { issueSetupToken, revokeOtherSetupTokens, revokeSetupTokenById, setupProblem } from './setupTokens'
+import { swallow } from './obs/capture'
 
 /**
  * T33. A staff member re-sends the "choose your password" email to an order-made account that is still waiting for one.
@@ -111,7 +112,7 @@ export async function resendSetupLink(
       return { status: 'sent', expiresAt: issued.expiresAt }
     } catch (e) {
       console.error('Setup link resend failed') // nothing about the code or the address is logged
-      if (issued) await revokeSetupTokenById(payload, issued.tokenId).catch(() => undefined) // the earlier link stays usable
+      if (issued) await revokeSetupTokenById(payload, issued.tokenId).catch(swallow('auth', 'setupResend', 'revokeEarlierSetupLink')) // the earlier link stays usable
       await tryAudit(actor, { category: 'auth', action: 'customer.setupLink.resend', outcome: 'failed', resource, after: { orderNumber: order.orderNumber, status: 'email_failed' } })
       return { status: 'email_failed' }
     }

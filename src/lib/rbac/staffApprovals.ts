@@ -7,6 +7,7 @@ import { alertSuperAdmins, defaultDeliver, type Deliver } from './alerts'
 import { assertCan, can } from './engine'
 import { revokeStaffSessions } from './sessions'
 import { checkStaffToken, consumeStaffTokenIn, issueStaffToken, revokeStaffTokens } from './staffTokens'
+import { swallow } from '../obs/capture'
 
 /**
  * B08 shared approval foundation (request / review / approve / reject / execute / history). Only `staff_email_change` is
@@ -111,7 +112,7 @@ export async function approveEmailChange(payload: Payload, actor: any, id: Id, i
   })
   if (!out) throw err('This request expired.', 'EXPIRED', 410)
   let emailed = false
-  try { emailed = await deliver(out.row.newEmail, 'Confirm your new SATSUKI staff email address', `Your request to use this address for your SATSUKI staff sign-in was approved.\nConfirm it within 24 hours:\n${baseUrl()}/staff/verify-email?token=${out.token}\nYour current address stays active until you confirm. If you did not ask for this, ignore this email.`) } catch { /* */ }
+  try { emailed = await deliver(out.row.newEmail, 'Confirm your new SATSUKI staff email address', `Your request to use this address for your SATSUKI staff sign-in was approved.\nConfirm it within 24 hours:\n${baseUrl()}/staff/verify-email?token=${out.token}\nYour current address stays active until you confirm. If you did not ask for this, ignore this email.`) } catch (e) { swallow('email', 'staffApprovals', 'confirmEmail')(e) }
   return { ok: true as const, emailed }
 }
 
@@ -131,7 +132,7 @@ export async function rejectEmailChange(payload: Payload, actor: any, id: Id, in
   })
   if (!row) throw err('This request expired.', 'EXPIRED', 410)
   const subject = await loadUser(payload, idOf(row.subject)).catch(() => null)
-  if (subject) { try { await (opts.deliver ?? defaultDeliver(payload))(subject.email, 'Your SATSUKI email change request was not approved', 'A Super Administrator did not approve your request to change your sign-in email address. Your address has not changed.') } catch { /* */ } }
+  if (subject) { try { await (opts.deliver ?? defaultDeliver(payload))(subject.email, 'Your SATSUKI email change request was not approved', 'A Super Administrator did not approve your request to change your sign-in email address. Your address has not changed.') } catch (e) { swallow('email', 'staffApprovals', 'rejectedEmail')(e) } }
   return { ok: true as const }
 }
 
@@ -196,7 +197,7 @@ export async function completeEmailChange(payload: Payload, input: { token: stri
     })
   } catch { return { ok: false, reason: 'failed' } }
   if (!done) return { ok: false, reason: 'invalid' }
-  try { await (opts.deliver ?? defaultDeliver(payload))(done.oldEmail, 'Your SATSUKI staff email address was changed', 'The sign-in email address on your SATSUKI staff account was changed after approval. You have been signed out everywhere. If this was not you, contact a Super Administrator immediately.') } catch { /* */ }
+  try { await (opts.deliver ?? defaultDeliver(payload))(done.oldEmail, 'Your SATSUKI staff email address was changed', 'The sign-in email address on your SATSUKI staff account was changed after approval. You have been signed out everywhere. If this was not you, contact a Super Administrator immediately.') } catch (e) { swallow('email', 'staffApprovals', 'changedEmail')(e) }
   return { ok: true }
 }
 

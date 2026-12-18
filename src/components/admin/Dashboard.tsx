@@ -1,4 +1,5 @@
 import { can as allowed } from '../../lib/rbac/engine'
+import { navVisible } from '../../lib/rbac/navAccess'
 import { DashboardKpis } from './DashboardKpis'
 
 const ORDER = ['Administration', 'Content', 'Collections', 'Payments', 'Shoppers']
@@ -16,16 +17,16 @@ export async function Dashboard(props: any) {
   const push = (g: any, item: Item) => { const k = label(g, 'Other'); (groups[k] ||= []).push(item) }
 
   for (const c of payload.config.collections) {
-    if (c.admin?.hidden === true || !c.admin?.group) continue
+    if (c.admin?.hidden === true || !c.admin?.group || !navVisible(user, c.slug)) continue
     if (perms && !can(perms.collections?.[c.slug]?.read)) continue
     push(c.admin.group, { label: label(c.labels?.plural, c.slug), href: `${admin}/collections/${c.slug}`, add: perms && !can(perms.collections?.[c.slug]?.create) ? undefined : `${admin}/collections/${c.slug}/create` })
   }
   // T34: shortcut to the read-only pending-accounts list, for staff who may view customers.
-  if (!perms || can(perms.collections?.customers?.read)) push('Shoppers', { label: 'Pending accounts', href: `${admin}/pending-accounts` })
+  if ((!perms || can(perms.collections?.customers?.read)) && allowed(user, 'customers.read')) push('Shoppers', { label: 'Pending accounts', href: `${admin}/pending-accounts` })
   if (allowed(user, 'roles.read')) push('Administration', { label: 'Role editor', href: `${admin}/roles` })
   if (allowed(user, 'permissions.viewOwn')) push('Administration', { label: 'My permissions', href: `${admin}/my-permissions` })
   for (const g of payload.config.globals) {
-    if (g.admin?.hidden === true || !g.admin?.group) continue
+    if (g.admin?.hidden === true || !g.admin?.group || !navVisible(user, g.slug)) continue
     if (perms && !can(perms.globals?.[g.slug]?.read)) continue
     push(g.admin.group, { label: label(g.label, g.slug), href: `${admin}/globals/${g.slug}` })
   }

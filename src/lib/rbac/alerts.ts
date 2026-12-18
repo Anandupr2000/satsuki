@@ -1,6 +1,7 @@
 import type { Payload } from 'payload'
 import { sendEmail } from '../email'
 import { noticeHtml } from './staffMail'
+import { swallow } from '../obs/capture'
 
 /**
  * Essential security emails to the other active Super Admins. Never contains secrets, passwords, codes or the
@@ -24,7 +25,7 @@ export async function alertSuperAdmins(payload: Payload, input: { subject: strin
   for (const u of docs as any[]) {
     if (input.excludeUserId != null && String(u.id) === String(input.excludeUserId)) continue
     if (u.onboardingState === 'pending') continue
-    try { if (await deliver(u.email, input.subject, input.text)) sent++ } catch { /* best effort */ }
+    try { if (await deliver(u.email, input.subject, input.text)) sent++ } catch (e) { swallow('email', 'alerts', 'alertSuperAdmin')(e) }
   }
   return sent
 }

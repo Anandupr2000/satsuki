@@ -118,6 +118,7 @@ export const EmailSettings: GlobalConfig = {
         {
           label: 'Templates',
           fields: [
+            { type: 'ui', name: 'emailPreview', admin: { components: { Field: '/components/admin/EmailPreview#EmailPreview' } } },
             {
               type: 'ui',
               name: 'placeholdersNote',

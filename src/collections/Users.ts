@@ -18,7 +18,7 @@ const deny = (message: string, status = 403) => new APIError(message, status, un
 const never: FieldAccess = () => false
 const SELF_EDITABLE = ['name', 'phone', 'photo']
 // Fields only the staff service may change.
-const SERVICE_ONLY = ['role', 'status', 'onboardingState', 'mustChangePassword', 'tempPasswordExpiresAt', 'tempPasswordFingerprint', 'isEmergency', 'permissionVersion', 'roleHistory', 'createdBy', 'lastLoginAt', 'designation']
+const SERVICE_ONLY = ['role', 'status', 'onboardingState', 'mustChangePassword', 'tempPasswordExpiresAt', 'tempPasswordFingerprint', 'isEmergency', 'permissionVersion', 'roleHistory', 'createdBy', 'lastLoginAt']
 
 const SETUP_HIDDEN = new Set(['phone', 'photo', 'role', 'designation', 'status', 'onboardingState', 'mustChangePassword', 'isEmergency', 'permissionVersion', 'createdBy', 'lastLoginAt', 'roleHistory'])
 const hideOnSetup = (fields: Field[]): Field[] =>
@@ -34,7 +34,7 @@ if (RELAXED_PASSWORDS) console.warn('[rbac] RBAC_DEV_RELAXED_PASSWORDS is on: th
 
 export const Users: CollectionConfig = {
   slug: 'users',
-  admin: { components: { beforeList: ['/components/admin/InviteStaffLink#InviteStaffLink'] }, useAsTitle: 'email', group: 'Administration', defaultColumns: ['email', 'name', 'role', 'status'] },
+  admin: { components: { beforeList: ['/components/admin/InviteStaffLink#InviteStaffLink', '/components/admin/EmergencyInviteLink#EmergencyInviteLink'] }, useAsTitle: 'email', group: 'Administration', defaultColumns: ['email', 'name', 'role', 'status'] },
   auth: {
     // Payload's own lockout is replaced by the progressive account/IP limits in lib/rbac/loginThrottle.ts.
     maxLoginAttempts: 0,
@@ -173,7 +173,7 @@ export const Users: CollectionConfig = {
       access: { update: never },
       admin: { position: 'sidebar', description: 'Changed only through the staff role action (needs a reason).' },
     },
-    { name: 'designation', type: 'text', access: { update: never }, admin: { position: 'sidebar', description: 'Optional job title.' } },
+    { name: 'designation', type: 'text', access: { update: ({ req }) => isAdminUser(req.user) }, admin: { position: 'sidebar', description: 'Optional job title. Editable by admins.' } },
     {
       name: 'status', type: 'select', defaultValue: 'active', required: true,
       options: [{ label: 'Active', value: 'active' }, { label: 'Inactive', value: 'inactive' }],
@@ -188,6 +188,7 @@ export const Users: CollectionConfig = {
     { name: 'mustChangePassword', type: 'checkbox', defaultValue: false, access: { update: never }, admin: { position: 'sidebar', readOnly: true } },
     { name: 'tempPasswordExpiresAt', type: 'date', access: { read: never, update: never }, admin: { hidden: true } },
     { name: 'tempPasswordFingerprint', type: 'text', access: { read: never, update: never }, admin: { hidden: true } },
+    { name: 'staffAccessActions', type: 'ui', admin: { position: 'sidebar', components: { Field: '/components/admin/StaffAccessActions#StaffAccessActions' } } },
     { name: 'resendInvite', type: 'ui', admin: { components: { Field: '/components/admin/ResendInviteButton#ResendInviteButton' } } },
     { name: 'isEmergency', label: 'Protected emergency account', type: 'checkbox', defaultValue: false, access: { create: never, update: never }, admin: { position: 'sidebar', readOnly: true } },
     { name: 'permissionVersion', type: 'number', defaultValue: 0, access: { create: never, update: never }, admin: { position: 'sidebar', readOnly: true } },

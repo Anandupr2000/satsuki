@@ -3,6 +3,7 @@ import { atomic } from '../inventory'
 import { inTx } from './tx'
 import { resolveRole } from './identity'
 import { currentRoleConfig } from './roleConfigRead'
+import { swallow } from '../obs/capture'
 
 /**
  * Staff sessions (B03).
@@ -75,7 +76,7 @@ export const staffSessionStrategy: AuthStrategy = {
     const now = Date.now()
     const st = sessionState(rec ? { createdAt: rec.createdAt, lastActivityAt: rec.lastActivityAt, revokedAt: rec.revokedAt } : null, now)
     if (st.status !== 'ok') {
-      await revokeStaffSessions(payload, user.id, { onlySid: sid }).catch(() => undefined)
+      await revokeStaffSessions(payload, user.id, { onlySid: sid }).catch(swallow('auth', 'sessions', 'revokeStaffSessions'))
       return { user: null }
     }
     // B05: a publish makes every older session of that role invalid on every instance, the moment it commits.
@@ -83,7 +84,7 @@ export const staffSessionStrategy: AuthStrategy = {
     if (role) {
       const config = await currentRoleConfig(payload, role)
       if (Number(rec.roleConfigVersion ?? 0) !== config.version) {
-        await revokeStaffSessions(payload, user.id, { onlySid: sid }).catch(() => undefined)
+        await revokeStaffSessions(payload, user.id, { onlySid: sid }).catch(swallow('auth', 'sessions', 'revokeStaffSessions'))
         return { user: null }
       }
       user.roleConfig = config // always set here, so nothing stored or sent by a client is ever used

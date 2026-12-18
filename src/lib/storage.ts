@@ -7,6 +7,7 @@ import { getStorageFilePath } from '@payloadcms/plugin-cloud-storage/utilities'
 import { UPLOAD_CONTENT_SECURITY_POLICY } from 'payload/internal'
 import type { Plugin } from 'payload'
 import { alternativeStorage, bucketFor, currentStorage, s3Client, type Resolved } from './storageSettings'
+import { swallow } from './obs/capture'
 
 /**
  * B04C object storage with a RUNTIME switch (see storageSettings.ts): local disk or S3-compatible (Cloudflare R2).
@@ -65,7 +66,7 @@ const dynamicAdapter: Adapter = ({ collection, prefix = '' }) => ({
     const active = await currentStorage(req.payload)
     await remove(active, collection.slug, storageFilePath)
     const other = await alternativeStorage(req.payload, active)
-    if (other) await remove(other, collection.slug, storageFilePath).catch(() => undefined) // a leftover copy on the other side; best effort
+    if (other) await remove(other, collection.slug, storageFilePath).catch(swallow('system', 'storage', 'removeLeftoverCopy')) // a leftover copy on the other side; best effort
   },
   staticHandler: async (req, { doc, params: { filename, clientUploadContext } }) => {
     const key = await getStorageFilePath({ clientUploadContext, collection, collectionPrefix: prefix, doc, filename, req, useCompositePrefixes: false } as any)

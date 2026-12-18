@@ -119,3 +119,14 @@ export function categoryForRoute(route: string): ErrorCategory {
   if (/^\/admin|\/api\//.test(r)) return 'cms_admin'
   return 'api_server'
 }
+
+/**
+ * For best-effort steps whose failure must not break the caller but must not vanish either:
+ *   await step().catch(swallow('order', 'order', 'releaseReceipt'))        // resolves to `fallback` (default undefined)
+ * Records a `warning` (non-blocking, never throws) and returns the fallback. Expected 4xx outcomes are not recorded.
+ */
+export const swallow = <T = undefined>(category: ErrorCategory, module: string, operation: string, fallback?: T, severity: Severity = 'warning') =>
+  (error: unknown): T => {
+    if (!isExpected(error)) captureError({ category, severity, module, operation, error })
+    return fallback as T
+  }

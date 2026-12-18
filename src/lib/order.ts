@@ -6,6 +6,7 @@ import { inr } from './format'
 import { claimReceipt, dueReceiptOrders, markReceiptSent, releaseReceipt, RECEIPT_FALLBACK_AFTER, RECEIPT_HARD_MAX } from './receiptClaim'
 
 import { PAID_STATES } from './inventory'
+import { swallow } from './obs/capture'
 
 // Coalesce concurrent deliveries inside this process. This is only an optimisation: correctness across restarts and
 // across several app processes comes from the durable lease in receiptClaim.ts (R1B), never from this map.
@@ -56,7 +57,7 @@ async function flagForStaff(payload: any, orderId: number, note: string) {
     const o: any = await payload.findByID({ collection: 'orders', id: orderId, depth: 0 })
     const prior = String(o.reviewNote || '')
     await payload.update({ collection: 'orders', id: orderId, depth: 0, context: { stockHandled: true }, data: { needsReview: true, reviewNote: prior.includes(note) ? prior : (prior ? prior + '\n' : '') + note } })
-  } catch { /* flagging is best effort */ }
+  } catch (e) { swallow('order', 'order', 'flagNeedsReview')(e) }
 }
 
 async function notifyPaid(payload: any, id: number, opts: Options): Promise<ReceiptOutcome> {
@@ -81,7 +82,7 @@ async function notifyPaid(payload: any, id: number, opts: Options): Promise<Rece
   const attempt = Number(order.receiptAttempts) || 1
   const fallback = attempt >= RECEIPT_FALLBACK_AFTER // too many failures: send the plain receipt rather than none
   const fail = async (code: string): Promise<ReceiptOutcome> => {
-    await releaseReceipt(payload, id, code, attempt, opts.now).catch(() => undefined)
+    await releaseReceipt(payload, id, code, attempt, opts.now).catch(swallow('order', 'order', 'releaseReceipt'))
     logReceipt('attempt_failed', id, attempt, code)
     if (attempt >= RECEIPT_HARD_MAX) await flagForStaff(payload, id, 'Receipt email could not be sent automatically. Use a manual resend or contact the customer.')
     return 'retry'
@@ -156,7 +157,7 @@ async function notifyPaid(payload: any, id: number, opts: Options): Promise<Rece
     })
     if (!res.ok) {
       // Never delivered, so cancel it (earlier codes stay untouched). Keeps stray live codes out of the staff-resend cooldown logic.
-      if (setupTokenId != null) await revokeSetupTokenById(payload, setupTokenId).catch(() => undefined)
+      if (setupTokenId != null) await revokeSetupTokenById(payload, setupTokenId).catch(swallow('order', 'order', 'revokeSetupToken'))
       return await fail('send_failed')
     }
     if (await markReceiptSent(payload, id, opts.now)) {
@@ -169,7 +170,7 @@ async function notifyPaid(payload: any, id: number, opts: Options): Promise<Rece
     return 'sent_unmarked'
   } catch (e) {
     logReceipt('unexpected_error', id, attempt, e instanceof Error ? e.name : 'unknown')
-    await releaseReceipt(payload, id, 'unexpected_error', attempt, opts.now).catch(() => undefined)
+    await releaseReceipt(payload, id, 'unexpected_error', attempt, opts.now).catch(swallow('order', 'order', 'releaseReceipt unexpected_error'))
     return 'error'
   }
 }

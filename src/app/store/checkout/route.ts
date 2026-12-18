@@ -12,6 +12,7 @@ import { checkoutGate } from '@/lib/payments/checkout'
 import { stripeForOrder } from '@/lib/payments/server'
 import { validateDetails } from '@/lib/upi'
 import { createUpiOrder } from '@/lib/upiOrder'
+import { swallow } from '@/lib/obs/capture'
 
 async function handle(req: Request) {
   const body = (await req.json().catch(() => ({}))) as { items?: { id: number; variantId?: string; quantity: number }[]; createAccount?: unknown; method?: unknown; details?: unknown }
@@ -121,7 +122,7 @@ async function handle(req: Request) {
   } catch (err) {
     console.error('Stripe session failed', err instanceof Error ? err.message : err)
     // Nobody can pay for this order, so give the stock back straight away.
-    await releaseOrderStock(payload, order.id, { status: 'cancelled', needsReview: false }).catch(() => undefined)
+    await releaseOrderStock(payload, order.id, { status: 'cancelled', needsReview: false }).catch(swallow('checkout', 'checkout', 'releaseOrderStock after stripe failure'))
     return NextResponse.json({ message: 'We could not start the payment. Please try again.' }, { status: 502 })
   }
 

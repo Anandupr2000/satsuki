@@ -184,6 +184,26 @@ test('expected outcomes are not errors; unexpected 5xx and exceptions through wi
   assert.equal(C.categoryForRoute('/store/upi-proof'), 'upi'); assert.equal(C.categoryForRoute('/store/cron/expire-orders'), 'system')
 })
 
+test('swallow: a swallowed failure resolves to the fallback and still lands in the errors collection; expected 4xx is not recorded', async () => {
+  const boom = () => Promise.reject(new Error('release failed for order 42'))
+  assert.equal(await boom().catch(C.swallow('order', 't-swallow', 'releaseReceipt')), undefined)
+  assert.equal(await boom().catch(C.swallow('order', 't-swallow', 'lookup', null)), null)
+  await Promise.reject(Object.assign(new Error('not found'), { status: 404 })).catch(C.swallow('order', 't-swallow', 'expected'))
+  assert.doesNotThrow(() => C.swallow('email', 't-swallow', 'sync')(new Error('mail down')))
+  await drain()
+  const rows = await events({ module: { equals: 't-swallow' } })
+  const byOp = Object.fromEntries(rows.map((r) => [r.operation, r]))
+  assert.ok(byOp.releaseReceipt, 'row stored'); assert.equal(byOp.releaseReceipt.category, 'order'); assert.equal(byOp.releaseReceipt.severity, 'warning')
+  assert.equal(byOp.releaseReceipt.status, 'open'); assert.equal(byOp.releaseReceipt.sheetState, 'pending'); assert.match(byOp.releaseReceipt.message, /release failed/)
+  assert.ok(byOp.lookup && byOp.sync, 'each operation is its own row')
+  assert.equal(byOp.expected, undefined, '4xx is not an error')
+  // the same operation failing again only counts
+  await boom().catch(C.swallow('order', 't-swallow', 'releaseReceipt'))
+  await drain()
+  const again = (await events({ module: { equals: 't-swallow' }, operation: { equals: 'releaseReceipt' } }))
+  assert.equal(again.length, 1); assert.equal(again[0].occurrences, 2)
+})
+
 // ---------------- settings ----------------
 test('settings: Super Admin only; link and key validated; key encrypted, write-only; audited without secrets', async () => {
   await assert.rejects(p.updateGlobal({ slug: 'observability-settings' as any, user: om, overrideAccess: false, data: { enabled: false } }))

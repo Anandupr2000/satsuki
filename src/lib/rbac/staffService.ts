@@ -12,6 +12,7 @@ import { ROLES, type Role } from './registry'
 import { rateLimit } from './loginThrottle'
 import { revokeStaffSessions } from './sessions'
 import { checkStaffToken, consumeStaffTokenIn, issueStaffToken, revokeStaffTokens } from './staffTokens'
+import { swallow } from '../obs/capture'
 
 /**
  * Staff lifecycle (B03). Every change to who staff are, what role they hold, whether they are active, and their
@@ -189,7 +190,7 @@ export async function requestPasswordReset(payload: Payload, input: { email: str
   const { token } = await issueStaffToken(payload, { purpose: 'staff_reset', userId: u.id })
   const d = opts.deliver ?? defaultDeliver(payload)
   const url = `${baseUrl()}/staff/reset?token=${token}`
-  try { await d(u.email, 'Reset your SATSUKI staff password', `Use this link within 30 minutes to choose a new password:\n${url}\nIf you did not ask for this, ignore this email; your password has not changed.`, resetHtml(url, 'We received a request to choose a new password for your staff account. Use the button below within 30 minutes.')) } catch { /* generic answer regardless */ }
+  try { await d(u.email, 'Reset your SATSUKI staff password', `Use this link within 30 minutes to choose a new password:\n${url}\nIf you did not ask for this, ignore this email; your password has not changed.`, resetHtml(url, 'We received a request to choose a new password for your staff account. Use the button below within 30 minutes.')) } catch (e) { swallow('email', 'staffService', 'resetEmail')(e) }
   return { ok: true }
 }
 
@@ -230,7 +231,7 @@ export async function adminTriggerReset(payload: Payload, actor: any, userId: Id
   const d = opts.deliver ?? defaultDeliver(payload)
   let emailed = false
   const url = `${baseUrl()}/staff/reset?token=${token}`
-  try { emailed = await d(u.email, 'Reset your SATSUKI staff password', `A Super Administrator sent you a link. Use it within 30 minutes to choose a new password:\n${url}`, resetHtml(url, 'A Super Administrator sent you this link. Use it within 30 minutes to choose a new password.')) } catch { /* */ }
+  try { emailed = await d(u.email, 'Reset your SATSUKI staff password', `A Super Administrator sent you a link. Use it within 30 minutes to choose a new password:\n${url}`, resetHtml(url, 'A Super Administrator sent you this link. Use it within 30 minutes to choose a new password.')) } catch (e) { swallow('email', 'staffService', 'adminResetEmail')(e) }
   return { ok: true as const, emailed }
 }
 

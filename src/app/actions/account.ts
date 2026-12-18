@@ -12,6 +12,7 @@ import { checkPassword } from '@/lib/rbac/passwordPolicy'
 import { activateBrowserSetup } from '@/lib/browserSetup'
 import { SETUP_PROOF_COOKIE, removeSetupProof } from '@/lib/setupProof'
 import { consumeSetupTokenIn, loadSetupSubject, revokeSetupTokensIn } from '@/lib/setupTokens'
+import { swallow } from '@/lib/obs/capture'
 import {
   clearAuthCookie,
   endCurrentCustomerSession,
@@ -107,7 +108,7 @@ export async function registerAction(_p: FormState, fd: FormData): Promise<FormS
   try {
     const result: any = await payload.login({ collection: 'customers', data: { email, password } })
     if (result?.token) await setAuthCookie(payload, result.token, result.exp)
-  } catch {}
+  } catch (e) { swallow('auth', 'account', 'autoLoginAfterSignup')(e) }
   redirect('/account')
 }
 

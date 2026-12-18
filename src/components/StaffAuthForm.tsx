@@ -1,5 +1,6 @@
 'use client'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { cn } from '@/lib/ui'
 
 // One small form for the staff pages (accept invitation, forgot, reset, temporary password). Posts to /api/users/*.
@@ -11,10 +12,20 @@ const CFG: Record<Mode, { path: string; button: string; done: string }> = {
   temporary: { path: '/api/users/change-temporary-password', button: 'Choose my password', done: 'Your password is set. Sign in with it now.' },
 }
 
+const REDIRECT_SECONDS = 5
+
 export function StaffAuthForm({ mode, token }: { mode: Mode; token?: string }) {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const [busy, setBusy] = useState(false)
   const cfg = CFG[mode]
+  const router = useRouter()
+  const [left, setLeft] = useState<number | null>(null)
+  useEffect(() => {
+    if (left === null) return
+    if (left <= 0) { router.push('/admin/login'); return }
+    const t = setTimeout(() => setLeft(left - 1), 1000)
+    return () => clearTimeout(t)
+  }, [left, router])
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const f = new FormData(e.currentTarget)
@@ -28,7 +39,10 @@ export function StaffAuthForm({ mode, token }: { mode: Mode; token?: string }) {
     try {
       const r = await fetch(cfg.path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin' })
       const j = await r.json().catch(() => ({}))
-      if (r.ok && j.ok !== false) setMsg({ ok: true, text: cfg.done })
+      if (r.ok && j.ok !== false) {
+        setMsg({ ok: true, text: cfg.done })
+        if (mode !== 'forgot') setLeft(REDIRECT_SECONDS)
+      }
       else setMsg({ ok: false, text: (j.problems && j.problems.join(' ')) || (j.reason === 'invalid' ? 'This link or code is no longer valid.' : 'Something went wrong. Please try again.') })
     } catch { setMsg({ ok: false, text: 'Could not reach the server. Please try again.' }) }
     setBusy(false)
@@ -47,7 +61,16 @@ export function StaffAuthForm({ mode, token }: { mode: Mode; token?: string }) {
       )}
       <p role="status" className={cn('auth-status', msg?.ok ? 'text-ok' : 'text-error')}>{msg?.text ?? ''}</p>
       <button className="btn btn-block" disabled={busy || msg?.ok === true}>{busy ? 'Please wait' : cfg.button}</button>
-      {msg?.ok && mode !== 'forgot' && <p><a href="/admin/login">Go to sign in</a></p>}
+      {msg?.ok && mode !== 'forgot' && left !== null && (
+        <div className="auth-redirect" aria-live="polite">
+          <div className="auth-redirect-row">
+            <span className="auth-redirect-count">{Math.max(left, 0)}</span>
+            <span>Taking you to sign in{left > 0 ? ` in ${left}s` : '…'}</span>
+          </div>
+          <div className="auth-redirect-bar"><div className="auth-redirect-fill" style={{ animationDuration: `${REDIRECT_SECONDS}s` }} /></div>
+          <a href="/admin/login">Go now</a>
+        </div>
+      )}
     </form>
   )
 }

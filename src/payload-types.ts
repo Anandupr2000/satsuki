@@ -209,7 +209,7 @@ export interface User {
   role?:
     ('superAdmin' | 'storeManager' | 'financeManager' | 'orderManager' | 'contentManager' | 'admin' | 'finance') | null;
   /**
-   * Optional job title.
+   * Optional job title. Editable by admins.
    */
   designation?: string | null;
   /**

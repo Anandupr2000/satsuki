@@ -4,7 +4,8 @@ import { clientIp } from './loginThrottle'
 import { currentSessionState, touchSession } from './sessions'
 import { sameOrigin } from './roleConfigEndpoints'
 import { approveEmailChange, cancelEmailChange, completeEmailChange, listApprovals, rejectEmailChange, requestEmailChange, type Tab } from './staffApprovals'
-import { acceptInvitation, createStaff, reissueOnboarding, completePasswordReset, completeTemporaryPassword, requestPasswordReset } from './staffService'
+import { inviteEmergencySuperAdmin } from './emergency'
+import { acceptInvitation, assignStaffRole, createStaff, setStaffStatus, reissueOnboarding, completePasswordReset, completeTemporaryPassword, requestPasswordReset } from './staffService'
 
 /**
  * REST endpoints on /api/users/*. They REPLACE Payload's built-in forgot-password, reset-password and refresh-token
@@ -27,6 +28,8 @@ const mutate = async (req: PayloadRequest, fn: (user: any, body: Record<string, 
   return guarded(() => fn({ ...req.user, collection: 'users' }, b))
 }
 
+const uid = (req: PayloadRequest) => (/^\d+$/.test(String(req.routeParams?.id)) ? Number(req.routeParams?.id) : String(req.routeParams?.id))
+
 export const staffEndpoints: Endpoint[] = [
   // B07: the one way to add staff. Signed-in + same-origin here; `createStaff` checks staff.manage / staff.role.assign again.
   {
@@ -45,6 +48,9 @@ export const staffEndpoints: Endpoint[] = [
     },
   },
   // Resend: replaces an unused invitation / temporary password with a fresh one. reissueOnboarding checks staff.manage.
+  { path: '/emergency-invite', method: 'post', handler: async (req) => mutate(req, (u, b) => inviteEmergencySuperAdmin(req.payload, u, { email: String(b.email ?? '') })) },
+  { path: '/:id/role', method: 'post', handler: async (req) => mutate(req, (u, b) => assignStaffRole(req.payload, u, { userId: uid(req), role: b.role as any, reason: b.reason, confirmSuperAdmin: b.confirmSuperAdmin === true })) },
+  { path: '/:id/status', method: 'post', handler: async (req) => mutate(req, (u, b) => setStaffStatus(req.payload, u, { userId: uid(req), status: b.status === 'inactive' ? 'inactive' : 'active', reason: b.reason })) },
   { path: '/:id/resend-invite', method: 'post', handler: async (req) => mutate(req, async (u) => { const r = await reissueOnboarding(req.payload, u, /^\d+$/.test(String(req.routeParams?.id)) ? Number(req.routeParams?.id) : String(req.routeParams?.id)); return { mode: r.mode, emailed: r.emailed, temporaryPassword: r.temporaryPassword } }) },
   // B08: shared approvals. Signed-in + same-origin for changes; the service re-checks permission, self-approval, expiry and state.
   {

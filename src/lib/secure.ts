@@ -3,6 +3,14 @@ import { adminOnly, isAdminUser, isCustomerUser, isStaffUser, staffField, staffO
 import { can, canAny } from './rbac/engine'
 import { wasPaid } from './inventory'
 import { MANUAL_PAID } from './manualConfirmRule'
+import { NAV_PERMISSION, navVisible } from './rbac/navAccess'
+
+// Hide menu entries the signed-in staff member has no permission for. A collection that already has its own hidden rule keeps it.
+const withNav = <T extends { slug: string; admin?: any }>(c: T): T => {
+  if (!NAV_PERMISSION[c.slug]) return c
+  const own = c.admin?.hidden
+  return { ...c, admin: { ...c.admin, hidden: (args: any) => (typeof own === 'function' ? own(args) : own === true) || !navVisible(args?.user, c.slug) } }
+}
 
 const hasField = (fields: Field[] | undefined, name: string) => (fields || []).some((f: any) => f.name === name)
 
@@ -143,7 +151,7 @@ function extendOrders(orders: CollectionConfig): CollectionConfig {
  * Anything not listed keeps its own rules.
  */
 export function secureCollections(cols: CollectionConfig[]): CollectionConfig[] {
-  return cols.map((c) => {
+  return cols.map(withNav).map((c) => {
     switch (c.slug) {
       case 'media':
         return { ...c, access: { ...c.access, read: () => true, create: staffOnly, update: staffOnly, delete: staffOnly } }
@@ -159,7 +167,7 @@ export function secureCollections(cols: CollectionConfig[]): CollectionConfig[] 
 }
 
 export function secureGlobals(globals: GlobalConfig[]): GlobalConfig[] {
-  return globals.map((g) => {
+  return globals.map(withNav).map((g) => {
     if (g.slug === 'site-settings' || g.slug === 'home-page') {
       return { ...g, access: { ...g.access, read: () => true, update: staffOnly } }
     }
