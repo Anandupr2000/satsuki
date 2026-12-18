@@ -1,4 +1,5 @@
 'use client'
+import { cn } from '@/lib/ui'
 import { useState } from 'react'
 
 // Confirms a newly approved staff email address. Opening the page changes nothing; this button uses the single-use code.
@@ -16,8 +17,8 @@ export function StaffVerifyEmail({ token }: { token: string }) {
   }
   return (
     <div>
-      <p role="status" className={msg?.ok ? 'ok' : 'err'} style={{ minHeight: '1.5rem' }}>{msg?.text ?? ''}</p>
-      <button className="btn wide" onClick={go} disabled={busy || msg?.ok === true}>{busy ? 'Please wait' : 'Confirm my new email address'}</button>
+      <p role="status" className={cn('auth-status--tall', msg?.ok ? 'text-ok' : 'text-error')}>{msg?.text ?? ''}</p>
+      <button className="btn btn-block" onClick={go} disabled={busy || msg?.ok === true}>{busy ? 'Please wait' : 'Confirm my new email address'}</button>
       {msg?.ok && <p><a href="/admin/login">Go to sign in</a></p>}
     </div>
   )

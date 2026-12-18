@@ -10,7 +10,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   const { token } = await searchParams
   const payload = await getPayloadClient()
   const valid = token ? await previewEmailChangeLink(payload, token) : false
-  if (!valid || !token) return (<section className="section auth-card"><h1 className="page-title">Link not valid</h1><p className="err">This link has expired or was already used.</p></section>)
+  if (!valid || !token) return (<section className="section auth-card"><h1 className="page-title">Link not valid</h1><p className="text-error">This link has expired or was already used.</p></section>)
   return (
     <section className="section auth-card">
       <h1 className="page-title">Confirm your new email</h1>

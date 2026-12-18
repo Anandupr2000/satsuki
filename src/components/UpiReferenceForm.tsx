@@ -1,6 +1,5 @@
 'use client'
 import { useState } from 'react'
-import styles from './PayUpi.module.css'
 
 type Text = { referenceLabel: string; referenceHelp: string; submitLabel: string; receivedHeading: string; receivedBody: string }
 
@@ -39,30 +38,30 @@ export function UpiReferenceForm({ orderNumber, text, initialMasked, proofMode, 
 
   if (masked && !editing) {
     return (
-      <div className={styles.done} role="status">
-        <h3>{text.receivedHeading}</h3>
-        <p>{text.receivedBody}</p>
-        <p className="muted">Reference {masked}</p>
-        <button type="button" className="link" onClick={() => setEditing(true)}>Entered it wrongly? Change it</button>
+      <div className="upi-received" role="status">
+        <h3 className="upi-received__title">{text.receivedHeading}</h3>
+        <p className="upi-received__body">{text.receivedBody}</p>
+        <p className="upi-received__ref">Reference {masked}</p>
+        <button type="button" className="link-button" onClick={() => setEditing(true)}>Entered it wrongly? Change it</button>
       </div>
     )
   }
   return (
     <form onSubmit={submit} noValidate>
-      <label htmlFor="upi-ref" className={styles.label}>{text.referenceLabel}</label>
-      <p id="upi-ref-help" className={styles.help}>{text.referenceHelp}</p>
-      <input id="upi-ref" name="reference" className={styles.ref} inputMode="numeric" autoComplete="off" placeholder="000000000000" maxLength={20} value={value} onChange={(e) => setValue(e.target.value)} aria-describedby="upi-ref-help upi-ref-err" aria-invalid={Boolean(error)} required />
+      <label htmlFor="upi-ref" className="upi-ref__label">{text.referenceLabel}</label>
+      <p id="upi-ref-help" className="upi-ref__help">{text.referenceHelp}</p>
+      <input id="upi-ref" name="reference" className="input-tx upi-ref__input" inputMode="numeric" autoComplete="off" placeholder="000000000000" maxLength={20} value={value} onChange={(e) => setValue(e.target.value)} aria-describedby="upi-ref-help upi-ref-err" aria-invalid={Boolean(error)} required />
       {proofMode !== 'off' && (
-        <div style={{ marginTop: '1rem' }}>
-          <label htmlFor="upi-proof" className={styles.label}>Payment screenshot{proofMode === 'required' ? '' : ' (optional)'}</label>
-          <p className={styles.help}>{proofSaved ? 'Screenshot received. You can choose another to replace it.' : 'A screenshot of the payment success screen helps us find your payment faster. It does not confirm the payment by itself.'}</p>
-          <input id="upi-proof" type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => { const f = e.target.files?.[0] ?? null; if (f && f.size > 5 * 1024 * 1024) { setError('The screenshot must be an image under 5 MB.'); e.target.value = ''; setFile(null) } else { setError(''); setFile(f) } }} />
+        <div className="upi-ref__proof">
+          <label htmlFor="upi-proof" className="upi-ref__label">Payment screenshot{proofMode === 'required' ? '' : ' (optional)'}</label>
+          <p className="upi-ref__help">{proofSaved ? 'Screenshot received. You can choose another to replace it.' : 'A screenshot of the payment success screen helps us find your payment faster. It does not confirm the payment by itself.'}</p>
+          <input className="input-tx" id="upi-proof" type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => { const f = e.target.files?.[0] ?? null; if (f && f.size > 5 * 1024 * 1024) { setError('The screenshot must be an image under 5 MB.'); e.target.value = ''; setFile(null) } else { setError(''); setFile(f) } }} />
         </div>
       )}
-      <p id="upi-ref-err" className="err" role="alert">{error}</p>
-      <button className={`btn wide ${styles.submit}`} type="submit" disabled={busy || digits.length < 12 || needsProof}>{busy ? 'Saving…' : text.submitLabel}</button>
-      {needsProof && <p className={styles.help}>Add your payment screenshot to continue.</p>}
-      {digits.length > 0 && digits.length < 12 && <p className={styles.help}>{12 - digits.length} more digits needed.</p>}
+      <p id="upi-ref-err" className="text-error-tx upi-ref__error" role="alert">{error}</p>
+      <button className="btn btn-tx upi-ref__submit" type="submit" disabled={busy || digits.length < 12 || needsProof}>{busy ? 'Saving…' : text.submitLabel}</button>
+      {needsProof && <p className="upi-ref__help">Add your payment screenshot to continue.</p>}
+      {digits.length > 0 && digits.length < 12 && <p className="upi-ref__help">{12 - digits.length} more digits needed.</p>}
     </form>
   )
 }

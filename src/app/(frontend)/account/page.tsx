@@ -30,27 +30,27 @@ export default async function AccountPage() {
   return (
     <section className="section">
       <div className="section-head">
-        <h1 className="page-title" style={{ marginBottom: 0 }}>{s.account.title}</h1>
+        <h1 className="page-title account-title">{s.account.title}</h1>
         <LogoutButton label={s.account.logout} />
       </div>
-      <p className="muted">{customer.name ? `${customer.name} · ` : ''}{customer.email}</p>
+      <p className="muted-text">{customer.name ? `${customer.name} · ` : ''}{customer.email}</p>
       {!customer.emailVerified && (
         <div className="order-notice">
-          <p style={{ margin: 0 }}>{s.account.unverifiedNotice}</p>
+          <p className="order-notice__text">{s.account.unverifiedNotice}</p>
           <ResendVerification label={s.account.resendVerification} />
         </div>
       )}
 
       <h2>{s.account.ordersTitle}</h2>
       {docs.length === 0 ? (
-        <p className="muted">{s.account.noOrders}</p>
+        <p className="muted-text">{s.account.noOrders}</p>
       ) : (
         <ul className="order-list">
           {docs.map((o: any) => (
-            <li key={o.id}>
+            <li key={o.id} className="order-list__row">
               <div>
                 <strong>{o.orderNumber}</strong>
-                <span className="muted"> · {new Date(o.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+                <span className="muted-text"> · {new Date(o.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
               </div>
               <span>{shopperStatusLabel(o.status, s.tracking)}</span>
               <span>{inr(Number(o.total) || 0)}</span>

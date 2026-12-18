@@ -22,19 +22,19 @@ export default async function CollectionPage({ params }: { params: Promise<{ slu
   const products = await productsOf(payload, c.id)
   return (
     <>
-      <section className="section" style={{ paddingBottom: 0 }}>
+      <section className="section collection-hero">
         <p className="eyebrow"><Link href="/collections">Collections</Link></p>
-        <div className="mt-2 grid grid-cols-1 items-center gap-6 min-[800px]:grid-cols-[5fr_6fr]">
-          {c.image && <img className="max-h-[22rem] w-full rounded-[.8rem] object-cover" src={c.image.src} alt={c.image.alt || c.title} />}
+        <div className="collection-hero__body">
+          {c.image && <img className="collection-hero__image" src={c.image.src} alt={c.image.alt || c.title} />}
           <div>
-            <h1 className="page-title" style={{ marginBottom: '.75rem' }}>{c.title}</h1>
-            {c.intro && <p className="muted" style={{ maxWidth: '38rem' }}>{c.intro}</p>}
+            <h1 className="page-title collection-hero__title">{c.title}</h1>
+            {c.intro && <p className="collection-hero__intro">{c.intro}</p>}
           </div>
         </div>
       </section>
       <section className="section">
-        {products.length === 0 ? <p className="muted">No pieces in this collection right now.</p> : (
-          <div className="grid">
+        {products.length === 0 ? <p className="catalog-empty">No pieces in this collection right now.</p> : (
+          <div className="product-grid">
             {products.map((p) => (
               <ProductCard key={p.id} href={`/product/${p.slug}`} title={p.title} tagline={p.tagline} price={p.price} compareAtPrice={p.compareAtPrice} variants={getVariants(p)} showEnlargeIcon />
             ))}

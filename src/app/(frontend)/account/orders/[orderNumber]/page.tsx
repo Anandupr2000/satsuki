@@ -32,7 +32,7 @@ export default async function AccountOrder({ params }: { params: Promise<{ order
   const view = toCustomerOrderView(order, s.tracking, { mask: false })
   return (
     <section className="section">
-      <p><Link href="/account" className="link" prefetch={false}>← {s.account.title}</Link></p>
+      <p><Link href="/account" className="link-button" prefetch={false}>← {s.account.title}</Link></p>
       <OrderProgress view={view} t={s.tracking} contactUrl={s.general.contactUrl} contactLabel={s.general.contactLabel} />
     </section>
   )

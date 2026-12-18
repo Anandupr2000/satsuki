@@ -38,16 +38,16 @@ export default async function ProductPage({ params, searchParams }: Props) {
       initialId={v}
     >
       {p.description && (
-        <div className="prose">
+        <div className="product-description">
           <RichText data={p.description as any} />
         </div>
       )}
       {p.details && p.details.length > 0 && (
-        <dl className="details">
+        <dl className="product-details">
           {p.details.map((d) => (
-            <div key={d.id || d.label}>
-              <dt>{d.label}</dt>
-              <dd>{d.value}</dd>
+            <div key={d.id || d.label} className="product-details__row">
+              <dt className="product-details__label">{d.label}</dt>
+              <dd className="product-details__value">{d.value}</dd>
             </div>
           ))}
         </dl>

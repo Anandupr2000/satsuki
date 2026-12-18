@@ -43,16 +43,16 @@ export default async function Home() {
   const hero = home.heroImage ? imageOf(home.heroImage, 'full') : { src: fallbackPic?.full || '', alt: fallbackPic?.alt || '' }
 
   return (
-    <div className="home-page">
-      <section className="hero">
-        {hero.src && <img className="hero-img" src={hero.src} alt={hero.alt || home.hero.heading} />}
-        <div className="hero-fade" />
-        <div className="hero-copy">
-          {home.hero.eyebrow && <p className="eyebrow">{home.hero.eyebrow}</p>}
-          <h1>{home.hero.heading}</h1>
-          <p className="hero-sub">{home.hero.subheading}</p>
+    <div className="home">
+      <section className="home-hero">
+        {hero.src && <img className="home-hero__image" src={hero.src} alt={hero.alt || home.hero.heading} />}
+        <div className="home-hero__fade" />
+        <div className="home-hero__content">
+          {home.hero.eyebrow && <p className="eyebrow home-hero__eyebrow">{home.hero.eyebrow}</p>}
+          <h1 className="home-hero__title">{home.hero.heading}</h1>
+          <p className="home-hero__text">{home.hero.subheading}</p>
           {home.hero.buttonLabel && (
-            <SmartLink href={home.hero.buttonUrl} className="btn">{home.hero.buttonLabel}</SmartLink>
+            <SmartLink href={home.hero.buttonUrl} className="btn home-hero__button">{home.hero.buttonLabel}</SmartLink>
           )}
         </div>
       </section>
@@ -60,33 +60,33 @@ export default async function Home() {
       {featured.length > 0 ? (
         <>
           {featured.map(({ collection: c, products }) => (
-            <section className="section" key={c.id}>
-              <div className="section-head">
-                <h2>{c.title}</h2>
-                <SmartLink href={`/collections/${c.slug}`} className="view-all-link">View collection <span>→</span></SmartLink>
+            <section className="home-section" key={c.id}>
+              <div className="home-section__head">
+                <h2 className="home-section__title">{c.title}</h2>
+                <SmartLink href={`/collections/${c.slug}`} className="home-section__view">View collection <span className="view-all__arrow">→</span></SmartLink>
               </div>
-              <div className="grid">
+              <div className="home-grid">
                 {products.map((p) => (
-                  <ProductCard key={p.id} href={`/product/${p.slug}`} title={p.colour || p.title} tagline={p.tagline} price={p.price} compareAtPrice={p.compareAtPrice} variants={getVariants(p)} />
+                  <ProductCard key={p.id} href={`/product/${p.slug}`} title={p.colour || p.title} tagline={p.tagline} price={p.price} compareAtPrice={p.compareAtPrice} variants={getVariants(p)} home />
                 ))}
               </div>
             </section>
           ))}
           {allCollections.length > 1 && (
-            <section className="section" style={{ paddingTop: 0 }}>
-              <div className="section-head"><h2>All collections</h2><SmartLink href="/collections" className="view-all-link">Browse all <span>→</span></SmartLink></div>
+            <section className="home-section home-section--flush">
+              <div className="home-section__head"><h2 className="home-section__title">All collections</h2><SmartLink href="/collections" className="home-section__view">Browse all <span className="view-all__arrow">→</span></SmartLink></div>
             </section>
           )}
         </>
       ) : (
-      <section className="section">
-        <div className="section-head">
-          <h2>{home.products.title}</h2>
+      <section className="home-section">
+        <div className="home-section__head">
+          <h2 className="home-section__title">{home.products.title}</h2>
           {home.products.showCount && (
-            <span className="eyebrow">{String(docs.length).padStart(2, '0')} {home.products.countLabel}</span>
+            <span className="eyebrow home-section__count">{String(docs.length).padStart(2, '0')} {home.products.countLabel}</span>
           )}
         </div>
-        <div className="grid">
+        <div className="home-grid">
           {docs.slice(0, home.products.limit).map((p) => (
             <ProductCard
               key={p.id}
@@ -96,6 +96,7 @@ export default async function Home() {
               price={p.price}
               compareAtPrice={p.compareAtPrice}
               variants={getVariants(p)}
+              home
             />
           ))}
         </div>
@@ -103,9 +104,9 @@ export default async function Home() {
       )}
 
       {home.notify.show && (
-        <section className="notify" id="notify">
-          <h2>{home.notify.heading}</h2>
-          <p>{home.notify.body}</p>
+        <section id="notify" className="home-notify">
+          <h2 className="home-notify__title">{home.notify.heading}</h2>
+          <p className="home-notify__text">{home.notify.body}</p>
           <SubscribeForm placeholder={home.notify.placeholder} buttonLabel={home.notify.buttonLabel} />
         </section>
       )}

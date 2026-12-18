@@ -8,18 +8,21 @@ type Props = {
   selectedId: string
   onSelect: (id: string) => void
   onPreload?: (id: string) => void
+  home?: boolean
 }
 
 /** Round colour swatches. One variant is shown as a plain dot, since there is nothing to choose. */
-export function Swatches({ variants, selectedId, onSelect, onPreload }: Props) {
+export function Swatches({ variants, selectedId, onSelect, onPreload, home }: Props) {
   const { text } = useSite()
   const shown = variants.filter((v) => v.hex)
   if (shown.length === 0) return null
 
+  // Styles (round dot drawn with ::before) live in styles/components/_catalog.scss (.swatch*).
+  const base = home ? 'swatch swatch--home' : 'swatch'
   const dot = (v: VariantView) => ({ '--sw': v.hex } as CSSProperties)
 
   if (shown.length === 1) {
-    return <span className="swatch is-static" style={dot(shown[0])} title={shown[0].name} role="img" aria-label={shown[0].name} />
+    return <span className={`${base} swatch--single`} style={dot(shown[0])} title={shown[0].name} role="img" aria-label={shown[0].name} />
   }
 
   return (
@@ -30,7 +33,7 @@ export function Swatches({ variants, selectedId, onSelect, onPreload }: Props) {
           <button
             key={v.id}
             type="button"
-            className={`swatch${out ? ' is-out' : ''}`}
+            className={out ? `${base} swatch--sold-out` : base}
             style={dot(v)}
             title={out ? `${v.name} (${text.soldOut})` : v.name}
             aria-label={out ? `${v.name}, ${text.soldOut}` : v.name}

@@ -38,31 +38,31 @@ export function ProductView({ product, variants, initialId, children }: Props) {
   }
 
   return (
-    <section className="section product">
-      <div className="gallery">
+    <section className="section product-view">
+      <div className="product-view__gallery">
         {current?.pics.map((p, n) => (
-          <button key={`${current.id}-${n}`} type="button" className="gallery-item" aria-label={text.enlargeImage} onClick={() => setZoom(true)}>
-            <img src={p.full} alt={p.alt || product.title} />
+          <button key={`${current.id}-${n}`} type="button" className="product-view__zoom" aria-label={text.enlargeImage} onClick={() => setZoom(true)}>
+            <img src={p.full} alt={p.alt || product.title} className="product-view__image" />
           </button>
         ))}
       </div>
 
-      <div className="product-info">
-        <h1>{product.title}</h1>
-        <p className="muted">{product.tagline}</p>
-        <p className="price big">
+      <div className="product-view__info">
+        <h1 className="product-view__title">{product.title}</h1>
+        <p className="product-view__tagline">{product.tagline}</p>
+        <p className="product-view__price">
           {inr(product.price)}
-          {product.compareAtPrice ? <s>{inr(product.compareAtPrice)}</s> : null}
+          {product.compareAtPrice ? <s className="product-view__compare">{inr(product.compareAtPrice)}</s> : null}
         </p>
 
         {multi && (
-          <div className="variant-picker">
-            <p className="muted">{text.colourLabel}: <strong>{current?.name}</strong></p>
+          <div className="product-view__colour">
+            <p className="product-view__colour-label">{text.colourLabel}: <strong className="product-view__colour-name">{current?.name}</strong></p>
             <Swatches variants={variants} selectedId={selectedId} onSelect={pick} />
           </div>
         )}
 
-        <p className="muted">{text.productNote ? `${status} · ${text.productNote}` : status}</p>
+        <p className="product-view__status">{text.productNote ? `${status} · ${text.productNote}` : status}</p>
 
         {current && (
           <AddToCart

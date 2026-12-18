@@ -2,7 +2,6 @@
 import { Suspense, useCallback, useEffect, useState } from 'react'
 import { usePathname, useSearchParams } from 'next/navigation'
 import type { AccountSettings } from '@/lib/accountText'
-import styles from './UnfinishedOrderToast.module.css'
 
 type Text = AccountSettings['reminder']
 type Row = { orderNumber: string; endsAt: number; resumable: boolean }
@@ -82,23 +81,23 @@ function Toast({ text }: { text: Text }) {
   if (quiet || (!live.length && !notice)) return null
 
   return (
-    <aside className={styles.toast} role="status" aria-live="polite" data-testid="unfinished-order-toast">
-      {notice && <p className={styles.notice} data-testid="reminder-notice">{notice}</p>}
+    <aside className="unfinished-toast" role="status" aria-live="polite" data-testid="unfinished-order-toast">
+      {notice && <p className="unfinished-toast__notice" data-testid="reminder-notice">{notice}</p>}
       {live.length > 0 && (
         <>
-          <h2 className={styles.title}>{text.title}</h2>
-          <p className={styles.text}>{text.body}</p>
+          <h2 className="unfinished-toast__title">{text.title}</h2>
+          <p className="unfinished-toast__body">{text.body}</p>
           {live.map((r) => (
-            <div key={r.orderNumber} className={styles.row} data-testid="reminder-row">
-              <div className={styles.meta}>
+            <div key={r.orderNumber} className="unfinished-toast__row" data-testid="reminder-row">
+              <div className="unfinished-toast__info">
                 <span>{text.orderLabel} {r.orderNumber}</span>
                 <span>
                   {text.timeLabel}{' '}
-                  <span className={styles.timer} role="timer" data-testid="reminder-timer">{fmt(r.endsAt - now)}</span>
+                  <span className="unfinished-toast__timer" role="timer" data-testid="reminder-timer">{fmt(r.endsAt - now)}</span>
                 </span>
               </div>
               {r.resumable && (
-                <a className={`btn ${styles.cta}`} href={`/store/resume?order=${encodeURIComponent(r.orderNumber)}`}>
+                <a className="btn unfinished-toast__button" href={`/store/resume?order=${encodeURIComponent(r.orderNumber)}`}>
                   {text.button}
                 </a>
               )}

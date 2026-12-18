@@ -30,12 +30,12 @@ export default async function OrderComplete({ searchParams }: { searchParams: Pr
   const view = order && toCustomerOrderView(order, tracking, { mask: true })
   if (!view || view.closed || !view.steps[1].done) {
     return (
-      <section className="section empty order-done tx">
-        <h1 className="page-title">{view?.statusLabel || (session_id ? tracking.statusProcessing : tracking.title)}</h1>
+      <section className="section tx order-complete">
+        <h1 className="page-title tx-title">{view?.statusLabel || (session_id ? tracking.statusProcessing : tracking.title)}</h1>
         {session_id && <p role="status">{view?.notice || s.processing}</p>}
         {view?.contactPrompt && <ContactLink text={tracking.cancelledContactText} label={general.contactLabel} url={general.contactUrl} />}
         {session_id && !view?.closed && <RefreshWhilePending />}
-        <Link href="/shop" className="link">{s.continue}</Link>
+        <Link href="/shop" className="link-button">{s.continue}</Link>
       </section>
     )
   }
@@ -47,16 +47,16 @@ export default async function OrderComplete({ searchParams }: { searchParams: Pr
     : ({ kind: 'none' } as const)
 
   return (
-    <section className="section empty order-done tx">
+    <section className="section tx order-complete">
       <ClearCart />
-      <h1 className="page-title">{s.title}</h1>
+      <h1 className="page-title tx-title">{s.title}</h1>
       <p>{s.body}</p>
 
       {order && (
         <>
-          <p><span className="muted">{s.orderNumberLabel}:</span> <strong>{order.orderNumber}</strong></p>
+          <p><span className="order-complete__label">{s.orderNumberLabel}:</span> <strong>{order.orderNumber}</strong></p>
           {hasActiveAccount(order) ? (
-            <Link className="btn" href={accountOrderPath(order.orderNumber)}>{s.viewOrder}</Link>
+            <Link className="btn btn-tx" href={accountOrderPath(order.orderNumber)}>{s.viewOrder}</Link>
           ) : (
             <>
               <p>{s.linkIntro}</p>
@@ -68,13 +68,13 @@ export default async function OrderComplete({ searchParams }: { searchParams: Pr
                 shareText={`${s.orderNumberLabel} ${order.orderNumber}`}
               />
               {offer.kind === 'none' ? (
-                <div className="order-cta">
+                <div className="order-complete__card">
                   <h2>{s.accountTitle}</h2>
                   <p>{s.accountText}</p>
-                  <Link className="btn-outline" href={createAccountPath(order)}>{s.accountButton}</Link>
+                  <Link className="btn-outline btn-tx" href={createAccountPath(order)}>{s.accountButton}</Link>
                 </div>
               ) : (
-                <div className="order-cta">
+                <div className="order-complete__card">
                   {offer.kind === 'form' && (
                     <>
                       <h2>{setupText.title}</h2>
@@ -85,7 +85,7 @@ export default async function OrderComplete({ searchParams }: { searchParams: Pr
                     <>
                       <h2>{setupText.title}</h2>
                       <p>{s.setupEmailSent.replace('{email}', view.email)}</p>
-                      <p className="muted">{s.setupFallback}</p>
+                      <p className="order-complete__fallback">{s.setupFallback}</p>
                       <ContactLink label={general.contactLabel} url={general.contactUrl} />
                     </>
                   )}
@@ -102,7 +102,7 @@ export default async function OrderComplete({ searchParams }: { searchParams: Pr
         </>
       )}
 
-      <Link href="/shop" className="link">{s.continue}</Link>
+      <Link href="/shop" className="link-button">{s.continue}</Link>
     </section>
   )
 }

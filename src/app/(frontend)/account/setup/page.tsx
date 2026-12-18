@@ -31,7 +31,7 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
         <SetupForm t={s.setup} token={token} />
       ) : (
         <>
-          <p className="err">{s.setup.invalidLink}</p>
+          <p className="text-error">{s.setup.invalidLink}</p>
           <Link href="/account/login" className="btn">{s.setup.loginLink}</Link>
         </>
       )}

@@ -28,18 +28,18 @@ export default async function TrackPage({ params, searchParams }: Props) {
 
   return (
     <section className="section tx">
-      <OrderProgress view={view} t={s.tracking} contactUrl={s.general.contactUrl} contactLabel={s.general.contactLabel} />
-      <div className="order-cta">
+      <OrderProgress plain view={view} t={s.tracking} contactUrl={s.general.contactUrl} contactLabel={s.general.contactLabel} />
+      <div className="track-card">
         {hasAccount ? (
           <>
             <p>{s.tracking.accountExistsText}</p>
-            <Link className="btn" href={`/account/orders/${encodeURIComponent(order.orderNumber)}`}>{s.tracking.loginButton}</Link>
+            <Link className="btn btn-tx" href={`/account/orders/${encodeURIComponent(order.orderNumber)}`}>{s.tracking.loginButton}</Link>
           </>
         ) : (
           <>
             <h2>{s.tracking.createAccountTitle}</h2>
             <p>{s.tracking.createAccountText}</p>
-            <Link className="btn" href={createAccountPath(order)}>{s.tracking.createAccountButton}</Link>
+            <Link className="btn btn-tx" href={createAccountPath(order)}>{s.tracking.createAccountButton}</Link>
           </>
         )}
       </div>

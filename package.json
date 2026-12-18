@@ -40,7 +40,8 @@
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "sharp": "^0.34.0",
-    "stripe": "^17.0.0"
+    "stripe": "^17.0.0",
+    "tailwind-merge": "^3.7.3"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",
@@ -49,6 +50,7 @@
     "@types/qrcode": "^1.5.5",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "playwright-core": "^1.66.1",
     "postcss": "^8.5.35",
     "s3rver": "3.7.1",
     "sass": "^2.1.0",

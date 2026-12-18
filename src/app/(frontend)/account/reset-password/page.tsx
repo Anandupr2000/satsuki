@@ -16,7 +16,7 @@ export default async function ResetPage({ searchParams }: { searchParams: Promis
         <ResetForm t={s.reset} token={token} />
       ) : (
         <>
-          <p className="err">{s.reset.invalidLink}</p>
+          <p className="text-error">{s.reset.invalidLink}</p>
           <Link href="/account/forgot-password" className="btn">{s.reset.requestNew}</Link>
         </>
       )}

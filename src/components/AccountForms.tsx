@@ -14,11 +14,12 @@ import {
   type FormState,
 } from '@/app/actions/account'
 import type { AccountSettings } from '@/lib/accountText'
+import { cn } from '@/lib/ui'
 
 function Submit({ label, busy }: { label: string; busy: string }) {
   const { pending } = useFormStatus()
   return (
-    <button className="btn wide" disabled={pending}>
+    <button className="btn btn-block" disabled={pending}>
       {pending ? busy : label}
     </button>
   )
@@ -26,7 +27,7 @@ function Submit({ label, busy }: { label: string; busy: string }) {
 
 function Msg({ state }: { state: FormState }) {
   return (
-    <p role="status" className={state?.ok ? 'ok' : 'err'} style={{ minHeight: '1.5rem', margin: 0 }}>
+    <p role="status" className={cn('auth-status', state?.ok ? 'text-ok' : 'text-error')}>
       {state?.message ?? ''}
     </p>
   )
@@ -34,8 +35,8 @@ function Msg({ state }: { state: FormState }) {
 
 const Field = ({ id, label, ...rest }: { id: string; label: string } & React.InputHTMLAttributes<HTMLInputElement>) => (
   <div className="field">
-    <label htmlFor={id}>{label}</label>
-    <input id={id} name={id} {...rest} />
+    <label htmlFor={id} className="field-label">{label}</label>
+    <input id={id} name={id} className="field-input" {...rest} />
   </div>
 )
 
@@ -78,7 +79,7 @@ export function RegisterForm({
   const loginHref = order && token ? `/account/login?order=${encodeURIComponent(order)}&t=${encodeURIComponent(token)}` : '/account/login'
   return (
     <form action={action} className="auth-form">
-      {prefill?.orderNumber && <p className="muted">{t.fromOrderIntro.replace('{orderNumber}', prefill.orderNumber)}</p>}
+      {prefill?.orderNumber && <p className="muted-text">{t.fromOrderIntro.replace('{orderNumber}', prefill.orderNumber)}</p>}
       <input type="hidden" name="order" value={order || ''} />
       <input type="hidden" name="t" value={token || ''} />
       <Field id="name" label={t.nameLabel} required autoComplete="name" defaultValue={prefill?.name} />
@@ -93,7 +94,7 @@ export function RegisterForm({
       />
       <Field id="phone" type="tel" label={t.phoneLabel} autoComplete="tel" />
       <Field id="password" type="password" label={t.passwordLabel} required minLength={8} autoComplete="new-password" />
-      <p className="muted" style={{ margin: '-0.5rem 0 0', fontSize: '0.9rem' }}>{t.passwordHint}</p>
+      <p className="auth-hint">{t.passwordHint}</p>
       <Msg state={state} />
       {state?.exists && <p className="auth-links"><Link href={loginHref}>{loginLabels.button}</Link></p>}
       <Submit label={t.button} busy={t.busy} />
@@ -108,7 +109,7 @@ export function ForgotForm({ t }: { t: AccountSettings['forgot'] }) {
   const [state, action] = useActionState<FormState, FormData>(forgotAction, null)
   return (
     <form action={action} className="auth-form">
-      <p className="muted">{t.intro}</p>
+      <p className="muted-text">{t.intro}</p>
       <Field id="email" type="email" label={t.emailLabel} required autoComplete="email" />
       <Msg state={state} />
       <Submit label={t.button} busy={t.busy} />
@@ -123,7 +124,7 @@ export function ResetForm({ t, token }: { t: AccountSettings['reset']; token: st
     <form action={action} className="auth-form">
       <input type="hidden" name="token" value={token} />
       <Field id="password" type="password" label={t.passwordLabel} required minLength={8} autoComplete="new-password" />
-      <p className="muted" style={{ margin: '-0.5rem 0 0', fontSize: '0.9rem' }}>{t.passwordHint}</p>
+      <p className="auth-hint">{t.passwordHint}</p>
       <Msg state={state} />
       {state?.message === t.invalidLink && <p className="auth-links"><Link href="/account/forgot-password">{t.requestNew}</Link></p>}
       <Submit label={t.button} busy={t.busy} />
@@ -135,11 +136,11 @@ export function SetupForm({ t, token }: { t: AccountSettings['setup']; token: st
   const [state, action] = useActionState<FormState, FormData>(setupPasswordAction, null)
   return (
     <form action={action} className="auth-form">
-      <p className="muted">{t.intro}</p>
+      <p className="muted-text">{t.intro}</p>
       <input type="hidden" name="token" value={token} />
       <Field id="password" type="password" label={t.passwordLabel} required minLength={12} maxLength={256} autoComplete="new-password" />
       <Field id="confirm" type="password" label={t.confirmLabel} required minLength={12} maxLength={256} autoComplete="new-password" />
-      <p className="muted" style={{ margin: '-0.5rem 0 0', fontSize: '0.9rem' }}>{t.passwordHint}</p>
+      <p className="auth-hint">{t.passwordHint}</p>
       <Msg state={state} />
       {state?.message === t.invalidLink && <p className="auth-links"><Link href="/account/login">{t.loginLink}</Link></p>}
       <Submit label={t.button} busy={t.busy} />
@@ -160,11 +161,11 @@ export function BrowserSetupForm({ t, token }: { t: AccountSettings['setup']; to
   }
   return (
     <form action={action} className="auth-form">
-      <p className="muted">{t.intro}</p>
+      <p className="muted-text">{t.intro}</p>
       <input type="hidden" name="token" value={token} />
       <Field id="password" type="password" label={t.passwordLabel} required minLength={12} maxLength={256} autoComplete="new-password" />
       <Field id="confirm" type="password" label={t.confirmLabel} required minLength={12} maxLength={256} autoComplete="new-password" />
-      <p className="muted" style={{ margin: '-0.5rem 0 0', fontSize: '0.9rem' }}>{t.passwordHint}</p>
+      <p className="auth-hint">{t.passwordHint}</p>
       <Msg state={state} />
       {state?.message === t.invalidLink && <p className="auth-links"><Link href="/account/login">{t.loginLink}</Link></p>}
       <Submit label={t.button} busy={t.busy} />
@@ -183,8 +184,8 @@ export function LogoutButton({ label }: { label: string }) {
 export function ResendVerification({ label }: { label: string }) {
   const [state, action] = useActionState<FormState, FormData>(resendVerificationAction as any, null)
   return (
-    <form action={action} className="resend">
-      <button className="link" type="submit">{label}</button>
+    <form action={action} className="auth-inline-form">
+      <button className="link-button" type="submit">{label}</button>
       <Msg state={state} />
     </form>
   )

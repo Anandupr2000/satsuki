@@ -11,7 +11,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   const { token } = await searchParams
   const payload = await getPayloadClient()
   const valid = token ? (await checkStaffToken(payload, 'staff_invite', token)) != null : false
-  if (!valid) return (<section className="section auth-card"><h1 className="page-title">Link not valid</h1><p className="err">This link has expired or was already used. Ask a Super Administrator for a new one.</p></section>)
+  if (!valid) return (<section className="section auth-card"><h1 className="page-title">Link not valid</h1><p className="text-error">This link has expired or was already used. Ask a Super Administrator for a new one.</p></section>)
   return (
     <section className="section auth-card">
       <h1 className="page-title">Set up your staff account</h1>

@@ -1,56 +1,57 @@
 import type { OrderView } from '@/lib/orderView'
 import type { AccountSettings } from '@/lib/accountText'
 import { ContactLink } from './ContactLink'
+import { cn } from '@/lib/ui'
 
 const date = (d?: string) => (d ? new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '')
 
-export function OrderProgress({ view, t, contactUrl, contactLabel }: { view: OrderView; t: AccountSettings['tracking']; contactUrl?: string; contactLabel?: string }) {
+export function OrderProgress({ view, t, contactUrl, contactLabel, plain = false }: { view: OrderView; t: AccountSettings['tracking']; contactUrl?: string; contactLabel?: string; /** True inside the transactional (plain) page style. */ plain?: boolean }) {
   const a = view.address
   return (
-    <div className="order-page">
-      <header className="order-head">
-        <h1 className="page-title order-title">{t.title} <span className="order-number">{view.orderNumber}</span></h1>
-        <p className="muted">{t.placedOn} {date(view.placedAt)} · <strong>{view.statusLabel}</strong></p>
+    <div className={cn('order-progress', plain && 'order-progress--plain')}>
+      <header>
+        <h1 className="page-title order-progress__title">{t.title} <span className="order-progress__number">{view.orderNumber}</span></h1>
+        <p className="order-progress__muted">{t.placedOn} {date(view.placedAt)} · <strong>{view.statusLabel}</strong></p>
       </header>
 
       {view.notice && (
-        <div className="order-notice" role="status">
-          <p style={{ margin: 0 }}>{view.notice}</p>
+        <div className="order-notice order-progress__notice" role="status">
+          <p className="order-progress__notice-text">{view.notice}</p>
           {view.contactPrompt && <ContactLink text={t.cancelledContactText} label={contactLabel || contactUrl || ''} url={contactUrl} />}
         </div>
       )}
 
-      <ol className="steps" aria-label={t.title}>
+      <ol className="order-progress__steps" aria-label={t.title}>
         {view.steps.map((s) => (
-          <li key={s.key} className={`step${s.done ? ' done' : ''}${s.current ? ' current' : ''}`} aria-current={s.current ? 'step' : undefined}>
-            <span className="dot" aria-hidden="true" />
-            <span className="step-label">{s.label}</span>
-            <span className="step-date">{s.done ? date(s.date) : ''}</span>
+          <li key={s.key} className={cn('order-progress__step', s.done && 'is-done')} aria-current={s.current ? 'step' : undefined}>
+            <span className={cn('order-progress__dot', s.done && 'is-done', s.current && 'is-current')} aria-hidden="true" />
+            <span className="order-progress__step-label">{s.label}</span>
+            <span className="order-progress__step-date">{s.done ? date(s.date) : ''}</span>
           </li>
         ))}
       </ol>
 
-      <div className="order-grid">
+      <div className="order-progress__columns">
         <section>
-          <h2>{t.itemsTitle}</h2>
-          <ul className="order-items">
+          <h2 className="order-progress__heading">{t.itemsTitle}</h2>
+          <ul className="order-progress__items">
             {view.items.map((i, n) => (
-              <li key={n}>
+              <li key={n} className="order-progress__item">
                 <span>
                   {i.title}
-                  {i.variant ? <span className="muted"> — {i.variant}</span> : null}
-                  <span className="muted"> · {t.quantityLabel} {i.quantity}</span>
+                  {i.variant ? <span className="order-progress__muted"> — {i.variant}</span> : null}
+                  <span className="order-progress__muted"> · {t.quantityLabel} {i.quantity}</span>
                 </span>
                 <strong>{i.lineTotal}</strong>
               </li>
             ))}
           </ul>
-          <p className="order-total"><span>{t.totalLabel}</span><strong>{view.total}</strong></p>
+          <p className="order-progress__total"><span>{t.totalLabel}</span><strong>{view.total}</strong></p>
         </section>
 
         <section>
-          <h2>{t.addressTitle}</h2>
-          <address>
+          <h2 className="order-progress__heading">{t.addressTitle}</h2>
+          <address className="order-progress__address">
             {a.name && <>{a.name}<br /></>}
             {a.lines.map((l, n) => <span key={n}>{l}<br /></span>)}
             {a.locality}
@@ -58,13 +59,13 @@ export function OrderProgress({ view, t, contactUrl, contactLabel }: { view: Ord
             {a.phone ? <><br />{a.phone}</> : null}
             {a.email ? <><br />{a.email}</> : null}
           </address>
-          {view.masked && <p className="muted small">{t.maskedNote}</p>}
+          {view.masked && <p className="order-progress__note">{t.maskedNote}</p>}
         </section>
 
         <section>
-          <h2>{t.courierTitle}</h2>
+          <h2 className="order-progress__heading">{t.courierTitle}</h2>
           {view.courier ? (
-            <dl className="courier">
+            <dl className="order-progress__courier">
               {view.courier.name && <div><dt>{t.courierName}</dt><dd>{view.courier.name}</dd></div>}
               {view.courier.number && <div><dt>{t.trackingNumber}</dt><dd>{view.courier.number}</dd></div>}
               {view.courier.url && (
@@ -72,13 +73,13 @@ export function OrderProgress({ view, t, contactUrl, contactLabel }: { view: Ord
               )}
             </dl>
           ) : (
-            <p className="muted">{t.noCourierYet}</p>
+            <p className="order-progress__muted">{t.noCourierYet}</p>
           )}
         </section>
       </div>
 
       {contactUrl && !view.contactPrompt && (
-        <p className="muted small">
+        <p className="order-progress__note">
           {t.helpText} <a href={contactUrl} target="_blank" rel="noopener noreferrer">{contactUrl.replace(/^https?:\/\/(www\.)?/, '')}</a>
         </p>
       )}

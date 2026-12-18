@@ -1,9 +1,0 @@
-.card { margin-top: 2rem; padding: clamp(1rem, 3vw, 1.75rem); background: #fff; border: 1px solid var(--line); border-radius: 14px; }
-.title { margin: 0 0 0.25rem; font-size: 1.25rem; }
-.hint { margin: 0 0 1.25rem; color: var(--muted); font-size: 0.95rem; }
-.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 1.25rem; }
-.full { grid-column: 1 / -1; }
-.field { display: grid; gap: 0.4rem; font-size: 0.95rem; font-weight: 500; }
-.field input { padding: 0 8px 8px 8px; background: transparent; outline: none; border-top: none; border-left: none; border-right: none;}
-.opt { color: var(--muted); font-weight: 400; }
-@media (max-width: 1080px) { .grid { grid-template-columns: 1fr; } }

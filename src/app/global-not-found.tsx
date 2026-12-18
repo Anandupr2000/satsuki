@@ -13,12 +13,12 @@ export default function GlobalNotFound() {
   return (
     <html lang="en" className={`${display.variable} ${body.variable}`}>
       <body>
-        <main className="mx-auto flex min-h-screen max-w-xl flex-col items-center justify-center gap-4 px-6 text-center">
-          <img src="/satsuki-logo.png" alt="SATSUKI" className="h-10 w-auto" />
+        <main className="not-found--full">
+          <img src="/satsuki-logo.png" alt="SATSUKI" className="not-found__logo" />
           <p className="eyebrow">404</p>
-          <h1 className="text-[2.4rem]">This page could not be found</h1>
-          <p className="m-0 text-muted">The link may be old or mistyped.</p>
-          <a href="/" className="btn mt-2">Back to the shop</a>
+          <h1 className="not-found__title">This page could not be found</h1>
+          <p className="not-found__text">The link may be old or mistyped.</p>
+          <a href="/" className="btn not-found__button">Back to the shop</a>
         </main>
       </body>
     </html>

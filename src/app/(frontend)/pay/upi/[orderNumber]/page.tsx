@@ -12,7 +12,6 @@ import { inr } from '@/lib/format'
 import { trackPath, siteUrl } from '@/lib/orderLinks'
 import { CopyLink } from '@/components/CopyLink'
 import { UpiReferenceForm } from '@/components/UpiReferenceForm'
-import styles from '@/components/PayUpi.module.css'
 
 export const dynamic = 'force-dynamic'
 export const metadata: Metadata = { title: 'Pay with UPI', robots: { index: false, follow: false }, referrer: 'no-referrer' }
@@ -43,49 +42,49 @@ export default async function UpiPay({ params }: { params: Promise<{ orderNumber
 
   return (
     <section className="section tx">
-      <header className={styles.head}>
-        <h1>{t.heading}</h1>
-        <p className={styles.order}>Order {order.orderNumber}</p>
+      <header className="upi-pay__header">
+        <h1 className="upi-pay__title">{t.heading}</h1>
+        <p className="upi-pay__order">Order {order.orderNumber}</p>
       </header>
-      <div className={styles.layout}>
-        <div className={`${styles.card} ${styles.qrCard}`}>
-          <p className={styles.amountLabel}>Amount to pay</p>
-          <p className={styles.amount}>{amount}</p>
+      <div className="upi-pay__layout">
+        <div className="card-tx upi-pay__card">
+          <p className="upi-pay__label">Amount to pay</p>
+          <p className="upi-pay__amount">{amount}</p>
           {live ? (
             <>
               {/* The SVG is produced by the QR library from our own UPI link; it contains drawing paths only. */}
-              <div className={styles.qrBox} role="img" aria-label={`UPI QR code for ${amount}`} dangerouslySetInnerHTML={{ __html: svg }} />
-              <a className="btn wide" href={uri}>{t.openAppLabel}</a>
-              <p className={styles.payee}>Pay to <strong>{settings.upi.payeeName}</strong><br />{settings.upi.upiId}</p>
+              <div className="upi-pay__qr" role="img" aria-label={`UPI QR code for ${amount}`} dangerouslySetInnerHTML={{ __html: svg }} />
+              <a className="btn btn-tx upi-pay__open-app" href={uri}>{t.openAppLabel}</a>
+              <p className="upi-pay__payee">Pay to <strong>{settings.upi.payeeName}</strong><br />{settings.upi.upiId}</p>
             </>
           ) : (
-            <p className="muted">The QR is not available right now. If you already paid, send your reference below.</p>
+            <p className="upi-pay__muted">The QR is not available right now. If you already paid, send your reference below.</p>
           )}
-          {!forever && <p className={styles.hold}>Items held until {ends.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' })} IST</p>}
+          {!forever && <p className="upi-pay__hold">Items held until {ends.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' })} IST</p>}
         </div>
 
         <div>
-          <ol className={`${styles.steps}`} style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+          <ol className="upi-steps">
             {live && (
-              <li className={styles.step}>
-                <span className={styles.num} aria-hidden="true">1</span>
+              <li className="upi-step">
+                <span className="upi-step__num" aria-hidden="true">1</span>
                 <div>
                   <h2>Pay with any UPI app</h2>
                   <p>{t.scanHelp}</p>
                   <p>Do not change the amount.</p>
-                  {settings.upi.instructions && <p className={styles.note}>{settings.upi.instructions}</p>}
+                  {settings.upi.instructions && <p className="upi-step__instructions">{settings.upi.instructions}</p>}
                 </div>
               </li>
             )}
-            <li className={styles.step}>
-              <span className={styles.num} aria-hidden="true">{live ? 2 : 1}</span>
+            <li className="upi-step">
+              <span className="upi-step__num" aria-hidden="true">{live ? 2 : 1}</span>
               <div>
                 <h2>Send us the payment reference</h2>
                 <UpiReferenceForm orderNumber={order.orderNumber} text={t} initialMasked={order.upiReference ? maskUtr(String(order.upiReference)) : null} proofMode={settings.upi.proofMode} hasProof={Boolean(order.upiProof)} />
               </div>
             </li>
           </ol>
-          <div className={`${styles.card} ${styles.track}`}>
+          <div className="card-tx upi-follow">
             <h2>Follow your order</h2>
             <p>Keep this private link. It shows the status of your order.</p>
             <CopyLink url={siteUrl() + trackPath(order)} copy="Copy link" copied="Copied" share="Share" shareText={`Order ${order.orderNumber}`} />

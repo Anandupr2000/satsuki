@@ -1,5 +1,6 @@
 'use client'
 import { useState } from 'react'
+import { cn } from '@/lib/ui'
 
 // One small form for the staff pages (accept invitation, forgot, reset, temporary password). Posts to /api/users/*.
 type Mode = 'accept' | 'forgot' | 'reset' | 'temporary'
@@ -34,18 +35,18 @@ export function StaffAuthForm({ mode, token }: { mode: Mode; token?: string }) {
   }
   return (
     <form onSubmit={submit} className="auth-form">
-      {mode === 'accept' && <div className="field"><label htmlFor="name">Your name</label><input id="name" name="name" autoComplete="name" /></div>}
-      {(mode === 'forgot' || mode === 'temporary') && <div className="field"><label htmlFor="email">Email</label><input id="email" name="email" type="email" required autoComplete="username" /></div>}
-      {mode === 'temporary' && <div className="field"><label htmlFor="temporaryPassword">Temporary password</label><input id="temporaryPassword" name="temporaryPassword" type="password" required autoComplete="current-password" /></div>}
+      {mode === 'accept' && <div className="field"><label className="field-label" htmlFor="name">Your name</label><input className="field-input" id="name" name="name" autoComplete="name" /></div>}
+      {(mode === 'forgot' || mode === 'temporary') && <div className="field"><label className="field-label" htmlFor="email">Email</label><input className="field-input" id="email" name="email" type="email" required autoComplete="username" /></div>}
+      {mode === 'temporary' && <div className="field"><label className="field-label" htmlFor="temporaryPassword">Temporary password</label><input className="field-input" id="temporaryPassword" name="temporaryPassword" type="password" required autoComplete="current-password" /></div>}
       {mode !== 'forgot' && (
         <>
-          <div className="field"><label htmlFor="password">New password</label><input id="password" name="password" type="password" required minLength={12} autoComplete="new-password" /></div>
-          <p className="muted" style={{ margin: '-0.5rem 0 0', fontSize: '0.9rem' }}>At least 12 characters with an uppercase letter, a lowercase letter, a number and a symbol.</p>
-          <div className="field"><label htmlFor="confirm">Repeat the password</label><input id="confirm" name="confirm" type="password" required minLength={12} autoComplete="new-password" /></div>
+          <div className="field"><label className="field-label" htmlFor="password">New password</label><input className="field-input" id="password" name="password" type="password" required minLength={12} autoComplete="new-password" /></div>
+          <p className="auth-hint">At least 12 characters with an uppercase letter, a lowercase letter, a number and a symbol.</p>
+          <div className="field"><label className="field-label" htmlFor="confirm">Repeat the password</label><input className="field-input" id="confirm" name="confirm" type="password" required minLength={12} autoComplete="new-password" /></div>
         </>
       )}
-      <p role="status" className={msg?.ok ? 'ok' : 'err'} style={{ minHeight: '1.5rem', margin: 0 }}>{msg?.text ?? ''}</p>
-      <button className="btn wide" disabled={busy || msg?.ok === true}>{busy ? 'Please wait' : cfg.button}</button>
+      <p role="status" className={cn('auth-status', msg?.ok ? 'text-ok' : 'text-error')}>{msg?.text ?? ''}</p>
+      <button className="btn btn-block" disabled={busy || msg?.ok === true}>{busy ? 'Please wait' : cfg.button}</button>
       {msg?.ok && mode !== 'forgot' && <p><a href="/admin/login">Go to sign in</a></p>}
     </form>
   )

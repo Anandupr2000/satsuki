@@ -33,16 +33,16 @@ export function Lightbox({ pics, onClose }: { pics: Pic[]; onClose: () => void }
         if (e.key === 'ArrowRight') go(1)
       }}
     >
-      <img src={pic.full} alt={pic.alt} />
-      <button type="button" className="lightbox-close" aria-label={text.closeImage} onClick={() => ref.current?.close()}>
+      <img src={pic.full} alt={pic.alt} className="lightbox__image" />
+      <button type="button" className="lightbox__btn lightbox__btn--close" aria-label={text.closeImage} onClick={() => ref.current?.close()}>
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
       </button>
       {many && (
         <>
-          <button type="button" className="lightbox-nav prev" aria-label={text.previousImage} onClick={() => go(-1)}>
+          <button type="button" className="lightbox__btn lightbox__btn--prev" aria-label={text.previousImage} onClick={() => go(-1)}>
             <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
           </button>
-          <button type="button" className="lightbox-nav next" aria-label={text.nextImage} onClick={() => go(1)}>
+          <button type="button" className="lightbox__btn lightbox__btn--next" aria-label={text.nextImage} onClick={() => go(1)}>
             <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
           </button>
         </>

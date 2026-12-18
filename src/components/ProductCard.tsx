@@ -16,9 +16,11 @@ type Props = {
   compareAtPrice?: number | null
   variants: VariantView[],
   showEnlargeIcon?:boolean
+  /** True on the home page, where cards are a little tighter and square-ish. */
+  home?: boolean
 }
 
-export function ProductCard({ href, title, tagline, price, compareAtPrice, variants,showEnlargeIcon }: Props) {
+export function ProductCard({ href, title, tagline, price, compareAtPrice, variants,showEnlargeIcon, home }: Props) {
   const { text } = useSite()
   const [selectedId, setSelectedId] = useState(variants[defaultVariantIndex(variants)]?.id ?? 'base')
   const [zoom, setZoom] = useState(false)
@@ -36,14 +38,14 @@ export function ProductCard({ href, title, tagline, price, compareAtPrice, varia
   }
 
   return (
-    <article className="card">
-      <div className="card-img">
-        <Link href={target} tabIndex={-1} aria-hidden="true">
-          {pic?.card && <img src={pic.card} alt={pic.alt || title} />}
+    <article className={`product-card group/card ${home ? 'product-card--home' : 'product-card--grid'}`}>
+      <div className="product-card__media group/img">
+        <Link href={target} tabIndex={-1} aria-hidden="true" className="product-card__link">
+          {pic?.card && <img src={pic.card} alt={pic.alt || title} className="product-card__img" />}
         </Link>
         {
         !!showEnlargeIcon && pic?.full && (
-          <button type="button" className="enlarge" aria-label={text.enlargeImage} onClick={() => setZoom(true)}>
+          <button type="button" className="product-card__enlarge" aria-label={text.enlargeImage} onClick={() => setZoom(true)}>
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
               <path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
@@ -51,19 +53,19 @@ export function ProductCard({ href, title, tagline, price, compareAtPrice, varia
         )}
       </div>
 
-      <div className="card-colours">
-        <Swatches variants={variants} selectedId={selectedId} onSelect={setSelectedId} onPreload={preload} />
-        {multi && current?.name && <span className="muted">{current.name}</span>}
+      <div className="product-card__meta">
+        <Swatches home={home} variants={variants} selectedId={selectedId} onSelect={setSelectedId} onPreload={preload} />
+        {multi && current?.name && <span className="product-card__variant">{current.name}</span>}
       </div>
 
-      <h3><Link href={target}>{title}</Link></h3>
-      {tagline && <p>{tagline}</p>}
-      <div className="card-meta-row">
-        <span className="price">
+      <h3 className="product-card__title"><Link href={target} className="product-card__title-link">{title}</Link></h3>
+      {tagline && <p className="product-card__tagline">{tagline}</p>}
+      <div className="product-card__foot">
+        <span className="product-card__price">
           {soldOut ? text.soldOut : inr(price)}
-          {!soldOut && compareAtPrice ? <s>{inr(compareAtPrice)}</s> : null}
+          {!soldOut && compareAtPrice ? <s className="product-card__compare">{inr(compareAtPrice)}</s> : null}
         </span>
-        <Link className="card-view-link" href={target} aria-label={`View ${title}`}>
+        <Link className="product-card__go" href={target} aria-label={`View ${title}`}>
           <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
             <path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
           </svg>

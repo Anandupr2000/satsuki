@@ -19,7 +19,7 @@ export default async function CartPage() {
   } catch {}
   return (
     <section className="section tx">
-      <h1 className="page-title">{site.text.cartTitle}</h1>
+      <h1 className="page-title tx-title">{site.text.cartTitle}</h1>
       <CartView isSignedIn={isSignedIn} />
     </section>
   )

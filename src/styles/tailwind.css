@@ -1,7 +1,7 @@
 /*
  * Tailwind entry (plain CSS, processed by PostCSS; Tailwind advises against running it through Sass).
- * Layer order: legacy rules live in "components", utilities come after and win, CMS custom CSS is unlayered and wins last.
- * Preflight is NOT imported while the old stylesheet still provides the reset (see _legacy.scss).
+ * Layer order: element defaults live in "base" (globals.scss), utilities come after and win, CMS custom CSS is unlayered and wins last.
+ * Preflight is deliberately NOT imported; globals.scss provides the small reset so default element margins are unchanged.
  */
 @layer theme, base, components, utilities;
 @import 'tailwindcss/theme.css' layer(theme);

@@ -2,7 +2,7 @@
 import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { MethodId, PublicView } from '@/lib/payments/model'
-import styles from './PaymentMethods.module.css'
+import { cn } from '@/lib/ui'
 
 /**
  * Shopper-facing payment options. The data is display-only: the server re-checks availability and the chosen
@@ -58,14 +58,14 @@ export function usePaymentOptions() {
 
 export function CheckoutUnavailable({ content }: { content: PublicView['unavailable'] }) {
   return (
-    <section className={styles.unavailable} role="status" aria-labelledby="pay-unavailable-heading">
-      <h2 id="pay-unavailable-heading">{content.heading}</h2>
-      <p>{content.message}</p>
+    <section className="payment-unavailable" role="status" aria-labelledby="pay-unavailable-heading">
+      <h2 id="pay-unavailable-heading" className="payment-unavailable__title">{content.heading}</h2>
+      <p className="payment-unavailable__message">{content.message}</p>
       {content.contact &&
         (content.contact.url.startsWith('/') ? (
-          <Link className="btn-outline" href={content.contact.url}>{content.contact.label}</Link>
+          <Link className="btn-outline btn-tx" href={content.contact.url}>{content.contact.label}</Link>
         ) : (
-          <a className="btn-outline" href={content.contact.url} target="_blank" rel="noopener noreferrer">{content.contact.label}</a>
+          <a className="btn-outline btn-tx" href={content.contact.url} target="_blank" rel="noopener noreferrer">{content.contact.label}</a>
         ))}
     </section>
   )
@@ -74,21 +74,21 @@ export function CheckoutUnavailable({ content }: { content: PublicView['unavaila
 export function PaymentMethods({ view, selected, onSelect, notice }: { view: PublicView; selected: MethodId | null; onSelect: (id: MethodId) => void; notice: string }) {
   if (!view.methods.length) return null
   return (
-    <fieldset className={styles.group}>
-      <legend className={styles.legend}>{view.text.legend}</legend>
+    <fieldset className="payment-methods">
+      <legend className="payment-methods__legend">{view.text.legend}</legend>
       {view.methods.map((m) => {
         const on = selected === m.id
         const descId = `pay-${m.id}-desc`
         return (
-          <label key={m.id} className={`${styles.card} ${on ? styles.cardOn : ''} ${m.selectable ? '' : styles.cardOff}`}>
-            <input type="radio" name="payment-method" value={m.id} checked={on} disabled={!m.selectable} onChange={() => onSelect(m.id)} aria-describedby={descId} />
-            <span className={styles.name}>{m.label}</span>
-            <span id={descId} className={styles.desc}>{m.description}</span>
-            {m.state !== 'ready' && <span className={styles.badge}>{view.text.comingSoon}</span>}
+          <label key={m.id} className={cn('payment-method', on && 'is-on', !m.selectable && 'is-disabled')}>
+            <input className="payment-method__radio" type="radio" name="payment-method" value={m.id} checked={on} disabled={!m.selectable} onChange={() => onSelect(m.id)} aria-describedby={descId} />
+            <span className="payment-method__label">{m.label}</span>
+            <span id={descId} className="payment-method__desc">{m.description}</span>
+            {m.state !== 'ready' && <span className="payment-method__badge">{view.text.comingSoon}</span>}
           </label>
         )
       })}
-      {notice && <p className={`${styles.notice} err`} role="alert">{notice}</p>}
+      {notice && <p className="text-error-tx payment-methods__notice" role="alert">{notice}</p>}
     </fieldset>
   )
 }

@@ -29,16 +29,16 @@ export default async function Shop() {
     <section className="section">
       {collections.length > 0 && (
         <>
-          <div className="section-head"><h2>Collections</h2><Link href="/collections" className="view-all-link">All collections <span>→</span></Link></div>
+          <div className="section-head"><h2 className="section-title">Collections</h2><Link href="/collections" className="view-all">All collections <span className="view-all__arrow">→</span></Link></div>
           <CollectionTiles items={collections} />
-          <h1 className="page-title" style={{ marginTop: '3rem' }}>All pieces</h1>
+          <h1 className="page-title page-title--spaced">All pieces</h1>
         </>
       )}
       {collections.length === 0 && <h1 className="page-title">{site.text.shopTitle}</h1>}
       {docs.length === 0 ? (
-        <p className="muted">{site.text.shopEmpty}</p>
+        <p className="catalog-empty">{site.text.shopEmpty}</p>
       ) : (
-        <div className="grid">
+        <div className="product-grid">
           {docs.map((p) => (
             <ProductCard
               key={p.id}

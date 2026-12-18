@@ -17,7 +17,7 @@ export function AddToCart({ item }: { item: Omit<CartItem, 'quantity'> }) {
   // Shown under the control whenever the bag has anything in it, not only this item.
   const bagLink =
     count > 0 ? (
-      <Link href="/cart" className="bag-link">
+      <Link href="/cart" className="add-to-cart__bag-link">
         {text.bagLink} ({count})
       </Link>
     ) : null
@@ -37,12 +37,13 @@ export function AddToCart({ item }: { item: Omit<CartItem, 'quantity'> }) {
 
   return (
     <div className="add-to-cart">
-      <div className="in-bag">
-        <div className="qty">
-          <button type="button" aria-label={`Decrease ${label}`} onClick={() => setQty(item.key, line.quantity - 1)}>−</button>
+      <div className="add-to-cart__row">
+        <div className="qty add-to-cart__qty">
+          <button type="button" className="qty-btn" aria-label={`Decrease ${label}`} onClick={() => setQty(item.key, line.quantity - 1)}>−</button>
           <span aria-live="polite">{line.quantity}</span>
           <button
             type="button"
+            className="qty-btn"
             aria-label={`Increase ${label}`}
             disabled={line.quantity >= item.stock}
             onClick={() => setQty(item.key, line.quantity + 1)}
@@ -50,7 +51,7 @@ export function AddToCart({ item }: { item: Omit<CartItem, 'quantity'> }) {
             +
           </button>
         </div>
-        <button type="button" className="icon-btn" aria-label={`${text.removeLabel} ${label}`} title={text.removeLabel} onClick={() => remove(item.key)}>
+        <button type="button" className="add-to-cart__remove" aria-label={`${text.removeLabel} ${label}`} title={text.removeLabel} onClick={() => remove(item.key)}>
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
             <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12M9 7V4h6v3" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
