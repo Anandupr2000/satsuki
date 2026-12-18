@@ -6,7 +6,6 @@ import { SubscribeForm } from '@/components/SubscribeForm'
 import { getVariants } from '@/lib/variants'
 import { featuredCollections, listCollections } from '@/lib/collections'
 import { ProductCard } from '@/components/ProductCard'
-import { FloralSketch, LeafShadow } from '@/components/Decor'
 
 export const dynamic = 'force-dynamic'
 
@@ -44,11 +43,10 @@ export default async function Home() {
   const hero = home.heroImage ? imageOf(home.heroImage, 'full') : { src: fallbackPic?.full || '', alt: fallbackPic?.alt || '' }
 
   return (
-    <>
+    <div className="home-page">
       <section className="hero">
         {hero.src && <img className="hero-img" src={hero.src} alt={hero.alt || home.hero.heading} />}
         <div className="hero-fade" />
-        <LeafShadow />
         <div className="hero-copy">
           {home.hero.eyebrow && <p className="eyebrow">{home.hero.eyebrow}</p>}
           <h1>{home.hero.heading}</h1>
@@ -106,14 +104,11 @@ export default async function Home() {
 
       {home.notify.show && (
         <section className="notify" id="notify">
-          <FloralSketch className="notify-art" />
-          <div className="notify-body">
-            <h2>{home.notify.heading}</h2>
-            <p>{home.notify.body}</p>
-            <SubscribeForm placeholder={home.notify.placeholder} buttonLabel={home.notify.buttonLabel} />
-          </div>
+          <h2>{home.notify.heading}</h2>
+          <p>{home.notify.body}</p>
+          <SubscribeForm placeholder={home.notify.placeholder} buttonLabel={home.notify.buttonLabel} />
         </section>
       )}
-    </>
+    </div>
   )
 }

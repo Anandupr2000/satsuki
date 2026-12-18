@@ -9,6 +9,7 @@ import { Header } from '@/components/Header'
 import { ErrorReporter } from '@/components/ErrorReporter'
 import { UnfinishedOrderToast } from '@/components/UnfinishedOrderToast'
 import { getSite } from '@/lib/site'
+import { safeCss } from '@/lib/safeCss'
 import { getAccountSettings } from '@/lib/accountText'
 
 
@@ -37,6 +38,7 @@ export default async function FrontendLayout({ children }: { children: React.Rea
   return (
     <html lang="en" className={`${display.variable} ${body.variable}`} style={vars}>
       <body>
+        {site.customCss && <style id="cms-custom-css" dangerouslySetInnerHTML={{ __html: safeCss(site.customCss) }} />}
         <SiteProvider site={site}>
           <CartProvider>
             <Header accountLabel={accountSettings.general.accountLabel} />

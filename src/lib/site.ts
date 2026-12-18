@@ -19,6 +19,7 @@ export const SITE_DEFAULTS = {
     copyright: '© {year} Satsuki. All rights reserved.',
     links: [{ label: '@satsuki.co on Instagram', url: 'https://www.instagram.com/satsuki.co', newTab: true }],
   },
+  customCss: '',
   theme: { paper: '#f8f0e7', band: '#efe6db', ink: '#3f2a1c', muted: '#7b5e4d', brand: '#774b30' },
   text: {
     shopTitle: 'Collection One',

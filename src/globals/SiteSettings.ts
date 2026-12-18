@@ -1,4 +1,5 @@
 import type { GlobalConfig, Field } from 'payload'
+import { isAdminUser } from '../lib/access'
 
 const hex = (value?: string | null) =>
   !value || /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(value) || 'Use a hex colour such as #774b30'
@@ -83,6 +84,21 @@ export const SiteSettings: GlobalConfig = {
             t('tagline', 'Line under the logo', 'Selected in Kerala'),
             t('copyright', 'Copyright line', '© {year} Satsuki. All rights reserved.', 'Shown at the bottom of every page. {year} becomes the current year. Leave empty to hide.'),
             { name: 'links', type: 'array', fields: linkFields, defaultValue: [{ label: '@satsuki.co on Instagram', url: 'https://www.instagram.com/satsuki.co', newTab: true }] },
+          ],
+        },
+        {
+          label: 'Custom CSS',
+          fields: [
+            {
+              name: 'customCss',
+              label: 'Extra CSS for the whole storefront',
+              type: 'code',
+              admin: {
+                language: 'css',
+                description: 'Advanced. Super Administrator only. Added after the built-in styles, so it can override any of them (for example .hero, .btn, .grid or the variables --paper, --brand). External addresses, @import and HTML are removed automatically. An error here only affects how pages look; clear the box to go back to the default design.',
+              },
+              access: { create: ({ req }) => isAdminUser(req.user), update: ({ req }) => isAdminUser(req.user) },
+            },
           ],
         },
         {

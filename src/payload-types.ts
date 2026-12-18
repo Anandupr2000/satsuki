@@ -1984,6 +1984,10 @@ export interface SiteSetting {
         }[]
       | null;
   };
+  /**
+   * Advanced. Super Administrator only. Added after the built-in styles, so it can override any of them (for example .hero, .btn, .grid or the variables --paper, --brand). External addresses, @import and HTML are removed automatically. An error here only affects how pages look; clear the box to go back to the default design.
+   */
+  customCss?: string | null;
   theme?: {
     /**
      * Pick a colour, or type a hex code, e.g. #f8f0e7
@@ -2678,6 +2682,7 @@ export interface SiteSettingsSelect<T extends boolean = true> {
               id?: T;
             };
       };
+  customCss?: T;
   theme?:
     | T
     | {
