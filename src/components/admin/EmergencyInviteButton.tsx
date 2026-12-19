@@ -19,8 +19,8 @@ export function EmergencyInviteButton() {
     } finally { setBusy(false) }
   }
   return (
-    <div style={{ margin: '0 0 var(--base)' }}>
-      <button type="button" onClick={() => { setOpen(!open); setMsg(null) }}>Invite emergency Super Admin</button>
+    <div style={{ margin: '0' }}>
+      <button type="button" className="btn btn--style-primary btn--size-small"  onClick={() => { setOpen(!open); setMsg(null) }}>Invite emergency Super Admin</button>
       {open ? (
         <div style={{ marginTop: 12, display: 'grid', gap: 8, maxWidth: 360 }}>
           <p style={{ margin: 0 }}>A protected Super Administrator for emergencies only. It cannot be demoted or deactivated, and each sign-in alerts the other Super Admins. Only one can exist.</p>

@@ -19,6 +19,7 @@ import { redactString, sanitizeBySchema } from '../audit-foundation/redact'
 import { inTx } from '../tx'
 import { runAsAuditWriter } from './guard'
 import { eventToRow } from './policy'
+import { captureError } from '../../obs/capture'
 
 export const AUDIT_COLLECTION = 'audit-log'
 const ID = /^[A-Za-z0-9_-]{8,64}$/
@@ -100,8 +101,10 @@ export function createAuditStoreSink(opts: AuditStoreOptions): AuditSink {
           if (opts.beforeWrite) await opts.beforeWrite()
           await runAsAuditWriter(() => (payload as any).create({ collection: AUDIT_COLLECTION, req: txReq, depth: 0, overrideAccess: true, data: eventToRow(stored) }))
         })
-      } catch {
-        throw auditWriteFailed() // the underlying error is not forwarded: it could echo raw values
+      } catch (e) {
+        // Not forwarded to the caller (it could echo raw values), but recorded through the redacting error capture so the cause is findable.
+        captureError({ category: 'system', severity: 'critical', module: 'audit', operation: 'append', error: e, context: { action: stored.action } })
+        throw auditWriteFailed()
       }
       try { opts.onStored?.(stored, payload) } catch { /* best effort */ }
     },

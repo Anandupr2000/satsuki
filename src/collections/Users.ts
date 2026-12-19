@@ -34,7 +34,7 @@ if (RELAXED_PASSWORDS) console.warn('[rbac] RBAC_DEV_RELAXED_PASSWORDS is on: th
 
 export const Users: CollectionConfig = {
   slug: 'users',
-  admin: { components: { beforeList: ['/components/admin/InviteStaffLink#InviteStaffLink', '/components/admin/EmergencyInviteLink#EmergencyInviteLink'] }, useAsTitle: 'email', group: 'Administration', defaultColumns: ['email', 'name', 'role', 'status'] },
+  admin: { components: { beforeList: ['/components/admin/UserActions#UserActions'] }, useAsTitle: 'email', group: 'Administration', defaultColumns: ['email', 'name', 'role', 'status'] },
   auth: {
     // Payload's own lockout is replaced by the progressive account/IP limits in lib/rbac/loginThrottle.ts.
     maxLoginAttempts: 0,

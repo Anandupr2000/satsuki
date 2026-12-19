@@ -1,7 +1,6 @@
 import { StaffAccessActions as StaffAccessActions_88ad3b3c95b91d61f37b12e41377cbdc } from '../../../components/admin/StaffAccessActions'
 import { ResendInviteButton as ResendInviteButton_f58bea12e7f04596da50ac0fb0bb2120 } from '../../../components/admin/ResendInviteButton'
-import { InviteStaffLink as InviteStaffLink_8e34bba77608c90d3b1bae0ed4160f9a } from '../../../components/admin/InviteStaffLink'
-import { EmergencyInviteLink as EmergencyInviteLink_acd77c78dba6dffe199cb817afa76c17 } from '../../../components/admin/EmergencyInviteLink'
+import { UserActions as UserActions_2888369657c6f39f9280579f44837a46 } from '../../../components/admin/UserActions'
 import { ColourField as ColourField_71b502d4c50d4d8c5092e0457b2c49b3 } from '../../../components/admin/ColourField'
 import { RscEntryLexicalCell as RscEntryLexicalCell_44fe37237e0ebf4470c9990d8cb7b07e } from '@payloadcms/richtext-lexical/rsc'
 import { RscEntryLexicalField as RscEntryLexicalField_44fe37237e0ebf4470c9990d8cb7b07e } from '@payloadcms/richtext-lexical/rsc'
@@ -47,8 +46,7 @@ import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } f
 export const importMap = {
   "/components/admin/StaffAccessActions#StaffAccessActions": StaffAccessActions_88ad3b3c95b91d61f37b12e41377cbdc,
   "/components/admin/ResendInviteButton#ResendInviteButton": ResendInviteButton_f58bea12e7f04596da50ac0fb0bb2120,
-  "/components/admin/InviteStaffLink#InviteStaffLink": InviteStaffLink_8e34bba77608c90d3b1bae0ed4160f9a,
-  "/components/admin/EmergencyInviteLink#EmergencyInviteLink": EmergencyInviteLink_acd77c78dba6dffe199cb817afa76c17,
+  "/components/admin/UserActions#UserActions": UserActions_2888369657c6f39f9280579f44837a46,
   "/components/admin/ColourField#ColourField": ColourField_71b502d4c50d4d8c5092e0457b2c49b3,
   "@payloadcms/richtext-lexical/rsc#RscEntryLexicalCell": RscEntryLexicalCell_44fe37237e0ebf4470c9990d8cb7b07e,
   "@payloadcms/richtext-lexical/rsc#RscEntryLexicalField": RscEntryLexicalField_44fe37237e0ebf4470c9990d8cb7b07e,
