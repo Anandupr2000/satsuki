@@ -24,8 +24,8 @@ The cron job is not optional. One call each minute runs order expiry, the email 
 
 - [ ] GitHub repo connected to Render. `autoDeploy` is **off** in `render.yaml`, so every deploy is a manual click.
 - [ ] `npx tsc --noEmit`, `npm run build` and `npm run test:all` pass on the commit you are deploying.
-- [ ] Every schema change exists as a migration for **both** databases: `src/migrations` (SQLite dev) and `src/migrations-pg` (Postgres, what production
-      runs). Check the newest pair, e.g. `20261218_021642_custom_css_pg.ts`. Production never uses Payload `push` (it is off for Postgres).
+- [ ] Every schema change exists as a migration for **both** databases: `src/migrations` (SQLite dev) and `src/migrations-pg` (Postgres, what production runs). 
+ Check the newest pair, e.g. `20261218_021642_custom_css_pg.ts`. Production never uses Payload `push` (it is off for Postgres).
 - [ ] A domain you control, and a Stripe account (test mode is enough for now).
 - [ ] A password manager entry for each secret below. **Losing `ENCRYPTION_KEY` makes every saved email, storage and payment secret unreadable.**
 
@@ -137,8 +137,67 @@ Do **not** set `DB_PUSH` (it only affects SQLite). Do **not** set `RBAC_DEV_RELA
 Create a webhook endpoint `https://<domain>/store/webhook`, copy its signing secret into `STRIPE_WEBHOOK_SECRET`, and redeploy. Use test mode until the owner
 approves going live. Live keys are a separate, deliberate change.
 
-### Existing data
-Only if you need to bring over the old SQLite data, follow `docs/b04c/data-copy-rehearsal.md`. The copy script refuses a non-empty target and runs in one transaction. **Rehearse on a copy first.** Staff would simply sign in again; sessions need not be copied.
+### Moving existing data into Neon
+
+Decide first whether you need to. Your development database probably holds **test data** (for example the `test.*@satsuki.test` staff accounts and test orders). If
+nothing in it is real, skip this section: start Neon empty (section 2), create the first Super Administrator (above) and enter products in the CMS.
+
+If the data is real, there are two possible sources. Neon must be **migrated first and still empty of business data** (section 2, step 3 done, no app traffic yet). Run
+every step below against a **copy**, rehearse on a throwaway Neon branch or database first, and keep the source untouched as your rollback.
+
+**Before either route**
+- Use the **same `ENCRYPTION_KEY`** as the source, or plan to re-enter the secrets. Email, storage, payment and observability secrets stored in the database are encrypted with it. A different key
+  leaves them unreadable. Recommended: use a new production key and re-enter those secrets in the admin screens after the copy.
+- Stop the source app (or at least stop writes) while you take the copy.
+- Files are separate from the database: run `npm run files:migrate-r2` (section 3) for `media/` and `payment-proofs/`.
+- Staff sessions need not be copied. Everyone simply signs in again.
+
+#### A. From SQLite (`satsuki.db`) to Neon
+
+```bash
+# 1. consistent copy of the live file (never point the script at the live file)
+sqlite3 satsuki.db ".backup 'satsuki-copy.db'"
+
+# 2. Neon is migrated (section 2, step 3) but has no business data. Dry-run on a throwaway Neon branch first.
+node --import tsx src/scripts/sqlite-to-postgres.ts satsuki-copy.db "<direct owner url>" --report copy-report.json
+```
+
+The script opens the copy read-only, refuses a target that already holds business data (exit 3), runs in **one transaction** (all or nothing), converts booleans, dates and JSON, fixes id
+sequences and compares row counts per table. It never prints row contents. Read `copy-report.json`: every populated table must have equal source and target counts, and any column
+listed as "dropped" must be understood. Then:
+
+```bash
+# 3. grants and append-only triggers (section 2, step 4), if not already done
+psql "<direct owner url>" -f docs/b04c/db-roles.sql
+# 4. confirm all migrations are recorded
+DATABASE_URI="<direct owner url>" npx payload migrate:status
+```
+
+The script skips Payload's own migration record, so Neon keeps the one written by `payload migrate`. Full background and the rehearsal result: `docs/b04c/data-copy-rehearsal.md`.
+
+#### B. From a local PostgreSQL instance to Neon
+
+The script above is SQLite-only. For Postgres use a dump and restore. The local database must have been built with the **`migrations-pg`** chain (not Payload push), so its schema matches Neon's.
+
+```bash
+# 1. dump with a client of the SAME MAJOR VERSION as the Neon server (check the Neon dashboard)
+pg_dump -Fc --no-owner --no-acl "<local url>" -f satsuki-local.dump
+
+# 2. restore into an EMPTY Neon database (create a new empty database/branch; do not run `payload migrate` on it first)
+pg_restore --no-owner --no-acl --exit-on-error -d "<direct owner url>" satsuki-local.dump
+
+# 3. grants and append-only triggers (the dump's own copies are replaced; the script is safe to re-run)
+psql "<direct owner url>" -f docs/b04c/db-roles.sql
+
+# 4. the restored migration record must match the code
+DATABASE_URI="<direct owner url>" npx payload migrate:status
+DATABASE_URI="<direct owner url>" npx payload migrate        # applies anything newer than the local database had
+```
+
+Use the **direct** (non-pooled) URL for both restore and migrations. The restore brings the schema, data and the `payload_migrations` table in together, so step 4 only adds migrations that are newer than your local database.
+
+**Check either way (do not skip):** compare row counts for the main tables on source and Neon (orders, products, users, customers, media), then load the app against Neon as `satsuki_app` and open Orders,
+Users and the Audit log. For stock or order data, also compare a few orders against Stripe. **Rollback:** nothing was changed at the source, so point everything back at it and drop the Neon database or branch.
 
 ## 6. Error logging and the Google Sheet
 
@@ -174,10 +233,117 @@ curl -i -X POST https://<domain>/store/client-error \
 ## 8. Deploying a later change
 
 1. On a branch: `npx tsc --noEmit`, `npm run build`, `npm run test:all`. For anything touching orders or stock also run the Postgres suite with `TEST_DATABASE_URI=postgres://…/<name containing "test">` (that database is wiped).
-2. If there is a migration: it must exist in **both** migration folders, be additive where possible, and be reviewed.
+2. If there is a migration: it must exist in **both** migration folders, be additive where possible, and be reviewed. Commands are in "Migration commands" below.
 3. Take a backup first (section 9).
 4. Manual Deploy. Pre-deploy migrates, then the new version starts.
 5. Run the go-live checklist items that apply.
+
+### Migration commands
+
+Run from the repo root. The adapter is chosen from `DATABASE_URI`: unset or `file:` uses SQLite and `src/migrations`; a `postgres://` URL uses `src/migrations-pg`.
+
+| What | Command |
+|---|---|
+| Create a **SQLite** migration after changing a collection or field | `npx payload migrate:create <name>` (with `DATABASE_URI` unset) |
+| Create the matching **Postgres** migration | `DATABASE_URI="postgres://…local-or-disposable…" npx payload migrate:create <name>_pg`, then check the file landed in `src/migrations-pg` and is registered in `src/migrations-pg/index.ts` |
+| See what has and has not been applied | `DATABASE_URI="<url>" npx payload migrate:status` |
+| Apply pending migrations (Neon: **direct owner** URL) | `DATABASE_URI="<direct owner url>" npx payload migrate` |
+| What Render runs before each deploy | `DATABASE_URI="$MIGRATION_DATABASE_URI" npx payload migrate` (already the `preDeployCommand`) |
+
+**Test the Postgres chain on a disposable database before touching Neon** (do this at least once before the first deploy, and whenever you add a `_pg` migration):
+
+```bash
+docker run -d --name satsuki-pg-test -e POSTGRES_PASSWORD=test -p 5433:5432 postgres:16
+DATABASE_URI="postgres://postgres:test@localhost:5433/postgres" npx payload migrate
+DATABASE_URI="postgres://postgres:test@localhost:5433/postgres" npx payload migrate:status   # every migration listed as applied
+docker rm -f satsuki-pg-test
+```
+
+If any step errors, fix the `_pg` migration, not Neon. Match the Postgres major version to the one Neon runs.
+
+**Rules:** keep migrations additive where possible; every change needs a SQLite file **and** a `_pg` file; review the generated SQL before committing.
+Do **not** run `migrate:down`, `migrate:reset` or `migrate:fresh` against Neon or any database with real data. They undo or wipe the schema.
+After a bad migration, restore from backup (section 9) instead.
+
+### Releasing with real data (no data loss)
+
+Once production holds real orders and customers, every release that touches the schema follows this routine. The aim: a mistake can always be undone from a restore point, and old code keeps working on the new schema.
+
+**1. Write migrations that cannot destroy data**
+- Prefer **additive** changes: new tables and new columns. Make a new column nullable or give it a default so existing rows stay valid.
+- **Never rename or drop in one step.** A rename reads as "drop + add" to the generator and deletes the data. Use three releases instead:
+  1. *Expand:* add the new column; the code writes to both old and new; copy old data across with a one-off script.
+  2. *Switch:* once the data is verified, the code reads only the new column.
+  3. *Contract:* weeks later, drop the old column.
+- Read the generated SQL before committing. Stop and rethink on any `DROP`, `TRUNCATE`, `DELETE`, or `ALTER ... TYPE`. Changing a column type rewrites the whole table; add a new column and backfill instead.
+- Large tables: run backfills as a **separate batched script**, not inside a migration (a long update can lock the table or time out the pre-deploy step). `CREATE INDEX` blocks writes on a big table; `CREATE INDEX CONCURRENTLY` avoids that but cannot run inside a transaction, so handle it on its own.
+- `audit_log` and `role_config_versions` are append-only by trigger. A migration that updates or deletes rows there fails, which is intended. Never work around it.
+
+**2. Rehearse on a copy of the real data.** A Neon branch is a copy-on-write copy of production, created in seconds whatever the size.
+- Neon dashboard → Branches → **Create branch** from the production branch, named for the release (e.g. `rehearse-2026-12-20`). Copy its **direct** connection string. (The `neonctl` CLI can do the same; check `neonctl branches --help` for the exact flags in your version.)
+- Run the new migrations against the branch and note how long they take:
+  ```bash
+  DATABASE_URI="<branch direct owner url>" npx payload migrate:status
+  time DATABASE_URI="<branch direct owner url>" npx payload migrate
+  ```
+- Compare row counts before and after for the main tables (orders, products, users, customers, media). They must not drop:
+  ```bash
+  psql "<branch direct owner url>" -c "select 'orders' t, count(*) from orders union all select 'products', count(*) from products union all select 'users', count(*) from users union all select 'customers', count(*) from customers union all select 'media', count(*) from media"
+  ```
+- Optionally point a local app at the branch (`DATABASE_URI` as the `satsuki_app` role) and open Orders, Users and the Audit log. Delete the branch afterwards.
+
+**3. Take a restore point right before the deploy**
+- Neon: create a named branch from production (e.g. `before-2026-12-20`). It is your instant point-in-time copy.
+- Also a logical dump, using a client of the same major version as the Neon server (section 9), stored off the host:
+  ```bash
+  pg_dump -Fc "$MIGRATION_DATABASE_URI" -f satsuki-$(date +%Y%m%d-%H%M).dump
+  ```
+- Note the counts of orders and the newest order number so you can compare after the deploy.
+
+**4. Deploy**
+- Manual Deploy. The pre-deploy step runs the migrations as the owner; if it fails, **the old version keeps serving** and nothing half-applied goes live. Read the log before doing anything else.
+- Do not retry a failed migration blindly: find out whether it partly ran (`migrate:status`) and fix the migration file first.
+
+**5. Verify, then keep the restore point**
+- Run the checklist in section 7 and compare the counts from step 3. Compare any orders created during the deploy against the Stripe dashboard.
+- Keep the restore branch and dump for several days before deleting them.
+
+**If something is wrong after the deploy**
+- *Code problem, no data problem:* redeploy the previous version (it still works on the additive schema).
+- *Data problem:* do **not** edit rows by hand or run `migrate:down`. Restore into a **new** Neon branch from the restore point, verify it, then repoint `DATABASE_URI` (tell the owner first). Orders placed after the restore point exist only in Stripe and the live database, so reconcile them before switching.
+- Files in R2 are never touched by migrations; do not delete bucket objects as part of a rollback.
+
+#### Functional check list (on the migrated copy)
+
+Do this on the Neon branch **after** the new migrations ran on it (step 2 above), with a local or staging app pointed at the branch. Tick every line, and add a line whenever a release changes a feature.
+
+**Safety first:** a copy of production holds real customer addresses. Before starting the app against it, switch email to a test provider or a sink inbox in Admin → Email settings, and use Stripe **test** keys. Otherwise rehearsal clicks can email real customers or touch live payments.
+
+- [ ] The app starts with no schema, trigger or audit errors in the log.
+- [ ] Sign in as a Super Administrator and as one other staff role; the role editor and Users list load.
+- [ ] Open the Orders list and several old orders (paid, unpaid, cancelled, with files): fields, totals, status history and attached proofs look right.
+- [ ] Products and collections list and open; images load from R2.
+- [ ] Customers: open an account page; the order history is complete.
+- [ ] Place a Stripe **test** order end to end: stock reserved once, webhook marks it paid, receipt email lands in the test inbox.
+- [ ] Place a UPI test order: stays unpaid until staff confirm; the screenshot opens for staff with `payments.read`.
+- [ ] Staff password reset and invitation emails are produced (check Errors for `module: staffService` if not).
+- [ ] The Audit log and Errors pages load; the **Send test error** button stores a row.
+- [ ] Run the scheduler call once by hand and confirm it succeeds:
+  ```bash
+  curl -X POST http://localhost:3000/store/cron/expire-orders -H "Authorization: Bearer $CRON_SECRET"
+  ```
+- [ ] Anything the release changed: exercise it with old data (rows created before the change), not only new data.
+- [ ] Row counts still match the production counts you noted before migrating.
+
+#### A smaller copy for local testing (only when a full copy is not appropriate)
+
+Use this when you want to test on your own machine and production holds personal customer data you don't want there, or the full copy is too big to handle. The branch rehearsal above remains the only test of how the migration behaves at real size, so keep doing that as well.
+
+1. **Take a consistent sample, not random rows.** Orders point to customers, products, media and payment records. Pick a set of orders (for example the last 200, plus any odd ones you care about) and include everything they reference. A random sample leaves dangling references, and then a real bug cannot be told from a sampling artifact.
+2. **Mask personal data** in the copy: customer and staff emails, names, phone numbers and addresses on orders. For example, set emails to `user<id>@example.test`. Check the columns of every table you copy; do not assume the list above is complete. Never copy encrypted secrets that point at live services (payment, email, storage), or re-enter test values after loading.
+3. **Load it into the old schema, then migrate.** Restore the sample into a database at production's *current* schema, and run the new migrations on it. Loading it straight into a database that already has the latest schema skips the migration and hides the very bug (data loss in a migration) you are testing for.
+4. **Then run the functional check list above.**
+5. Delete the copy when finished and keep it off shared machines and out of git.
 
 ## 9. Backups, rollback, restore
 
