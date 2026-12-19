@@ -14,10 +14,13 @@ services:
     autoDeploy: false
     envVars:
       - { key: NODE_ENV, value: production }
+      - { key: NODE_VERSION, value: "22" }                  # package.json needs Node >= 20.9; pinned so Render does not drift
+      - { key: TRUST_PROXY, value: "true" }                 # behind Render's proxy: real client IPs for rate limits (login, reset, client-error)
       - { key: NEXT_PUBLIC_SITE_URL, sync: false }          # https://your-domain
       - { key: DATABASE_URI, sync: false }                  # Neon, role satsuki_app (pooled URL is fine for the app)
       - { key: MIGRATION_DATABASE_URI, sync: false }        # Neon, owner role, DIRECT (non-pooled) URL
       - { key: DB_POOL_MAX, value: "5" }
+      - { key: TRUST_PROXY, value: "true" }                 # Render's proxy sets X-Forwarded-For; without this every visitor shares one IP for rate limits
       - { key: PAYLOAD_SECRET, sync: false }
       - { key: ORDER_LINK_SECRET, sync: false }
       - { key: ENCRYPTION_KEY, sync: false }                # 64 hex characters
