@@ -336,6 +336,67 @@ test('status endpoints: Super Admin only, same-origin, audited; resolving queues
   assert.equal((await events({ id: { equals: row.id } })).length, 0)
 })
 
+test('test button endpoint: Super Admin only; stores a real row; clicking again counts instead of adding; critical is not allowed', async () => {
+  const call = async (who: any, body: any, origin = 'http://localhost:3000') => handleEndpoints({ config: p.config, request: new Request('http://localhost:3000/api/error-events/test', { method: 'POST', headers: { Authorization: `JWT ${await login(who.email)}`, Origin: origin, 'content-type': 'application/json' }, body: JSON.stringify(body) }) })
+  assert.equal((await call(om, {})).status, 403)
+  assert.equal((await call(sa, {}, 'https://evil.example')).status, 403)
+  const first: any = await (await call(sa, { severity: 'error' })).json()
+  assert.equal(first.ok, true); assert.equal(first.severity, 'error'); assert.equal(first.occurrences, 1); assert.equal(first.sheetState, 'pending')
+  const again: any = await (await call(sa, { severity: 'error' })).json()
+  assert.equal(again.id, first.id); assert.equal(again.occurrences, 2)
+  const crit: any = await (await call(sa, { severity: 'critical' })).json() // falls back to warning: a test must never email Super Admins
+  assert.equal(crit.severity, 'warning')
+  const info: any = await (await call(sa, { severity: 'info' })).json()
+  assert.equal(info.sheetState, 'skipped')
+  const rows = await events({ module: { equals: 'admin-test' } })
+  assert.deepEqual(rows.map((r) => r.operation).sort(), ['test-button-error', 'test-button-info', 'test-button-warning'])
+})
+
+test('endpoints that answer their own 5xx, or throw, are recorded; 4xx and fine answers are not', async () => {
+  const { captureCollectionEndpoints } = await import('../src/lib/obs/endpoints.ts')
+  const mk = (handler: any) => (captureCollectionEndpoints([{ slug: 't-ep', fields: [], endpoints: [{ path: '/a', method: 'get', handler }] } as any])[0].endpoints as any[])[0].handler
+  const req = { url: 'http://localhost:3000/api/t-ep/a' }
+  assert.equal((await mk(async () => new Response(null, { status: 500 }))(req)).status, 500)
+  assert.equal((await mk(async () => new Response(null, { status: 403 }))(req)).status, 403)
+  assert.equal((await mk(async () => new Response('ok'))(req)).status, 200)
+  await assert.rejects(mk(async () => { throw new Error('endpoint exploded') })(req))
+  await drain()
+  const rows = await events({ module: { equals: 'endpoint:t-ep' } })
+  assert.equal(rows.length, 2, 'one for the 500 answer, one for the exception; nothing for 403 or 200')
+  assert.ok(rows.some((r) => /exploded/.test(r.message)) && rows.some((r) => /Response 500/.test(r.message)))
+})
+
+test('email failures are recorded where every email passes: setup problems as error, with no recipient stored', async () => {
+  const { sendEmail } = await import('../src/lib/email.ts')
+  await p.updateGlobal({ slug: 'email-settings', data: { provider: 'none' } as any, overrideAccess: true })
+  const res = await sendEmail(p, { to: 'someone.private@example.org', kind: 't-mail', subject: 's', text: 't', html: '<p>t</p>' })
+  assert.equal(res.ok, false)
+  await drain()
+  const rows = await events({ module: { equals: 'email' }, operation: { contains: 't-mail' } })
+  assert.equal(rows.length, 1)
+  assert.equal(res.failure, 'config'); assert.equal(rows[0].category, 'email'); assert.equal(rows[0].severity, 'error'); assert.match(rows[0].message, /Email send failed/)
+  assert.ok(!JSON.stringify(rows[0]).includes('someone.private'), 'recipient address is not stored')
+})
+
+test('configuration problems are errors: pure environment check, stored once per problem, hourly gap', async () => {
+  const K = await import('../src/lib/obs/config.ts')
+  const bad = K.checkEnvironment({ NODE_ENV: 'production', NEXT_PUBLIC_SITE_URL: 'http://localhost:3000', DATABASE_URI: 'file:./x.db' } as any)
+  const ops = bad.map((f) => f.operation).sort()
+  assert.deepEqual(ops, ['CRON_SECRET', 'DATABASE_URI', 'ENCRYPTION_KEY', 'NEXT_PUBLIC_SITE_URL', 'ORDER_LINK_SECRET', 'TRUST_PROXY'])
+  assert.deepEqual(K.checkEnvironment({ NODE_ENV: 'production', ENCRYPTION_KEY: 'a'.repeat(64), CRON_SECRET: 'x', ORDER_LINK_SECRET: 'y', NEXT_PUBLIC_SITE_URL: 'https://shop.example.com', DATABASE_URI: 'postgres://u:p@h/db', TRUST_PROXY: 'true' } as any), [])
+  assert.equal(K.checkEnvironment({ ENCRYPTION_KEY: 'short', CRON_SECRET: 'x', ORDER_LINK_SECRET: 'y' } as any)[0].operation, 'ENCRYPTION_KEY') // dev: only the key and the secrets are required
+  K.resetConfigCheckGap()
+  const env = { NODE_ENV: 'development', CRON_SECRET: 'x', ORDER_LINK_SECRET: 'y' } as any // no ENCRYPTION_KEY
+  const found = await K.runConfigCheck(p, { env, now: 1_000_000 })
+  assert.ok(found.some((f) => f.operation === 'ENCRYPTION_KEY'))
+  assert.deepEqual(await K.runConfigCheck(p, { env, now: 1_000_000 + 60_000 }), [], 'inside the hourly gap nothing is re-recorded')
+  assert.ok((await K.runConfigCheck(p, { env, now: 1_000_000 + 2 * 3_600_000 })).length > 0, 'after the gap it runs again')
+  await drain()
+  const row = (await events({ module: { equals: 'config' }, operation: { equals: 'ENCRYPTION_KEY' } }))
+  assert.equal(row.length, 1); assert.equal(row[0].occurrences, 2); assert.equal(row[0].severity, 'error')
+  K.resetConfigCheckGap()
+})
+
 test('concurrency (Postgres): two workers never send the same row twice', async () => {
   if (!(p.db as any).pool) return
   for (let i = 0; i < 6; i++) await cap({ category: 'system', module: 'conc', message: `Distinct failure number ${i} ` + 'abcdefghij'[i] })

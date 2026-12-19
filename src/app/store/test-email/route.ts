@@ -5,8 +5,9 @@ import { isAdminUser } from '@/lib/access'
 import { sendEmail } from '@/lib/email'
 import { renderEmailCard } from '@/lib/emailLayout'
 import { getSite } from '@/lib/site'
+import { withCapture } from '@/lib/obs/route'
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   const payload = await getPayloadClient()
   const { user } = await payload.auth({ headers: await headers() })
   if (!isAdminUser(user)) return NextResponse.json({ message: 'Not allowed.' }, { status: 403 })
@@ -24,3 +25,5 @@ export async function POST(req: Request) {
   })
   return NextResponse.json({ message: res.ok ? `Test email sent to ${to}.` : `Could not send: ${res.error}` }, { status: res.ok ? 200 : 502 })
 }
+
+export const POST = withCapture('test-email', handlePOST, 'email')

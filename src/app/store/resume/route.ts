@@ -4,12 +4,14 @@ import { getCustomer } from '@/lib/customer'
 import { PENDING_COOKIE, readCookie } from '@/lib/pendingOrders'
 import { resumePayment, resumeTarget } from '@/lib/resumeOrder'
 import { stripeForOrder } from '@/lib/payments/server'
+import { withCapture } from '@/lib/obs/route'
+import { captureError } from '@/lib/obs/capture'
 
 export const dynamic = 'force-dynamic'
 
 // "Continue to payment" from the reminder: reopens the shopper's own unfinished Stripe payment page.
 // Nothing is changed here; it only looks the payment page up and sends the shopper to it.
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   const origin = process.env.NEXT_PUBLIC_SITE_URL || new URL(req.url).origin
   const go = (path: string) => NextResponse.redirect(new URL(path, origin), 303)
 
@@ -29,6 +31,9 @@ export async function GET(req: Request) {
     return 'external' in target ? NextResponse.redirect(target.external, 303) : go(target.path)
   } catch (e) {
     console.error('resume failed', e instanceof Error ? e.message : e)
+    captureError({ category: 'checkout', severity: 'warning', module: 'resume', operation: 'resume-order', error: e })
     return go('/cart?payment=retry')
   }
 }
+
+export const GET = withCapture('resume', handleGET, 'checkout')

@@ -6,6 +6,7 @@ import { loadSettings } from '@/lib/payments/server'
 import { parseUtr } from '@/lib/upi'
 import { recordUpiReference } from '@/lib/upiOrder'
 import { siteUrl } from '@/lib/orderLinks'
+import { withCapture } from '@/lib/obs/route'
 
 export const dynamic = 'force-dynamic'
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store' } })
@@ -21,7 +22,7 @@ function limited(key: string) {
 
 // The shopper types the UTR from their UPI app. This only RECORDS it and extends the hold so staff can check the bank
 // statement. It never marks anything paid: a reference alone is not proof of payment.
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   const origin = req.headers.get('origin')
   if (origin && origin !== new URL(siteUrl()).origin && origin !== new URL(req.url).origin) return json({ message: 'Request not allowed.' }, 403)
   const body = (await req.json().catch(() => ({}))) as { order?: unknown; reference?: unknown }
@@ -43,3 +44,5 @@ export async function POST(req: Request) {
   if (!result.ok) return json({ code: result.code, message: result.message }, result.status)
   return json({ ok: true, masked: result.masked, attemptsLeft: result.attemptsLeft })
 }
+
+export const POST = withCapture('upi-reference', handlePOST, 'upi')

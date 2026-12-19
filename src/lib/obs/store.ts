@@ -17,13 +17,16 @@ const RANK: Record<string, number> = { info: 0, warning: 1, error: 2, critical: 
 
 // SQLite (development) has one connection: a transaction there would swallow or be swallowed by the caller's. Postgres uses its own.
 const run = async <T>(payload: Payload, fn: (req: any) => Promise<T>): Promise<T> => ((payload as any).db?.pool ? atomic(payload, fn) : fn(undefined))
-let chain: Promise<unknown> = Promise.resolve()
-const serial = <T>(fn: () => Promise<T>): Promise<T> => { const r = chain.then(fn, fn); chain = r.catch(() => undefined); return r }
+// Shared state lives on globalThis: the dev bundler can load this file once per bundle (instrumentation, server, ssr). Module-level
+// variables would then be separate copies, and the cron route or the Errors test button would flush an empty backlog.
+const g = globalThis as typeof globalThis & { __obsStore?: { chain: Promise<unknown>; backlog: ErrorEventData[] } }
+const shared = (g.__obsStore ??= { chain: Promise.resolve(), backlog: [] })
+const serial = <T>(fn: () => Promise<T>): Promise<T> => { const r = shared.chain.then(fn, fn); shared.chain = r.catch(() => undefined); return r }
 
 // SQLite (development/tests) has ONE connection shared with the request that failed: writing now could collide with that
 // request's open transaction. So on SQLite events wait in memory and are stored at a safe point (the scheduler step or
 // flushErrorBacklog). PostgreSQL (production) writes at once on its own connection, so a rolled-back request still leaves its record.
-const backlog: ErrorEventData[] = []
+const backlog = shared.backlog
 const BACKLOG_MAX = 500
 export async function flushErrorBacklog(payload: Payload): Promise<number> {
   let n = 0

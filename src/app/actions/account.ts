@@ -12,7 +12,7 @@ import { checkPassword } from '@/lib/rbac/passwordPolicy'
 import { activateBrowserSetup } from '@/lib/browserSetup'
 import { SETUP_PROOF_COOKIE, removeSetupProof } from '@/lib/setupProof'
 import { consumeSetupTokenIn, loadSetupSubject, revokeSetupTokensIn } from '@/lib/setupTokens'
-import { swallow } from '@/lib/obs/capture'
+import { captureError, swallow } from '@/lib/obs/capture'
 import {
   clearAuthCookie,
   endCurrentCustomerSession,
@@ -136,6 +136,7 @@ export async function forgotAction(_p: FormState, fd: FormData): Promise<FormSta
       if (token) await sendResetEmail(payload, customer, token as string)
     } catch (e) {
       console.error('forgotPassword failed:', e)
+      captureError({ category: 'auth', severity: 'error', module: 'account', operation: 'customer-forgot-password', error: e })
     }
   }
   return sentMsg
@@ -219,6 +220,7 @@ export async function setupPasswordAction(_p: FormState, fd: FormData): Promise<
     if (e instanceof SetupRefused) return { message: t.invalidLink }
     if (e instanceof SetupWeak) return { message: e.message }
     console.error('Account setup failed') // nothing from the request is logged: no password, no code
+    captureError({ category: 'auth', severity: 'error', module: 'account', operation: 'account-setup', message: `Account setup failed: ${e instanceof Error ? e.name : 'unknown'}` }) // the error type only: it could echo the request
     return { message: t.error }
   }
   if (!done) return { message: t.invalidLink }

@@ -4,6 +4,8 @@ import { getPayloadClient } from '@/lib/payload'
 import { recordAudit } from '@/lib/rbac/audit'
 import { sameOrigin, networkOf } from '@/lib/rbac/audit-store/export'
 import { canOpenPrivateFile, PRIVATE_FILES, signFileLink, verifyFileLink } from '@/lib/rbac/files'
+import { withCapture } from '@/lib/obs/route'
+import { captureError } from '@/lib/obs/capture'
 
 export const dynamic = 'force-dynamic'
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } })
@@ -13,7 +15,7 @@ const who = async (payload: any, req: Request) => { try { return (await payload.
 const fileOf = async (payload: any, collection: string, id: string) => { try { return await payload.findByID({ collection, id, depth: 0, overrideAccess: true }) } catch { return null } }
 
 /** Mint a 5-minute link for one file. Needs a signed-in member of staff holding the file's permission. */
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   if (!sameOrigin(req.headers)) return json({ message: 'Request not allowed.' }, 403)
   const payload = await getPayloadClient()
   const user = await who(payload, req)
@@ -26,7 +28,7 @@ export async function POST(req: Request) {
 }
 
 /** Open a file with a valid short-lived link, signed in as the person it was issued to. Every open is audited. */
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   const payload = await getPayloadClient()
   const user = await who(payload, req)
   const q = new URL(req.url).searchParams
@@ -35,7 +37,7 @@ export async function GET(req: Request) {
   const doc = await fileOf(payload, collection, id)
   if (!doc?.filename) return json({ message: 'File not found.' }, 404)
   try { await recordAudit(user, { category: 'security', action: 'security.access.restricted', resource: { type: 'restricted-record' }, after: { area: PRIVATE_FILES[collection].area, recordType: collection }, network: networkOf(req.headers) }) }
-  catch { return json({ message: 'The access record could not be saved, so the file was not opened.' }, 503) } // fail closed
+  catch (error) { captureError({ category: 'cms_admin', severity: 'error', module: 'private-file', operation: 'access-audit', error }); return json({ message: 'The access record could not be saved, so the file was not opened.' }, 503) } // fail closed
   const dir = (payload as any).collections[collection].config.upload.staticDir as string
   let data: Buffer
   try { data = await readFile(path.join(dir, path.basename(String(doc.filename)))) } catch { return json({ message: 'File not found.' }, 404) }
@@ -45,3 +47,6 @@ export async function GET(req: Request) {
     'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; sandbox", 'Referrer-Policy': 'no-referrer',
   } })
 }
+
+export const POST = withCapture('private-file', handlePOST, 'cms_admin')
+export const GET = withCapture('private-file', handleGET, 'cms_admin')

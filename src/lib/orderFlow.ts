@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import type Stripe from 'stripe'
 import type { Payload } from 'payload'
 import { atomic, lockRows, releaseOrderStock, retakeStock, wasPaid, withStockLock } from './inventory'
+import { captureError } from './obs/capture'
 export { PAID_STATES } from './inventory'
 
 type Session = Stripe.Checkout.Session
@@ -123,6 +124,7 @@ export async function expireStaleOrders(payload: Payload, source: StripeSource, 
     } catch (error) {
       failed++
       console.error('Expiry failed for order', order.id, error instanceof Error ? error.message : 'Unknown error')
+      captureError({ category: 'order', severity: 'error', module: 'order-flow', operation: 'expire-order', error, context: { orderId: order.id } })
     }
   }
   return { checked: docs.length, expired, failed }

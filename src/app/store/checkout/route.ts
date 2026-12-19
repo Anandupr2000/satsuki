@@ -12,7 +12,7 @@ import { checkoutGate } from '@/lib/payments/checkout'
 import { stripeForOrder } from '@/lib/payments/server'
 import { validateDetails } from '@/lib/upi'
 import { createUpiOrder } from '@/lib/upiOrder'
-import { swallow } from '@/lib/obs/capture'
+import { captureError, swallow } from '@/lib/obs/capture'
 
 async function handle(req: Request) {
   const body = (await req.json().catch(() => ({}))) as { items?: { id: number; variantId?: string; quantity: number }[]; createAccount?: unknown; method?: unknown; details?: unknown }
@@ -128,7 +128,7 @@ async function handle(req: Request) {
 
   await payload
     .update({ collection: 'orders', id: order.id, data: { stripeSessionId: session.id }, context: { stockHandled: true } })
-    .catch((e) => console.error('Could not save the Stripe session id', e))
+    .catch((e) => { console.error('Could not save the Stripe session id', e); captureError({ category: 'checkout', severity: 'error', module: 'checkout', operation: 'save-stripe-session-id', error: e }) })
 
   // This browser keeps a signed code for the unfinished order (it can be reminded to finish it).
   // Set only now that the payment page exists, so a failed start leaves nothing behind.

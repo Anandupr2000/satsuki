@@ -3,6 +3,7 @@ import { can } from '../lib/rbac/engine'
 import { recordAudit } from '../lib/rbac/audit'
 import { networkOf } from '../lib/rbac/audit-store/export'
 import { PRIVATE_FILES } from '../lib/rbac/files'
+import { captureError } from '../lib/obs/capture'
 
 const lastOpen = new Map<string, number>()
 
@@ -24,7 +25,7 @@ export const PaymentProofs: CollectionConfig = {
       const key = String(user.id), now = Date.now()
       if (now - (lastOpen.get(key) ?? 0) > 60_000) {
         try { await recordAudit(user, { category: 'security', action: 'security.access.restricted', resource: { type: 'restricted-record' }, after: { area: 'payment-screenshot', recordType: 'payment-proofs' }, network: networkOf(req.headers) }); lastOpen.set(key, now) }
-        catch { return new Response(null, { status: 503 }) }
+        catch (error) { captureError({ category: 'upi', severity: 'error', module: 'payment-proofs', operation: 'access-audit', error }); return new Response(null, { status: 503 }) }
       }
       return undefined as any
     }], mimeTypes: ['image/png', 'image/jpeg', 'image/webp'], imageSizes: [] },

@@ -8,6 +8,7 @@ import {
   type Availability, type LegacyStripe, type Mode, type Provider, type Settings,
   computeAvailability, normalizeSettings, sessionIdMode, stripeKeyMode,
 } from './model'
+import { captureError } from '../obs/capture'
 
 const READ = { readSecrets: true } as any
 const MAX_WEBHOOK_CANDIDATES = 8
@@ -20,6 +21,7 @@ export async function loadSettings(payload: Payload): Promise<Settings | null> {
     return normalizeSettings(raw)
   } catch (e) {
     console.error('Payment settings unreadable', e instanceof Error ? e.message : 'unknown error')
+    captureError({ category: 'payment', severity: 'error', module: 'payments', operation: 'load-settings', error: e })
     return null
   }
 }
@@ -100,6 +102,7 @@ export async function recordAudit(payload: Payload, req: any, actor: string | un
     await (payload as any).create({ collection: 'payment-audit', overrideAccess: true, depth: 0, req, data: { action, actor: actor || 'system', summary, details: details || {} } })
   } catch (e) {
     console.error('Payment audit write failed', e instanceof Error ? e.message : 'unknown error')
+    captureError({ category: 'payment', severity: 'error', module: 'payments', operation: 'audit-write', error: e })
   }
 }
 
@@ -124,6 +127,7 @@ export async function stripeForNewCheckout(payload: Payload, s: Settings): Promi
     return { stripe: stripeClient(secrets.secretKey), mode, revisionId: rev.id }
   } catch (e) {
     console.error('Stripe credentials unusable', e instanceof Error ? e.message : 'unknown error')
+    captureError({ category: 'payment', severity: 'error', module: 'payments', operation: 'stripe-credentials', error: e })
     return null
   }
 }
@@ -156,6 +160,7 @@ export async function resolveOrderCredentials(payload: Payload, order: any): Pro
     return secretKey ? { secretKey, revisionId: rev.id, mode: rev.mode } : null
   } catch (e) {
     console.error('Order credentials unusable', e instanceof Error ? e.message : 'unknown error')
+    captureError({ category: 'payment', severity: 'error', module: 'payments', operation: 'order-credentials', error: e })
     return null
   }
 }
@@ -181,6 +186,7 @@ async function webhookCandidates(payload: Payload): Promise<WebhookCandidate[]> 
     }
   } catch (e) {
     console.error('Webhook credentials unreadable', e instanceof Error ? e.message : 'unknown error')
+    captureError({ category: 'payment', severity: 'error', module: 'payments', operation: 'webhook-credentials', error: e })
   }
   const l = legacyStripeEnv()
   if (l && l.mode && l.webhookSecret) out.push({ revisionId: null, legacyEnv: true, mode: l.mode, accountId: null, source: 'env', secret: l.webhookSecret })

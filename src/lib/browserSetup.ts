@@ -3,6 +3,7 @@ import { atomic } from './inventory'
 import { checkPassword } from './rbac/passwordPolicy'
 import { consumeSetupTokenIn, issueSetupToken, loadSetupSubject, revokeSetupTokensIn } from './setupTokens'
 import { hasSetupProof } from './setupProof'
+import { captureError } from './obs/capture'
 
 // T27 / T31. Choosing a password on the thank-you page, in the browser that started the checkout.
 // Differences from the emailed link (T25), all deliberate:
@@ -37,6 +38,7 @@ export async function browserSetupOffer(payload: Payload, order: any, cookieValu
     return { kind: 'form', token }
   } catch (e) {
     console.error('Browser setup offer failed', e instanceof Error ? e.message : 'unknown error') // never the code
+    captureError({ category: 'auth', severity: 'warning', module: 'browser-setup', operation: 'offer', message: `Browser setup offer failed: ${e instanceof Error ? e.name : 'unknown'}` })
     return { kind: 'email' }
   }
 }
@@ -86,6 +88,7 @@ export async function activateBrowserSetup(
     if (e instanceof Refused) return { ok: false, reason: 'invalid' }
     if (e instanceof Weak) return { ok: false, reason: 'weak', message: e.message }
     console.error('Browser account setup failed') // nothing from the request is logged: no password, no code
+    captureError({ category: 'auth', severity: 'error', module: 'browser-setup', operation: 'account-setup', message: `Browser account setup failed: ${e instanceof Error ? e.name : 'unknown'}` })
     return { ok: false, reason: 'error' }
   }
 }

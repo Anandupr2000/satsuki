@@ -5,6 +5,7 @@ import { PENDING_COOKIE, readCookie, unfinishedOrderDocs } from '@/lib/pendingOr
 import { loadSettings } from '@/lib/payments/server'
 import { MAX_PROOF_BYTES, saveUpiProof } from '@/lib/upiProof'
 import { siteUrl } from '@/lib/orderLinks'
+import { withCapture } from '@/lib/obs/route'
 
 export const dynamic = 'force-dynamic'
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store' } })
@@ -18,7 +19,7 @@ const limited = (key: string) => {
 }
 
 // Receives the shopper's payment screenshot. It is stored privately for staff; it never marks anything paid.
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   const origin = req.headers.get('origin')
   if (origin && origin !== new URL(siteUrl()).origin && origin !== new URL(req.url).origin) return json({ message: 'Request not allowed.' }, 403)
   const len = Number(req.headers.get('content-length') || 0)
@@ -41,3 +42,5 @@ export async function POST(req: Request) {
   const r = await saveUpiProof(payload, order, Buffer.from(await file.arrayBuffer()))
   return r.ok ? json({ ok: true }) : json({ message: r.message }, r.status)
 }
+
+export const POST = withCapture('upi-proof', handlePOST, 'upi')

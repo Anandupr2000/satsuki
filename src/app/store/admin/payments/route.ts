@@ -4,6 +4,8 @@ import { requireAdmin } from '@/lib/payments/adminGuard'
 import { computeAvailability, MODES, type Mode, type Provider } from '@/lib/payments/model'
 import { legacyStatus, loadRevision, loadSettings, recordAudit, revisionSecrets, testRazorpayConnection, testStripeConnection } from '@/lib/payments/server'
 import { siteUrl } from '@/lib/orderLinks'
+import { withCapture } from '@/lib/obs/route'
+import { captureError } from '@/lib/obs/capture'
 
 export const dynamic = 'force-dynamic'
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store' } })
@@ -16,12 +18,12 @@ async function outstanding(payload: any, revisionId: number) {
 }
 
 // Safe status for the admin panel: no secrets, no ciphertext.
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   const payload = await getPayloadClient()
   const auth = await requireAdmin(payload, req, { mutating: false })
   if (!auth.ok) return json({ message: auth.message }, auth.status)
   const settings = await loadSettings(payload)
-  if (!settings) return json({ message: 'Payment settings could not be read.' }, 500)
+  if (!settings) { captureError({ category: 'payment', severity: 'error', module: 'admin-payments', operation: 'load-settings', message: 'Payment settings could not be read' }); return json({ message: 'Payment settings could not be read.' }, 500) }
   const availability = computeAvailability(settings, legacyStatus())
   const { docs } = await (payload as any).find({ collection: 'payment-credentials', depth: 0, limit: 100, sort: '-createdAt', overrideAccess: true })
   const revisions = []
@@ -40,7 +42,7 @@ export async function GET(req: Request) {
   })
 }
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   const payload = await getPayloadClient()
   const auth = await requireAdmin(payload, req, { mutating: true })
   if (!auth.ok) return json({ message: auth.message }, auth.status)
@@ -54,7 +56,7 @@ export async function POST(req: Request) {
     const rev = settings ? await loadRevision(payload, settings.creds[provider][mode].revisionId) : null
     if (!rev) return json({ ok: false, message: `No ${mode} credentials are saved. Save them first, then test.` }, 400)
     let secrets
-    try { secrets = revisionSecrets(rev) } catch { return json({ ok: false, message: 'The saved credentials could not be decrypted. Check ENCRYPTION_KEY or enter them again.' }, 500) }
+    try { secrets = revisionSecrets(rev) } catch (error) { captureError({ category: 'payment', severity: 'error', module: 'admin-payments', operation: 'decrypt-credentials', error }); return json({ ok: false, message: 'The saved credentials could not be decrypted. Check ENCRYPTION_KEY or enter them again.' }, 500) }
     const result = provider === 'stripe' ? await testStripeConnection(secrets.secretKey, mode) : await testRazorpayConnection(secrets.publicKey, secrets.secretKey)
     const now = new Date().toISOString()
     await (payload as any).update({ collection: 'payment-credentials', id: rev.id, overrideAccess: true, depth: 0,
@@ -79,3 +81,6 @@ export async function POST(req: Request) {
   }
   return json({ message: 'Unknown action.' }, 400)
 }
+
+export const GET = withCapture('admin-payments', handleGET, 'payment')
+export const POST = withCapture('admin-payments', handlePOST, 'payment')

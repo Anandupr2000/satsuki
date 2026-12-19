@@ -12,7 +12,7 @@ import { ROLES, type Role } from './registry'
 import { rateLimit } from './loginThrottle'
 import { revokeStaffSessions } from './sessions'
 import { checkStaffToken, consumeStaffTokenIn, issueStaffToken, revokeStaffTokens } from './staffTokens'
-import { swallow } from '../obs/capture'
+import { captureError, swallow } from '../obs/capture'
 
 /**
  * Staff lifecycle (B03). Every change to who staff are, what role they hold, whether they are active, and their
@@ -184,13 +184,18 @@ export async function requestPasswordReset(payload: Payload, input: { email: str
   const email = String(input.email || '').trim().toLowerCase()
   const okEmail = await rateLimit(payload, { kind: 'reset-email', value: email, max: 5, windowMs: 3600_000 })
   const okIp = await rateLimit(payload, { kind: 'reset-ip', value: input.ip || 'unknown', max: 20, windowMs: 3600_000 })
-  if (!okEmail || !okIp || !MAIL.test(email)) return { ok: true }
+  // The caller always gets the same answer (no account enumeration), so every early exit is recorded here instead: no address, only the reason.
+  const skip = (message: string, severity: 'info' | 'warning' = 'info') => { captureError({ category: 'auth', severity, module: 'staffService', operation: 'requestPasswordReset', message }); return { ok: true as const } }
+  if (!MAIL.test(email)) return skip('Password reset skipped: not a valid email address')
+  if (!okEmail) return skip('Password reset skipped: rate limit reached for this email', 'warning')
+  if (!okIp) return skip('Password reset skipped: rate limit reached for this IP', 'warning')
   const u: any = (await payload.find({ collection: 'users', depth: 0, limit: 1, overrideAccess: true, where: { email: { equals: email } } })).docs[0]
-  if (!u || !isActiveComplete(u)) return { ok: true }
+  if (!u) return skip('Password reset skipped: no staff account with that email')
+  if (!isActiveComplete(u)) return skip('Password reset skipped: account is inactive, not onboarded, or must change password')
   const { token } = await issueStaffToken(payload, { purpose: 'staff_reset', userId: u.id })
   const d = opts.deliver ?? defaultDeliver(payload)
   const url = `${baseUrl()}/staff/reset?token=${token}`
-  try { await d(u.email, 'Reset your SATSUKI staff password', `Use this link within 30 minutes to choose a new password:\n${url}\nIf you did not ask for this, ignore this email; your password has not changed.`, resetHtml(url, 'We received a request to choose a new password for your staff account. Use the button below within 30 minutes.')) } catch (e) { swallow('email', 'staffService', 'resetEmail')(e) }
+  try { if (!(await d(u.email, 'Reset your SATSUKI staff password', `Use this link within 30 minutes to choose a new password:\n${url}\nIf you did not ask for this, ignore this email; your password has not changed.`, resetHtml(url, 'We received a request to choose a new password for your staff account. Use the button below within 30 minutes.')))) skip('Password reset email was not sent: the mail provider refused or failed', 'warning') } catch (e) { swallow('email', 'staffService', 'resetEmail')(e) }
   return { ok: true }
 }
 

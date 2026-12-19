@@ -4,6 +4,7 @@ import { restoreOrderStock, withStockLock } from '../lib/inventory'
 import { MANUAL_PAID, PAID_STATES, manualConfirmation } from '../lib/orderFlow'
 import { wasPaid } from '../lib/inventory'
 import { recordOrderEvents } from '../lib/orderNotify'
+import { captureError } from '../lib/obs/capture'
 
 // Moving an order into one of these puts its reserved stock back on the shelf, but only while the
 // payment was never confirmed. A paid order (gateway success or verified UPI) is never restocked
@@ -72,7 +73,7 @@ export const Orders: CollectionConfig = {
                 if ((await m.afterOrderCreated(req.payload, doc)) !== 'not_paid') return
               }
             })
-            .catch((e: unknown) => console.error('UPI receipt failed', e instanceof Error ? e.message : e))
+            .catch((e: unknown) => { console.error('UPI receipt failed', e instanceof Error ? e.message : e); captureError({ category: 'upi', severity: 'error', module: 'orders', operation: 'upi-receipt', error: e }) })
         }
         return doc
       },

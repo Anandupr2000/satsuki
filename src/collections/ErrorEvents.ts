@@ -5,7 +5,8 @@ import { isAdminUser } from '../lib/access'
 import { recordAudit } from '../lib/rbac/audit'
 import { sameOrigin } from '../lib/rbac/roleConfigEndpoints'
 import { requeueDead } from '../lib/obs/worker'
-import { CATEGORIES, SEVERITIES } from '../lib/obs/capture'
+import { CATEGORIES, SEVERITIES, captureError, flushCaptures } from '../lib/obs/capture'
+import { flushErrorBacklog } from '../lib/obs/store'
 
 // OBS-01. One row per DISTINCT problem (fingerprint) with counters; this table is the source of truth, Google Sheets is a copy.
 // Written only by server code (src/lib/obs/store.ts). Super Admin can read; acknowledging/resolving goes through the
@@ -26,18 +27,39 @@ const endpoints: Endpoint[] = [
       await recordAudit(actor, { category: 'system', action: 'system.error.status', resource: { type: 'error-event', id }, after: { status } })
       await req.payload.update({ collection: 'error-events' as any, id, depth: 0, overrideAccess: true, data: { status, statusBy: String(actor.id), resolvedAt: status === 'resolved' ? new Date().toISOString() : null, ...(row.sheetState === 'sent' || row.sheetState === 'dead' ? { sheetState: 'pending', sheetAttempts: 0, sheetNextAttemptAt: new Date().toISOString() } : {}) } as any })
       return json({ ok: true })
-    } catch { return json({ ok: false, code: 'FAILED' }, 500) }
+    } catch (error) { captureError({ category: 'system', severity: 'error', module: 'error-events', operation: 'status', error }); return json({ ok: false, code: 'FAILED' }, 500) }
+  } },
+  // Test button: records one harmless error through the real pipeline so the whole path (capture, collection, sheet) can be checked.
+  // Same problem every time on purpose: clicking again raises `occurrences` instead of adding rows. `critical` is not offered (it would email Super Admins).
+  { path: '/test', method: 'post', handler: async (req) => {
+    const actor = guard(req); if (!actor) return json({ ok: false, code: 'FORBIDDEN' }, 403)
+    const body: any = await (req as any).json().catch(() => ({}))
+    const severity = ['info', 'warning', 'error'].includes(body?.severity) ? body.severity : 'warning'
+    try {
+      const id = captureError({ category: 'system', severity, module: 'admin-test', operation: `test-button-${severity}`, message: `Test error from the Errors page (${severity})` })
+      const fail = (code: string) => { captureError({ category: 'system', severity: 'error', module: 'error-events', operation: 'test-endpoint', message: `Test error endpoint failed: ${code}` }); return json({ ok: false, code }, 500) }
+      if (!id) return fail('NOT_CAPTURED')
+      await flushCaptures(3000)
+      await flushErrorBacklog(req.payload) // SQLite (development) keeps events in memory until here; PostgreSQL has already written
+      const row: any = (await req.payload.find({ collection: 'error-events' as any, depth: 0, limit: 1, overrideAccess: true, where: { lastEventId: { equals: id } } as any })).docs[0]
+      if (!row) return fail('NOT_STORED')
+      return json({ ok: true, id: row.id, occurrences: row.occurrences, severity: row.severity, sheetState: row.sheetState })
+    } catch (error) {
+      // a 500 we answer ourselves never reaches Next's error hook, so it is recorded here, with the real cause
+      captureError({ category: 'system', severity: 'error', module: 'error-events', operation: 'test-endpoint', error })
+      return json({ ok: false, code: 'FAILED' }, 500)
+    }
   } },
   { path: '/requeue-dead', method: 'post', handler: async (req) => {
     const actor = guard(req); if (!actor) return json({ ok: false, code: 'FORBIDDEN' }, 403)
-    try { const count = await requeueDead(req.payload); await recordAudit(actor, { category: 'system', action: 'system.error.requeue', resource: { type: 'error-event' }, after: { count } }); return json({ ok: true, count }) } catch { return json({ ok: false, code: 'FAILED' }, 500) }
+    try { const count = await requeueDead(req.payload); await recordAudit(actor, { category: 'system', action: 'system.error.requeue', resource: { type: 'error-event' }, after: { count } }); return json({ ok: true, count }) } catch (error) { captureError({ category: 'system', severity: 'error', module: 'error-events', operation: 'requeue-dead', error }); return json({ ok: false, code: 'FAILED' }, 500) }
   } },
 ]
 
 export const ErrorEvents: CollectionConfig = {
   slug: 'error-events',
   labels: { singular: 'Error', plural: 'Errors' },
-  admin: { group: 'Administration', useAsTitle: 'message', defaultColumns: ['lastSeenAt', 'severity', 'category', 'module', 'occurrences', 'status', 'sheetState'], description: 'Failures captured across the site (redacted). Super Administrator only. A copy goes to the configured Google Sheet.' },
+  admin: { components: { beforeList: ['/components/admin/ErrorTestButton#ErrorTestButton'] }, group: 'Administration', useAsTitle: 'message', defaultColumns: ['lastSeenAt', 'severity', 'category', 'module', 'occurrences', 'status', 'sheetState'], description: 'Failures captured across the site (redacted). Super Administrator only. A copy goes to the configured Google Sheet.' },
   endpoints,
   access: { read: adminOnly, create: () => false, update: () => false, delete: () => false },
   fields: [

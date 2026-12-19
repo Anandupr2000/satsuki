@@ -28,6 +28,7 @@ import { ItalicFeatureClient as ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0
 import { ConfirmPaidDialog as ConfirmPaidDialog_36f2b97687f1a72ee499ce7ebaf3229d } from '../../../components/admin/ConfirmPaidDialog'
 import { ResendEmailButton as ResendEmailButton_c63871185924d2696608c9dc02a0cd2e } from '../../../components/admin/ResendEmailButton'
 import { NotificationCentre as NotificationCentre_6b0839dcded2e5aa23a9bbf20e0f174e } from '../../../components/admin/NotificationCentre'
+import { ErrorTestButton as ErrorTestButton_0c8029b0969d562968064f4ac84ce2fd } from '../../../components/admin/ErrorTestButton'
 import { EmailTest as EmailTest_a30a65c5f2455ea25d8d209ec7da4449 } from '../../../components/admin/EmailTest'
 import { EmailPreview as EmailPreview_907a8f7f4d65452e61b9de85ba4d46b0 } from '../../../components/admin/EmailPreview'
 import { PlaceholderNote as PlaceholderNote_0952a473eb4371098fef66860346fcf9 } from '../../../components/admin/PlaceholderNote'
@@ -74,6 +75,7 @@ export const importMap = {
   "/components/admin/ConfirmPaidDialog#ConfirmPaidDialog": ConfirmPaidDialog_36f2b97687f1a72ee499ce7ebaf3229d,
   "/components/admin/ResendEmailButton#ResendEmailButton": ResendEmailButton_c63871185924d2696608c9dc02a0cd2e,
   "/components/admin/NotificationCentre#NotificationCentre": NotificationCentre_6b0839dcded2e5aa23a9bbf20e0f174e,
+  "/components/admin/ErrorTestButton#ErrorTestButton": ErrorTestButton_0c8029b0969d562968064f4ac84ce2fd,
   "/components/admin/EmailTest#EmailTest": EmailTest_a30a65c5f2455ea25d8d209ec7da4449,
   "/components/admin/EmailPreview#EmailPreview": EmailPreview_907a8f7f4d65452e61b9de85ba4d46b0,
   "/components/admin/PlaceholderNote#PlaceholderNote": PlaceholderNote_0952a473eb4371098fef66860346fcf9,

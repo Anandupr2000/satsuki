@@ -7,7 +7,9 @@ import { runOutbox } from '@/lib/delivery'
 import { retryPendingReceipts } from '@/lib/order'
 import { flushErrorBacklog } from '@/lib/obs/store'
 import { captureError } from '@/lib/obs/capture'
+import { withCapture } from '@/lib/obs/route'
 import { runSheetsDelivery, purgeOldErrors } from '@/lib/obs/worker'
+import { runConfigCheck } from '@/lib/obs/config'
 import { expireOverdueApprovals } from '@/lib/rbac/staffApprovals'
 import { purgeOld } from '@/lib/notify/core'
 import { payloadNotify } from '@/lib/notify/payloadStore'
@@ -15,7 +17,7 @@ import { payloadNotify } from '@/lib/notify/payloadStore'
 // OBS-01: a failing scheduler step is recorded (redacted), never allowed to stop the other steps.
 const step = <T,>(operation: string, work: Promise<T>, fallback: unknown) => work.catch((error) => { captureError({ category: 'system', severity: 'error', module: 'cron', operation, error, context: { job: operation } }); return fallback as T })
 
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   const secret = process.env.CRON_SECRET
   if (!secret) return Response.json({ error: 'Scheduler disabled' }, { status: 503 })
   const expected = Buffer.from('Bearer ' + secret)
@@ -38,9 +40,11 @@ export async function POST(request: Request) {
   // B08: settle staff approval requests that were never reviewed / verified in time.
   // OBS-01: copy new error reports to the Google Sheet (a no-op until an admin turns it on); retention for resolved/old errors.
   await step('error-backlog', flushErrorBacklog(payload), 0)
+  await step('config-check', runConfigCheck(payload), [])
   const errorReports = await step('error-report-delivery', runSheetsDelivery(payload), { error: true })
   const errorsPurged = await step('error-retention', purgeOldErrors(payload), -1)
   const approvalsExpired = await step('approvals-expiry', expireOverdueApprovals(payload), -1)
   return Response.json({ ...result, outbox, receipts, notificationsPurged: purged, approvalsExpired, errorReports, errorsPurged, at: new Date().toISOString() }, { status: result.failed ? 503 : 200, headers: { 'Cache-Control': 'no-store' } })
 }
+export const POST = withCapture('cron', handlePOST, 'system')
 export const GET = POST

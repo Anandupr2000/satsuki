@@ -25,6 +25,7 @@ import { PaymentProofs } from './collections/PaymentProofs'
 import { AuditLog } from './collections/AuditLog'
 import { captureError, isExpected } from './lib/obs/capture'
 import { installObservability } from './lib/obs/install'
+import { captureCollectionEndpoints, captureGlobalEndpoints } from './lib/obs/endpoints'
 import { ProductCollections } from './collections/ProductCollections'
 import { ErrorEvents } from './collections/ErrorEvents'
 import { ObservabilitySettings } from './globals/ObservabilitySettings'
@@ -71,8 +72,8 @@ export default buildConfig({
       },
     theme: 'all'
   },
-  collections: secureCollections([Users, Media, Products, ProductCollections, Orders, Subscribers, Customers, EmailLog, EmailOutbox, StaffNotifications, StaffNotificationReads, SetupTokens, PaymentCredentials, PaymentAudit, PaymentProofs, StaffTokens, StaffSessions, AuthThrottle, AuditLog, RoleConfigVersions, RoleConfigDrafts, StaffApprovals, ErrorEvents]),
-  globals: secureGlobals([SiteSettings, HomePage, EmailSettings, AccountSettings, PaymentSettings, StorageSettings, ObservabilitySettings]),
+  collections: captureCollectionEndpoints(secureCollections([Users, Media, Products, ProductCollections, Orders, Subscribers, Customers, EmailLog, EmailOutbox, StaffNotifications, StaffNotificationReads, SetupTokens, PaymentCredentials, PaymentAudit, PaymentProofs, StaffTokens, StaffSessions, AuthThrottle, AuditLog, RoleConfigVersions, RoleConfigDrafts, StaffApprovals, ErrorEvents])),
+  globals: captureGlobalEndpoints(secureGlobals([SiteSettings, HomePage, EmailSettings, AccountSettings, PaymentSettings, StorageSettings, ObservabilitySettings])),
   // B04B: the durable audit store is installed once Payload is up, so mandatory auditing stops failing closed.
   onInit: async (payload) => {
     blockStaffJwtFallback(payload)

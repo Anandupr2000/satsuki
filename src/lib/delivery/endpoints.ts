@@ -3,6 +3,7 @@ import { can } from '../rbac/engine'
 import { staffIdentity } from '../rbac/identity'
 import { OutboxError, resendRow } from './core'
 import { payloadOutbox } from './payloadStore'
+import { captureError } from '../obs/capture'
 
 const H = { 'Cache-Control': 'no-store' }
 /** POST /api/email-outbox/:id/resend  { confirmDuplicateRisk?: boolean }
@@ -21,6 +22,7 @@ export const resendHandler: PayloadHandler = async (req) => {
   } catch (e) {
     if (e instanceof OutboxError) return Response.json({ ok: false, code: e.code }, { status: e.status, headers: H })
     console.error('Email resend failed')
+    captureError({ category: 'email', severity: 'error', module: 'email-outbox', operation: 'resend', error: e })
     return Response.json({ ok: false, code: 'FAILED' }, { status: 500, headers: H })
   }
 }

@@ -5,6 +5,7 @@ import { mergeDefaults } from './accountText'
 import { getSite } from './site'
 import { classify, type Failure } from './delivery/core'
 import { renderTemplate } from './emailRender'
+import { captureError, swallow } from './obs/capture'
 export { renderTemplate }
 
 export type SendInput = { to: string; subject: string; text: string; html: string; kind: string }
@@ -12,7 +13,7 @@ export type SendInput = { to: string; subject: string; text: string; html: strin
 export type Result = { ok: boolean; error?: string; failure?: Failure }
 
 async function loadSettings(payload: any) {
-  const raw: any = await payload.findGlobal({ slug: 'email-settings', depth: 0, context: { readSecrets: true } }).catch(() => ({}))
+  const raw: any = await payload.findGlobal({ slug: 'email-settings', depth: 0, context: { readSecrets: true } }).catch(swallow('email', 'email', 'loadSettings', {}, 'error'))
   return raw || {}
 }
 
@@ -33,8 +34,9 @@ async function record(payload: any, input: SendInput, provider: string, res: Res
       slug: 'email-settings',
       data: res.ok ? { lastSuccessAt: new Date().toISOString(), lastError: '' } : { lastError: `${input.kind}: ${res.error}`.slice(0, 300) },
     })
-  } catch {
-    // logging must never break an order or a login
+  } catch (error) {
+    // logging must never break an order or a login, but it must not vanish either
+    captureError({ category: 'email', severity: 'warning', module: 'email', operation: 'record', error })
   }
 }
 
@@ -65,6 +67,11 @@ export async function sendEmail(payload: any, input: SendInput): Promise<Result>
     res = { ok: false, error: clean(e), failure: classify(e as any) }
   }
 
+  if (!res.ok) {
+    // Every email goes through here: staff, customers, the outbox. A setup problem (no provider, rejected credentials, daily limit) is
+    // an `error` because nothing can be sent until someone fixes it; a bad mailbox or a passing outage is a `warning`. No recipient is stored.
+    captureError({ category: 'email', severity: res.failure === 'config' ? 'error' : 'warning', module: 'email', operation: `${input.kind}:${provider}`, message: `Email send failed (${res.failure ?? 'unknown'}): ${res.error ?? 'Unknown error'}` })
+  }
   await record(payload, input, provider, res)
   return res
 }

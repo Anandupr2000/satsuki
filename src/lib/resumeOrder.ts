@@ -2,6 +2,7 @@ import type Stripe from 'stripe'
 import type { Payload } from 'payload'
 import { unfinishedOrderDocs } from './pendingOrders'
 import { sessionMatchesOrder } from './orderFlow'
+import { captureError } from './obs/capture'
 
 /**
  * open  - the Stripe payment page is still open: send the shopper back to it.
@@ -37,6 +38,7 @@ export async function resumePayment(
     return { kind: 'open', url: session.url }
   } catch (e) {
     console.error('resume lookup failed', e instanceof Error ? e.message : e)
+    captureError({ category: 'checkout', severity: 'warning', module: 'resume-order', operation: 'lookup', error: e })
     return { kind: 'retry' }
   }
 }

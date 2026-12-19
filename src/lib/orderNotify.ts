@@ -8,6 +8,7 @@ import { payloadOutbox } from './delivery/payloadStore'
 import { customerNoticeFor, staffNoticesFor } from './orderEvents'
 import { notify } from './notify/core'
 import { payloadNotify } from './notify/payloadStore'
+import { captureError } from './obs/capture'
 
 export async function recordOrderEvents({ doc, previousDoc, operation, req }: any) {
   if (operation !== 'update' || !previousDoc) return doc
@@ -17,6 +18,7 @@ export async function recordOrderEvents({ doc, previousDoc, operation, req }: an
     for (const s of staffNoticesFor(previousDoc, doc)) await notify(payloadNotify(req.payload), { type: s.type, dedupeKey: s.dedupeKey, orderId: s.orderId, orderNumber: s.orderNumber }, { req })
   } catch (e) {
     console.error('Order event not recorded:', redact(e))
+    captureError({ category: 'order', severity: 'error', module: 'order-notify', operation: 'record-event', error: e })
   }
   return doc
 }

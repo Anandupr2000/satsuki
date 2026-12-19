@@ -3,6 +3,7 @@ import { list, markAllRead, NotifyError, setRead, viewer } from './core'
 import { payloadNotify } from './payloadStore'
 import { schedulerHealth } from '../delivery/core'
 import { payloadOutbox } from '../delivery/payloadStore'
+import { captureError } from '../obs/capture'
 
 const H = { 'Cache-Control': 'no-store' }
 // The staff member is always `req.user`, checked on the server. A user id, role or notification scope sent by the browser is ignored.
@@ -11,6 +12,7 @@ const wrap = (fn: (req: any) => Promise<unknown>): PayloadHandler => async (req)
   catch (e) {
     if (e instanceof NotifyError) return Response.json({ ok: false, code: e.code }, { status: e.status, headers: H })
     console.error('Notification request failed')
+    captureError({ category: 'cms_admin', severity: 'error', module: 'notify', operation: String(req?.pathname || '').slice(0, 120), error: e })
     return Response.json({ ok: false, code: 'FAILED' }, { status: 500, headers: H })
   }
 }
