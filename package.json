@@ -54,7 +54,7 @@
     "playwright-core": "^1.66.1",
     "postcss": "^8.5.35",
     "s3rver": "3.7.1",
-    "sass": "^2.1.0",
+    "sass": "^1.109.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^5.7.0"
   },
