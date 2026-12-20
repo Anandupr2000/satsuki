@@ -63,6 +63,21 @@ export const ObservabilitySettings: GlobalConfig = {
     ro('lastDeliveryAt', 'Last successful delivery', 'date'),
     ro('lastDeliveryError', 'Last delivery problem', 'text'),
     ro('lastAttemptAt', 'Last delivery attempt', 'date'),
+    // Status of the local emergency files and their cloud archive (written by the scheduler, never edited by hand).
+    {
+      name: 'emergency', label: 'Emergency files (snapshots and cloud archive)', type: 'group',
+      admin: { description: 'Read-only status of the housekeeping the scheduler does for the local emergency files (see deploy.md, "When the database is down").' },
+      fields: [
+        ro('lastPruneAt', 'Last snapshot clean-up', 'date', 'Runs about every 4 hours.'),
+        ro('lastPruneRemoved', 'Snapshots deleted in that run', 'number'),
+        ro('lastArchiveAt', 'Last upload of a deleted snapshot to the cloud', 'date'),
+        ro('lastArchiveKey', 'Cloud object it was saved to', 'text'),
+        ro('lastConsolidationCheckAt', 'Last cloud archive merge check', 'date', 'Runs about every 2 months. The same time is kept as a small marker object in the cloud bucket, so it survives restarts and database outages.'),
+        ro('lastConsolidationMerged', 'Monthly archive objects merged in that check', 'number'),
+        ro('consolidationMarkerSaved', 'Cloud marker saved', 'checkbox'),
+        ro('lastEmergencyError', 'Last problem', 'text', 'The last emergency-file housekeeping error, if any (no secrets).'),
+      ],
+    },
     { name: 'failuresSinceOk', type: 'number', defaultValue: 0, admin: { hidden: true } },
     { name: 'firstFailureAt', type: 'date', admin: { hidden: true } },
     { name: 'lastAlertAt', type: 'date', admin: { hidden: true } },

@@ -11,6 +11,7 @@ import * as migration_20261218_003715_obs_error_events from './20261218_003715_o
 import * as migration_20261218_011859_product_collections from './20261218_011859_product_collections';
 import * as migration_20261218_015202_footer_copyright from './20261218_015202_footer_copyright';
 import * as migration_20261218_021636_custom_css from './20261218_021636_custom_css';
+import * as migration_20261220_075714_emergency_status from './20261220_075714_emergency_status';
 
 export const migrations = [
   {
@@ -76,6 +77,11 @@ export const migrations = [
   {
     up: migration_20261218_021636_custom_css.up,
     down: migration_20261218_021636_custom_css.down,
-    name: '20261218_021636_custom_css'
+    name: '20261218_021636_custom_css',
+  },
+  {
+    up: migration_20261220_075714_emergency_status.up,
+    down: migration_20261220_075714_emergency_status.down,
+    name: '20261220_075714_emergency_status'
   },
 ];

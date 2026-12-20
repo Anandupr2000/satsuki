@@ -6,6 +6,7 @@ import { purgeSetupTokens } from '@/lib/setupTokens'
 import { runOutbox } from '@/lib/delivery'
 import { retryPendingReceipts } from '@/lib/order'
 import { flushErrorBacklog } from '@/lib/obs/store'
+import { pruneEmergencyFiles } from '@/lib/emergency/prune'
 import { captureError, retryRing } from '@/lib/obs/capture'
 import { withCapture } from '@/lib/obs/route'
 import { runSheetsDelivery, purgeOldErrors } from '@/lib/obs/worker'
@@ -36,7 +37,7 @@ async function handlePOST(request: Request) {
   // Database health probe first, so an outage or slow wake-up is recorded even if the steps below then fail. Never throws.
   const db = await checkDatabaseHealth(payload)
   // The database answers again: store anything captured while it was down (the outage itself, with its original time), which also raises the Super Admin alert.
-  if (db.ok) { retryRing(); await refreshAlertRecipients(payload) }
+  if (db.ok) { retryRing(); await refreshAlertRecipients(payload); await pruneEmergencyFiles(payload) }
   const result = await expireStaleOrders(payload, (order) => stripeForOrder(payload, order))
   if (result.failed) captureError({ category: 'order', severity: 'error', module: 'cron', operation: 'expire-orders', message: `${result.failed} orders could not be expired`, context: { job: 'expire-orders' } })
   // Housekeeping for account setup codes that ended over a week ago (hashes only). Never affects the order result.

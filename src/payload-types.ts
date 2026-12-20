@@ -2632,6 +2632,28 @@ export interface ObservabilitySetting {
   lastDeliveryAt?: string | null;
   lastDeliveryError?: string | null;
   lastAttemptAt?: string | null;
+  /**
+   * Read-only status of the housekeeping the scheduler does for the local emergency files (see deploy.md, "When the database is down").
+   */
+  emergency?: {
+    /**
+     * Runs about every 4 hours.
+     */
+    lastPruneAt?: string | null;
+    lastPruneRemoved?: number | null;
+    lastArchiveAt?: string | null;
+    lastArchiveKey?: string | null;
+    /**
+     * Runs about every 2 months. The same time is kept as a small marker object in the cloud bucket, so it survives restarts and database outages.
+     */
+    lastConsolidationCheckAt?: string | null;
+    lastConsolidationMerged?: number | null;
+    consolidationMarkerSaved?: boolean | null;
+    /**
+     * The last emergency-file housekeeping error, if any (no secrets).
+     */
+    lastEmergencyError?: string | null;
+  };
   failuresSinceOk?: number | null;
   firstFailureAt?: string | null;
   lastAlertAt?: string | null;
@@ -3148,6 +3170,18 @@ export interface ObservabilitySettingsSelect<T extends boolean = true> {
   lastDeliveryAt?: T;
   lastDeliveryError?: T;
   lastAttemptAt?: T;
+  emergency?:
+    | T
+    | {
+        lastPruneAt?: T;
+        lastPruneRemoved?: T;
+        lastArchiveAt?: T;
+        lastArchiveKey?: T;
+        lastConsolidationCheckAt?: T;
+        lastConsolidationMerged?: T;
+        consolidationMarkerSaved?: T;
+        lastEmergencyError?: T;
+      };
   failuresSinceOk?: T;
   firstFailureAt?: T;
   lastAlertAt?: T;

@@ -5,6 +5,7 @@ import * as migration_20261218_003720_obs_error_events_pg from './20261218_00372
 import * as migration_20261218_011905_product_collections_pg from './20261218_011905_product_collections_pg';
 import * as migration_20261218_015207_footer_copyright_pg from './20261218_015207_footer_copyright_pg';
 import * as migration_20261218_021642_custom_css_pg from './20261218_021642_custom_css_pg';
+import * as migration_20261220_075743_emergency_status_pg from './20261220_075743_emergency_status_pg';
 
 export const migrations = [
   {
@@ -40,6 +41,11 @@ export const migrations = [
   {
     up: migration_20261218_021642_custom_css_pg.up,
     down: migration_20261218_021642_custom_css_pg.down,
-    name: '20261218_021642_custom_css_pg'
+    name: '20261218_021642_custom_css_pg',
+  },
+  {
+    up: migration_20261220_075743_emergency_status_pg.up,
+    down: migration_20261220_075743_emergency_status_pg.down,
+    name: '20261220_075743_emergency_status_pg'
   },
 ];
