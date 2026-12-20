@@ -179,7 +179,16 @@ node --import tsx src/scripts/sqlite-to-postgres.ts satsuki-copy.db "<direct own
 
 The script opens the copy read-only, refuses a target that already holds business data (exit 3), runs in **one transaction** (all or nothing), converts booleans, dates and JSON, fixes id
 sequences and compares row counts per table. It never prints row contents. Read `copy-report.json`: every populated table must have equal source and target counts, and any column
-listed as "dropped" must be understood. Then:
+listed as "dropped" must be understood.
+
+**Target already has data, or the schema moved on since the last copy? Add `--sync`** (`npm run db:copy-from-sqlite -- satsuki-copy.db "<direct owner url>" --sync --report copy-report.json`):
+
+1. It runs `payload migrate` on the target first.
+2. It adds any column the source has and the target lacks (nullable, never drops or alters; booleans arrive as integers).
+3. It upserts rows by `id`: new rows are inserted, rows with the same `id` are overwritten, target-only rows are kept.
+4. Tables guarded by a trigger (`audit_log` is append-only) are updated too. The trigger is switched off for that table inside the transaction and back on before COMMIT, so this needs the **direct owner** URL.
+
+Source-only tables are only reported; add a `_pg` migration for them. Without `--sync` nothing changes: empty target required. Then:
 
 ```bash
 # 3. grants and append-only triggers (section 2, step 4), if not already done
@@ -192,7 +201,15 @@ The script skips Payload's own migration record, so Neon keeps the one written b
 
 #### B. From a local PostgreSQL instance to Neon
 
-The script above is SQLite-only. For Postgres use a dump and restore. The local database must have been built with the `migrations-pg` chain (not Payload push), so its schema matches Neon's.
+The script above is SQLite-only. For Postgres use a dump and restore (best for an **empty** Neon database). To **merge into a Neon database that already has data**, use the Postgres-to-Postgres copy instead:
+
+```bash
+npm run db:copy-from-postgres -- "<source direct url>" "<target direct owner url>" --sync --report copy-report.json
+```
+
+`--sync` behaves as in A (migrate the target, add missing columns, upsert by `id`, trigger-guarded tables updated). The source is read in one read-only snapshot; the target changes in one transaction. Without `--sync` the target must be empty. Rehearse on a Neon branch first.
+
+Dump and restore: The local database must have been built with the `migrations-pg` chain (not Payload push), so its schema matches Neon's.
 
 ```bash
 # 1. dump with a client of the SAME MAJOR VERSION as the Neon server (check the Neon dashboard)

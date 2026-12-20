@@ -23,7 +23,8 @@
     "rbac:migrate-roles": "payload run src/scripts/rbac-migrate-roles.ts",
     "rbac:provision-emergency": "payload run src/scripts/rbac-provision-emergency.ts",
     "files:migrate-r2": "node --import tsx src/scripts/migrate-files-to-r2.ts",
-    "db:copy-from-sqlite": "node --import tsx src/scripts/sqlite-to-postgres.ts"
+    "db:copy-from-sqlite": "node --import tsx src/scripts/sqlite-to-postgres.ts",
+    "db:copy-from-postgres": "node --import tsx src/scripts/postgres-to-postgres.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1193.0",

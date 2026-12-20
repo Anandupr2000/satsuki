@@ -29,8 +29,12 @@ const count = (t) => dst.prepare(`SELECT count(*) n FROM "${t}"`).get().n
 const exists = (table, id) => id == null || !!dst.prepare(`SELECT 1 FROM "${table}" WHERE id = ?`).get(id)
 const notes = []
 const note = (m) => { if (!notes.includes(m)) notes.push(m) }
+const drift = new Map() // table -> columns the old file has that the current database lacks (NOT copied)
 const shared = (table, skip = () => false) => {
   const s = new Set(info(src, table).map((c) => c.name))
+  const d = new Set(info(dst, table).map((c) => c.name))
+  const lost = [...s].filter((c) => !d.has(c) && !skip(c))
+  if (lost.length) drift.set(table, [...new Set([...(drift.get(table) ?? []), ...lost])])
   return info(dst, table).map((c) => c.name).filter((c) => s.has(c) && !skip(c))
 }
 const insert = (table, cols) => dst.prepare(`INSERT INTO "${table}" (${cols.map(q).join(',')}) VALUES (${cols.map(() => '?').join(',')})`)
@@ -111,6 +115,8 @@ try {
 } catch (e) { dst.exec('ROLLBACK'); console.error('FAILED, rolled back, nothing changed:', e.message); process.exit(1) }
 
 for (const n of notes) console.log('note:', n)
+for (const [t, cols] of drift) console.log(`SCHEMA DIFFERENCE: "${t}" in the old file has column(s) the current database lacks, so their data was NOT copied: ${cols.join(', ')}`)
+if (drift.size) console.log('To keep that data, bring the current database up to date first (run the app or its migrations so the columns exist), then run this import again.')
 const missing = dst.prepare('SELECT filename FROM media').all().map((r) => r.filename).filter((f) => f && !existsSync(join(mediaDir, f)))
 console.log(missing.length ? `MISSING media files in "${mediaDir}/": ${missing.join(', ')}` : `all media files found in "${mediaDir}/"`)
 console.log('done')

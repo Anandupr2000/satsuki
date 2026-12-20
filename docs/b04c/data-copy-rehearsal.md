@@ -14,3 +14,8 @@ Never run against the live SQLite file or production. Always: backup â†’ copy â†
 - App-level comparison (Payload Local API, depth 0, normalised): orders, products, users, media, audit-log, payment-audit, staff-sessions, payload-preferences and the home-page / email-settings / payment-settings globals hash identically on SQLite and Postgres. `site-settings` hash differs between runs even on the same database (default-generated values), so it is excluded.
 - Scope caveat: the dev database is tiny and has no customers, setup tokens, outbox rows or role-config versions; the production copy must be rehearsed the same way before any cutover.
 - Not decided (owner): cutover window, whether to keep staff sessions (all staff would simply sign in again), media/payment-proof files (still on local disk; R2 step), and rollback = keep the SQLite file untouched.
+
+## Later: `--sync` and Postgres to Postgres
+
+- `sqlite-to-postgres.ts --sync` (and `npm run db:copy-from-postgres`, `src/scripts/postgres-to-postgres.ts`) migrate the target, add missing columns, and upsert by id into a target that already has data. Trigger-guarded tables such as `audit_log` are updated with the trigger disabled inside the transaction. Needs the direct owner URL. See deploy.md, section on moving data to Neon.
+- `src/scripts/import-from-old-db.mjs` now reports columns present in the old file but missing from the current database (their data is not copied).
