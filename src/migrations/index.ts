@@ -15,6 +15,7 @@ import * as migration_20261220_075714_emergency_status from './20261220_075714_e
 import * as migration_20261220_215333_seo_fields from './20261220_215333_seo_fields';
 import * as migration_20261220_215946_seo_page_fields from './20261220_215946_seo_page_fields';
 import * as migration_20261220_224122_drafts_versions from './20261220_224122_drafts_versions';
+import * as migration_20261220_231500_backfill_versions from './20261220_231500_backfill_versions';
 
 export const migrations = [
   {
@@ -101,5 +102,10 @@ export const migrations = [
     up: migration_20261220_224122_drafts_versions.up,
     down: migration_20261220_224122_drafts_versions.down,
     name: '20261220_224122_drafts_versions'
+  },
+  {
+    up: migration_20261220_231500_backfill_versions.up,
+    down: migration_20261220_231500_backfill_versions.down,
+    name: '20261220_231500_backfill_versions',
   },
 ];
