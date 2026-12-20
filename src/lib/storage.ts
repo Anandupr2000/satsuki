@@ -20,7 +20,7 @@ import { swallow } from './obs/capture'
  */
 const root = () => process.cwd()
 const localPath = (key: string) => {
-  const full = path.resolve(root(), key)
+  const full = path.resolve(/* turbopackIgnore: true */ root(), key)
   if (!full.startsWith(root() + path.sep) || key.includes('..')) throw new Error('Unsafe file path')
   return full
 }
