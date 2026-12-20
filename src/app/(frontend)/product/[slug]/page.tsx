@@ -3,6 +3,8 @@ import { RichText } from '@payloadcms/richtext-lexical/react'
 import { getPayloadClient } from '@/lib/payload'
 import { snap } from '@/lib/emergency/snapshot'
 import { getSite } from '@/lib/site'
+import { imageOf } from '@/lib/format'
+import { seoMetadata } from '@/lib/seo'
 import { getVariants } from '@/lib/variants'
 import { ProductView } from '@/components/ProductView'
 
@@ -26,7 +28,9 @@ async function getProduct(slug: string) {
 
 export async function generateMetadata({ params }: Props) {
   const [p, site] = await Promise.all([getProduct((await params).slug), getSite()])
-  return { title: p ? `${p.title} — ${site.brandName}` : site.brandName }
+  if (!p) return { title: site.brandName }
+  const photo = imageOf((p.images as any[])?.[0], 'full').src
+  return seoMetadata({ seo: p.seo, title: `${p.title} — ${site.brandName}`, description: site.seo.description, image: photo, defaultImage: site.ogImageUrl, path: `/product/${p.slug}` })
 }
 
 export default async function ProductPage({ params, searchParams }: Props) {

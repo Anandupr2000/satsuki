@@ -12,3 +12,4 @@ tsconfig.tsbuildinfo
 
 .emergency
 copy-report.json
+src/migrations/*

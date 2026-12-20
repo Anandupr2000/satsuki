@@ -10,6 +10,7 @@ import { Header } from '@/components/Header'
 import { ErrorReporter } from '@/components/ErrorReporter'
 import { UnfinishedOrderToast } from '@/components/UnfinishedOrderToast'
 import { getSite } from '@/lib/site'
+import { seoMetadata, siteBase } from '@/lib/seo'
 import { safeCss } from '@/lib/safeCss'
 import { getAccountSettings } from '@/lib/accountText'
 
@@ -21,8 +22,8 @@ const display = Cormorant_Garamond({ subsets: ['latin'], weight: ['400', '500', 
 const body = Karla({ subsets: ['latin'], weight: ['400', '500', '600'], variable: '--font-body' })
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { seo } = await getSite()
-  return { title: seo.title, description: seo.description }
+  const site = await getSite()
+  return { metadataBase: siteBase(), ...seoMetadata({ title: site.seo.title, description: site.seo.description, defaultImage: site.ogImageUrl }) }
 }
 
 export default async function FrontendLayout({ children }: { children: React.ReactNode }) {

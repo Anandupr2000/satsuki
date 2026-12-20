@@ -1,6 +1,8 @@
 import type { CollectionConfig } from 'payload'
 
 import { isStaffUser, staffOnly } from '../lib/access'
+import { seoFields } from '../fields/seo'
+import { mirrorStatus, reconcileStock } from '../lib/draftSync'
 
 const HEX = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i
 const hasVariants = (data: any) => Array.isArray(data?.variants) && data.variants.length > 0
@@ -18,7 +20,17 @@ export const Products: CollectionConfig = {
     // Public can only read published products; staff see everything.
     read: ({ req }) => (isStaffUser(req.user) ? true : { status: { equals: 'published' } }),
   },
+  // Save draft / Publish with version history. Shoppers only ever see the published copy.
+  versions: { drafts: true, maxPerDoc: 25 },
   hooks: {
+    beforeChange: [
+      mirrorStatus(),
+      async ({ data, originalDoc, operation, req }) => {
+        if (operation !== 'update' || !originalDoc?.id || !isStaffUser(req.user) || req.context?.stockHandled) return data
+        const live = await (req.payload.db as any).findOne({ collection: 'products', where: { id: { equals: originalDoc.id } }, req })
+        return reconcileStock(data, originalDoc, live)
+      },
+    ],
     beforeValidate: [
       ({ data }) => {
         if (data && !data.slug && data.title) data.slug = slugify(data.title)
@@ -38,7 +50,7 @@ export const Products: CollectionConfig = {
         { label: 'Draft', value: 'draft' },
         { label: 'Published', value: 'published' },
       ],
-      admin: { position: 'sidebar' },
+      admin: { position: 'sidebar', readOnly: true, description: 'Set by the buttons at the top: Publish makes the product visible in the shop, Save draft or Unpublish hides it.' },
     },
     { name: 'colour', type: 'text', admin: { description: 'e.g. Dusty Rose' } },
     { name: 'tagline', type: 'text', admin: { description: 'e.g. Floral embroidered suit set' } },
@@ -114,5 +126,6 @@ export const Products: CollectionConfig = {
         { name: 'value', type: 'text', required: true },
       ],
     },
+    seoFields('product'),
   ],
 }

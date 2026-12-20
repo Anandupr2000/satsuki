@@ -385,6 +385,15 @@
     @apply max-[600px]:grid max-[600px]:grid-cols-[5.6rem_1fr] max-[600px]:items-center max-[600px]:gap-[.6rem] max-[600px]:shadow-[0_2px_10px_rgba(63,42,28,.05)] max-[360px]:grid-cols-[4.4rem_1fr];
   }
 
+  // Decorative flower on the left of the band: slightly soft, behind the text, hidden on phones and small tablets.
+  .home-notify__floral {
+    @apply pointer-events-none absolute bottom-0 left-0 h-full w-auto max-w-[32%] select-none object-contain object-left-bottom blur-[1px] max-[800px]:hidden;
+  }
+
+  .home-notify > :not(.home-notify__floral) {
+    @apply relative;
+  }
+
   .home-notify__title {
     @apply mb-2 text-[clamp(1.9rem,3.5vw,2.6rem)] max-[800px]:text-[1.65rem] max-[600px]:leading-[1.15];
   }

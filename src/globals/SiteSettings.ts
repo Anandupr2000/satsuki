@@ -1,5 +1,6 @@
 import type { GlobalConfig, Field } from 'payload'
 import { isAdminUser } from '../lib/access'
+import { seoFields } from '../fields/seo'
 
 const hex = (value?: string | null) =>
   !value || /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(value) || 'Use a hex colour such as #774b30'
@@ -36,6 +37,7 @@ export const SiteSettings: GlobalConfig = {
   label: 'Site settings',
   admin: { group: 'Content', description: 'Brand, header, footer, colours and every piece of store text.' },
   access: { read: () => true },
+  versions: { drafts: true, max: 25 },
   fields: [
     {
       type: 'tabs',
@@ -58,6 +60,9 @@ export const SiteSettings: GlobalConfig = {
           fields: [
             t('title', 'Site title', 'SATSUKI — Embroidered unstitched salwar suit sets'),
             { name: 'description', type: 'textarea', defaultValue: 'Embroidered unstitched salwar suit sets, selected in Kerala and ready to be made yours.' },
+            { name: 'ogImage', label: 'Default sharing image', type: 'upload', relationTo: 'media', admin: { description: 'Shown when a page without its own sharing image is shared. Best size 1200×630 px.' } },
+            seoFields('shop page', 'shop', 'Shop page (/shop)'),
+            seoFields('collections list page', 'collections', 'Collections list page (/collections)'),
           ],
         },
         {

@@ -305,6 +305,9 @@ export interface Product {
    * A product can be in several collections.
    */
   collections?: (number | ProductCollection)[] | null;
+  /**
+   * Set by the buttons at the top: Publish makes the product visible in the shop, Save draft or Unpublish hides it.
+   */
   status?: ('draft' | 'published') | null;
   /**
    * e.g. Dusty Rose
@@ -379,8 +382,38 @@ export interface Product {
         id?: string | null;
       }[]
     | null;
+  /**
+   * How this product appears in Google and when its link is shared. All optional: empty fields fall back to the product's own details, then to the site-wide SEO settings.
+   */
+  seo?: {
+    /**
+     * Shown as the headline in Google results. Aim for 50–60 characters.
+     */
+    metaTitle?: string | null;
+    /**
+     * Shown under the headline in Google results. Aim for 120–160 characters.
+     */
+    metaDescription?: string | null;
+    /**
+     * Used by search engines when they show a picture for this page.
+     */
+    metaImage?: (number | null) | Media;
+    /**
+     * Headline when the link is shared. Empty = the meta title.
+     */
+    ogTitle?: string | null;
+    /**
+     * Text under the headline when the link is shared. Empty = the meta description.
+     */
+    ogDescription?: string | null;
+    /**
+     * Picture shown when the link is shared. Best size 1200×630 px. Empty = the meta image.
+     */
+    ogImage?: (number | null) | Media;
+  };
   updatedAt: string;
   createdAt: string;
+  _status?: ('draft' | 'published') | null;
 }
 /**
  * Groups of products shown on the shop. A product can be in several collections (choose them on the product).
@@ -395,6 +428,9 @@ export interface ProductCollection {
    * Used in the address /collections/<slug>. Made from the title if left empty.
    */
   slug?: string | null;
+  /**
+   * Draft and Published follow the buttons at the top (Save draft / Publish). Choose Archived to retire a collection; to bring it back choose Draft, then Publish.
+   */
   status?: ('draft' | 'published' | 'archived') | null;
   /**
    * Shown under the collection name on its page and in the collections list.
@@ -414,8 +450,38 @@ export interface ProductCollection {
    */
   homeOrder?: number | null;
   homeLimit?: number | null;
+  /**
+   * How this collection appears in Google and when its link is shared. All optional: empty fields fall back to the collection's own details, then to the site-wide SEO settings.
+   */
+  seo?: {
+    /**
+     * Shown as the headline in Google results. Aim for 50–60 characters.
+     */
+    metaTitle?: string | null;
+    /**
+     * Shown under the headline in Google results. Aim for 120–160 characters.
+     */
+    metaDescription?: string | null;
+    /**
+     * Used by search engines when they show a picture for this page.
+     */
+    metaImage?: (number | null) | Media;
+    /**
+     * Headline when the link is shared. Empty = the meta title.
+     */
+    ogTitle?: string | null;
+    /**
+     * Text under the headline when the link is shared. Empty = the meta description.
+     */
+    ogDescription?: string | null;
+    /**
+     * Picture shown when the link is shared. Best size 1200×630 px. Empty = the meta image.
+     */
+    ogImage?: (number | null) | Media;
+  };
   updatedAt: string;
   createdAt: string;
+  _status?: ('draft' | 'published') | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1445,8 +1511,19 @@ export interface ProductsSelect<T extends boolean = true> {
         value?: T;
         id?: T;
       };
+  seo?:
+    | T
+    | {
+        metaTitle?: T;
+        metaDescription?: T;
+        metaImage?: T;
+        ogTitle?: T;
+        ogDescription?: T;
+        ogImage?: T;
+      };
   updatedAt?: T;
   createdAt?: T;
+  _status?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1462,8 +1539,19 @@ export interface ProductCollectionsSelect<T extends boolean = true> {
   featuredOnHome?: T;
   homeOrder?: T;
   homeLimit?: T;
+  seo?:
+    | T
+    | {
+        metaTitle?: T;
+        metaDescription?: T;
+        metaImage?: T;
+        ogTitle?: T;
+        ogDescription?: T;
+        ogImage?: T;
+      };
   updatedAt?: T;
   createdAt?: T;
+  _status?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1947,6 +2035,68 @@ export interface SiteSetting {
   seo?: {
     title?: string | null;
     description?: string | null;
+    /**
+     * Shown when a page without its own sharing image is shared. Best size 1200×630 px.
+     */
+    ogImage?: (number | null) | Media;
+    /**
+     * How this shop page appears in Google and when its link is shared. All optional: empty fields fall back to the shop page's own details, then to the site-wide SEO settings.
+     */
+    shop?: {
+      /**
+       * Shown as the headline in Google results. Aim for 50–60 characters.
+       */
+      metaTitle?: string | null;
+      /**
+       * Shown under the headline in Google results. Aim for 120–160 characters.
+       */
+      metaDescription?: string | null;
+      /**
+       * Used by search engines when they show a picture for this page.
+       */
+      metaImage?: (number | null) | Media;
+      /**
+       * Headline when the link is shared. Empty = the meta title.
+       */
+      ogTitle?: string | null;
+      /**
+       * Text under the headline when the link is shared. Empty = the meta description.
+       */
+      ogDescription?: string | null;
+      /**
+       * Picture shown when the link is shared. Best size 1200×630 px. Empty = the meta image.
+       */
+      ogImage?: (number | null) | Media;
+    };
+    /**
+     * How this collections list page appears in Google and when its link is shared. All optional: empty fields fall back to the collections list page's own details, then to the site-wide SEO settings.
+     */
+    collections?: {
+      /**
+       * Shown as the headline in Google results. Aim for 50–60 characters.
+       */
+      metaTitle?: string | null;
+      /**
+       * Shown under the headline in Google results. Aim for 120–160 characters.
+       */
+      metaDescription?: string | null;
+      /**
+       * Used by search engines when they show a picture for this page.
+       */
+      metaImage?: (number | null) | Media;
+      /**
+       * Headline when the link is shared. Empty = the meta title.
+       */
+      ogTitle?: string | null;
+      /**
+       * Text under the headline when the link is shared. Empty = the meta description.
+       */
+      ogDescription?: string | null;
+      /**
+       * Picture shown when the link is shared. Best size 1200×630 px. Empty = the meta image.
+       */
+      ogImage?: (number | null) | Media;
+    };
   };
   header?: {
     navLinks?:
@@ -2055,6 +2205,7 @@ export interface SiteSetting {
     subscribeInvalid?: string | null;
     subscribeError?: string | null;
   };
+  _status?: ('draft' | 'published') | null;
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -2099,6 +2250,35 @@ export interface HomePage {
      */
     featured?: (number | Product)[] | null;
   };
+  /**
+   * How this home page appears in Google and when its link is shared. All optional: empty fields fall back to the home page's own details, then to the site-wide SEO settings.
+   */
+  seo?: {
+    /**
+     * Shown as the headline in Google results. Aim for 50–60 characters.
+     */
+    metaTitle?: string | null;
+    /**
+     * Shown under the headline in Google results. Aim for 120–160 characters.
+     */
+    metaDescription?: string | null;
+    /**
+     * Used by search engines when they show a picture for this page.
+     */
+    metaImage?: (number | null) | Media;
+    /**
+     * Headline when the link is shared. Empty = the meta title.
+     */
+    ogTitle?: string | null;
+    /**
+     * Text under the headline when the link is shared. Empty = the meta description.
+     */
+    ogDescription?: string | null;
+    /**
+     * Picture shown when the link is shared. Best size 1200×630 px. Empty = the meta image.
+     */
+    ogImage?: (number | null) | Media;
+  };
   notify?: {
     show?: boolean | null;
     heading?: string | null;
@@ -2106,6 +2286,7 @@ export interface HomePage {
     placeholder?: string | null;
     buttonLabel?: string | null;
   };
+  _status?: ('draft' | 'published') | null;
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -2678,6 +2859,27 @@ export interface SiteSettingsSelect<T extends boolean = true> {
     | {
         title?: T;
         description?: T;
+        ogImage?: T;
+        shop?:
+          | T
+          | {
+              metaTitle?: T;
+              metaDescription?: T;
+              metaImage?: T;
+              ogTitle?: T;
+              ogDescription?: T;
+              ogImage?: T;
+            };
+        collections?:
+          | T
+          | {
+              metaTitle?: T;
+              metaDescription?: T;
+              metaImage?: T;
+              ogTitle?: T;
+              ogDescription?: T;
+              ogImage?: T;
+            };
       };
   header?:
     | T
@@ -2752,6 +2954,7 @@ export interface SiteSettingsSelect<T extends boolean = true> {
         subscribeInvalid?: T;
         subscribeError?: T;
       };
+  _status?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;
@@ -2780,6 +2983,16 @@ export interface HomePageSelect<T extends boolean = true> {
         limit?: T;
         featured?: T;
       };
+  seo?:
+    | T
+    | {
+        metaTitle?: T;
+        metaDescription?: T;
+        metaImage?: T;
+        ogTitle?: T;
+        ogDescription?: T;
+        ogImage?: T;
+      };
   notify?:
     | T
     | {
@@ -2789,6 +3002,7 @@ export interface HomePageSelect<T extends boolean = true> {
         placeholder?: T;
         buttonLabel?: T;
       };
+  _status?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

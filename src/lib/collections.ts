@@ -6,11 +6,11 @@ import { snap } from './emergency/snapshot'
 const COL = 'product-collections' as any
 const published = { status: { equals: 'published' } }
 
-export type CollectionView = { id: number | string; title: string; slug: string; intro: string; image: { src: string; alt: string } | null; count: number; homeLimit: number }
+export type CollectionView = { id: number | string; title: string; slug: string; intro: string; image: { src: string; alt: string } | null; count: number; homeLimit: number; seo: any }
 
 const toView = (d: any, count: number): CollectionView => {
   const img = d.image && typeof d.image === 'object' ? imageOf(d.image, 'full') : null
-  return { id: d.id, title: d.title, slug: d.slug, intro: d.intro || '', image: img && img.src ? img : null, count, homeLimit: Number(d.homeLimit) || 4 }
+  return { id: d.id, title: d.title, slug: d.slug, intro: d.intro || '', image: img && img.src ? img : null, count, homeLimit: Number(d.homeLimit) || 4, seo: d.seo ?? null }
 }
 
 async function countIn(payload: Payload, id: number | string) {

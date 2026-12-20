@@ -1,4 +1,5 @@
 import type { GlobalConfig, Field } from 'payload'
+import { seoFields } from '../fields/seo'
 
 const t = (name: string, label: string, def: string, description?: string): Field => ({
   name,
@@ -13,6 +14,7 @@ export const HomePage: GlobalConfig = {
   label: 'Home page',
   admin: { group: 'Content', description: 'Everything on the home page.' },
   access: { read: () => true },
+  versions: { drafts: true, max: 25 },
   fields: [
     {
       type: 'tabs',
@@ -59,6 +61,10 @@ export const HomePage: GlobalConfig = {
           fields: [
             { name: 'collectionsList', type: 'ui', admin: { components: { Field: '/components/admin/HomeCollectionsField#HomeCollectionsField' } } },
           ],
+        },
+        {
+          label: 'SEO',
+          fields: [seoFields('home page')],
         },
         {
           name: 'notify',

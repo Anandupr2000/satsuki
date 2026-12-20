@@ -71,10 +71,13 @@ async function drain() {
       if (!sink) { st.ring.push(e); if (st.ring.length > BUFFER_MAX) st.ring.shift(); continue }
       try {
         await Promise.race([sink.write(e), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), WRITE_TIMEOUT_MS).unref?.())])
-      } catch {
+      } catch (writeError: any) {
         st.failures++
         st.ring.push(e); if (st.ring.length > BUFFER_MAX) st.ring.shift()
-        consoleLine('could not store an error event; kept in memory')
+        // say WHY the write failed (scrubbed), otherwise a missing table, a bad URL and a timeout all look the same
+        let why = ''
+        try { why = scrub(String(writeError?.message ?? writeError ?? ''), 160) } catch { /* keep it blank */ }
+        consoleLine('could not store an error event' + (why ? ` (${why})` : '') + '; kept in memory')
       }
     }
   } finally { st.draining = false }

@@ -107,6 +107,7 @@ Production runs on Render with Neon and Cloudflare R2. The full checklist (envir
 
 ## More documentation
 
+- [guide.md](guide.md): day-to-day guide for the people who run the shop (no technical knowledge needed).
 - [docs/DEVELOPING_FEATURES.md](docs/DEVELOPING_FEATURES.md): how to build a feature in this project, with a worked example.
 - [docs/emergency-workflow.md](docs/emergency-workflow.md): what happens when the database is down.
 - [docs/rbac/](docs/rbac): RBAC reports and the emergency Super Admin guides.

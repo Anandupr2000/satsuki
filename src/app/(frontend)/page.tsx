@@ -2,6 +2,7 @@ import { getPayloadClient } from '@/lib/payload'
 import { snap } from '@/lib/emergency/snapshot'
 import { getHome, getSite } from '@/lib/site'
 import { imageOf } from '@/lib/format'
+import { seoMetadata } from '@/lib/seo'
 import { SmartLink } from '@/components/SmartLink'
 import { SubscribeForm } from '@/components/SubscribeForm'
 import { getVariants } from '@/lib/variants'
@@ -9,6 +10,11 @@ import { featuredCollections, listCollections } from '@/lib/collections'
 import { ProductCard } from '@/components/ProductCard'
 
 export const dynamic = 'force-dynamic'
+
+export async function generateMetadata() {
+  const [home, site] = await Promise.all([getHome(), getSite()])
+  return seoMetadata({ seo: home.seo, title: site.seo.title, description: site.seo.description, image: imageOf(home.heroImage, 'full').src, defaultImage: site.ogImageUrl, path: '/' })
+}
 
 export default async function Home() {
   const [home, site] = await Promise.all([getHome(), getSite()])
@@ -106,6 +112,7 @@ export default async function Home() {
 
       {home.notify.show && (
         <section id="notify" className="home-notify">
+          <img src="/floral-notify.png" alt="" aria-hidden="true" loading="lazy" className="home-notify__floral" />
           <h2 className="home-notify__title">{home.notify.heading}</h2>
           <p className="home-notify__text">{home.notify.body}</p>
           <SubscribeForm placeholder={home.notify.placeholder} buttonLabel={home.notify.buttonLabel} />

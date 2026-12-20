@@ -96,7 +96,8 @@ async function change(payload: Payload, req: RequestContext, lines: Line[], acti
   const result = action === 'restore' ? planRestore(docs, lines) : planDeduct(docs, lines, action === 'reserve')
   if (!result) return null
   for (const p of result.changed.values()) {
-    await payload.update({ collection: 'products', req, id: p.id, depth: 0,
+    // Straight to the database: a sale is not an edit, so it must not create a version or touch a pending draft.
+    await (payload.db as any).updateOne({ collection: 'products', req, id: p.id,
       data: p.variants?.length ? { variants: p.variants } : { stock: p.stock } })
   }
   return result

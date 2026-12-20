@@ -5,13 +5,14 @@ import { ProductCard } from '@/components/ProductCard'
 import { getPayloadClient } from '@/lib/payload'
 import { snap } from '@/lib/emergency/snapshot'
 import { getSite } from '@/lib/site'
+import { seoMetadata } from '@/lib/seo'
 import { getVariants } from '@/lib/variants'
 
 export const dynamic = 'force-dynamic'
 
 export async function generateMetadata() {
   const site = await getSite()
-  return { title: `${site.text.shopTitle} — ${site.brandName}` }
+  return seoMetadata({ seo: site.shopSeo, title: `${site.text.shopTitle} — ${site.brandName}`, description: site.seo.description, defaultImage: site.ogImageUrl, path: '/shop' })
 }
 
 export default async function Shop() {

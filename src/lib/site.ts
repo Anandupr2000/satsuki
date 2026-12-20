@@ -86,8 +86,8 @@ function merge<T>(def: T, val: any): T {
   return (val === null || val === undefined || val === '' ? def : val) as T
 }
 
-export type SiteData = typeof SITE_DEFAULTS & { logoUrl: string; logoAlt: string }
-export type HomeData = typeof HOME_DEFAULTS & { heroImage: any; featuredIds: number[] }
+export type SiteData = typeof SITE_DEFAULTS & { logoUrl: string; logoAlt: string; ogImageUrl: string; shopSeo: any; collectionsSeo: any }
+export type HomeData = typeof HOME_DEFAULTS & { heroImage: any; featuredIds: number[]; seo: any }
 
 export async function getSite(): Promise<SiteData> {
   let raw: any = {}
@@ -96,7 +96,8 @@ export async function getSite(): Promise<SiteData> {
   } catch {}
   const merged = merge(SITE_DEFAULTS, raw)
   const logo = raw?.logo && typeof raw.logo === 'object' ? raw.logo : null
-  return { ...merged, logoUrl: logo?.url || '/satsuki-logo.png', logoAlt: logo?.alt || merged.brandName }
+  const og = raw?.seo?.ogImage && typeof raw.seo.ogImage === 'object' ? raw.seo.ogImage : null
+  return { ...merged, logoUrl: logo?.url || '/satsuki-logo.png', logoAlt: logo?.alt || merged.brandName, ogImageUrl: og?.url || '', shopSeo: raw?.seo?.shop ?? null, collectionsSeo: raw?.seo?.collections ?? null }
 }
 
 export async function getHome(): Promise<HomeData> {
@@ -107,7 +108,7 @@ export async function getHome(): Promise<HomeData> {
   const merged = merge(HOME_DEFAULTS, raw)
   const heroImage = raw?.hero?.image && typeof raw.hero.image === 'object' ? raw.hero.image : null
   const featuredIds: number[] = (raw?.products?.featured || []).map((f: any) => (typeof f === 'object' ? f.id : f))
-  return { ...merged, heroImage, featuredIds }
+  return { ...merged, heroImage, featuredIds, seo: raw?.seo ?? null }
 }
 
 export const fill = (s: string, n: number) => s.replace('{n}', String(n))

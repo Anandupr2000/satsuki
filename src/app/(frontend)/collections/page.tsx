@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { seoMetadata } from '@/lib/seo'
 import { CollectionTiles } from '@/components/CollectionTiles'
 import { listCollections } from '@/lib/collections'
 import { getPayloadClient } from '@/lib/payload'
@@ -8,7 +9,7 @@ export const dynamic = 'force-dynamic'
 
 export async function generateMetadata() {
   const site = await getSite()
-  return { title: `Collections — ${site.brandName}` }
+  return seoMetadata({ seo: site.collectionsSeo, title: `Collections — ${site.brandName}`, description: site.seo.description, defaultImage: site.ogImageUrl, path: '/collections' })
 }
 
 // The collections index. Every published collection with pieces to show.
