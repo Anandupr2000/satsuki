@@ -1,0 +1,39 @@
+# FREE-PLAN variant of render.yaml: web service only. Nothing here costs money on Render's side.
+# Differences from render.yaml (see deploy.md, "Free plan"):
+#   - plan: free (the instance sleeps when idle; the GitHub Actions scheduler below keeps it awake)
+#   - no preDeployCommand: free web services do not run it, so run migrations yourself before each release:
+#       DATABASE_URI="<direct owner url>" npx payload migrate
+#   - no Render cron job: .github/workflows/scheduler.yml calls the scheduler endpoint instead
+# Render may still require a payment method to use a Blueprint at all. If it does, skip the Blueprint and create the
+# web service by hand (New -> Web Service) with the same settings and environment variables as below.
+# Secrets are declared with `sync: false`: Render asks for them in the dashboard; they are never stored in git.
+services:
+  - type: web
+    name: satsuki
+    runtime: node
+    plan: free
+    region: singapore                   # owner decision: keep close to the Neon region
+    buildCommand: npm ci && npm run build
+    # No preDeployCommand on the free plan: run `payload migrate` from your machine first (owner role, direct URL).
+    startCommand: npm run start
+    healthCheckPath: /store/health
+    autoDeploy: false
+    envVars:
+      - { key: NODE_ENV, value: production }
+      - { key: NODE_VERSION, value: "22" }                  # package.json needs Node >= 20.9; pinned so Render does not drift
+      - { key: TRUST_PROXY, value: "true" }                 # behind Render's proxy: real client IPs for rate limits (login, reset, client-error)
+      - { key: NEXT_PUBLIC_SITE_URL, sync: false }          # https://your-domain
+      - { key: DATABASE_URI, sync: false }                  # Neon, role satsuki_app (pooled URL is fine for the app)
+      - { key: DB_POOL_MAX, value: "5" }
+      - { key: TRUST_PROXY, value: "true" }                 # Render's proxy sets X-Forwarded-For; without this every visitor shares one IP for rate limits
+      - { key: PAYLOAD_SECRET, sync: false }
+      - { key: ORDER_LINK_SECRET, sync: false }
+      - { key: ENCRYPTION_KEY, sync: false }                # 64 hex characters
+      - { key: CRON_SECRET, sync: false }
+      - { key: STRIPE_SECRET_KEY, sync: false }
+      - { key: STRIPE_WEBHOOK_SECRET, sync: false }
+      - { key: R2_ENDPOINT, sync: false }
+      - { key: R2_ACCESS_KEY_ID, sync: false }
+      - { key: R2_SECRET_ACCESS_KEY, sync: false }
+      - { key: R2_BUCKET, sync: false }
+      - { key: R2_BUCKET_PROOFS, sync: false }

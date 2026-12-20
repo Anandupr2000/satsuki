@@ -7,6 +7,21 @@ owner and fix the doc.
 **Status:** nothing here has been run against the real Neon, Render, R2, live Stripe or real email. The pieces were tested locally (PostgreSQL 16,
 an S3 emulator). Treat the first deploy as a rehearsal: use Stripe **test** keys and a throwaway domain first.
 
+## Free plan (no paid Render services)
+
+The blueprint in `render.yaml` uses a paid web plan and a paid Render cron job. To pay nothing on Render, use this variant instead (not tested against real Render or GitHub; treat the first deploy as a rehearsal):
+
+1. **Web service:** use `render.free.yaml` as the reference (`plan: free`, no cron job, no pre-deploy command). Render may still ask for a payment method to use a Blueprint at all; if it does, create the service by hand (New → Web Service) with the same build command, start command, health check path (`/store/health`) and environment variables as sections 4.2 and 4.4. Free instances sleep after idle time, so the first visit after a quiet period is slow.
+2. **Migrations (no pre-deploy command on the free plan):** run them yourself, before every release that changes the schema, with the direct owner URL:
+   ```bash
+   DATABASE_URI="<direct owner url>" npx payload migrate
+   ```
+   Skip `MIGRATION_DATABASE_URI` on Render; it is only needed for the pre-deploy command.
+3. **Scheduler:** `.github/workflows/scheduler.yml` replaces the Render cron job. Add two repository secrets (Settings → Secrets and variables → Actions): `APP_URL` (`https://your-domain`, no trailing slash) and `CRON_SECRET` (exactly the web service's value). It runs every 5 minutes (GitHub's minimum; runs can start a few minutes late). Use **Actions → scheduler → Run workflow** to test it; the log ends with `scheduler ok`. A 401 means the two `CRON_SECRET` values differ; a 503 means the web service has no `CRON_SECRET`. Calling every 5 minutes also keeps the free instance from sleeping, within Render's monthly free hours. Anything that can send the same POST works instead (for example cron-job.org, which allows every minute).
+4. Everywhere below that says "cron job", read "the GitHub Actions scheduler".
+
+A free web service is fine for a rehearsal. For a store taking live payments, consider moving the web service to a paid plan while keeping the free scheduler.
+
 ## 0. What runs where
 
 | Part | Service | Notes |
