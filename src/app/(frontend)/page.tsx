@@ -1,4 +1,5 @@
 import { getPayloadClient } from '@/lib/payload'
+import { snap } from '@/lib/emergency/snapshot'
 import { getHome, getSite } from '@/lib/site'
 import { imageOf } from '@/lib/format'
 import { SmartLink } from '@/components/SmartLink'
@@ -15,21 +16,21 @@ export default async function Home() {
 
   let docs: any[]
   if (home.featuredIds.length) {
-    const res = await payload.find({
+    const res = await snap('home:featured-products', () => payload.find({
       collection: 'products',
       where: { and: [{ id: { in: home.featuredIds } }, { status: { equals: 'published' } }] },
       depth: 1,
       limit: 50,
-    })
+    }))
     docs = home.featuredIds.map((id) => res.docs.find((d: any) => d.id === id)).filter(Boolean)
   } else {
-    const res = await payload.find({
+    const res = await snap('home:latest-products', () => payload.find({
       collection: 'products',
       where: { status: { equals: 'published' } },
       limit: home.products.limit,
       depth: 1,
       sort: 'createdAt',
-    })
+    }))
     docs = res.docs
   }
 

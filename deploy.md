@@ -25,9 +25,9 @@ The cron job is not optional. One call each minute runs order expiry, the email 
 - [ ] GitHub repo connected to Render. `autoDeploy` is **off** in `render.yaml`, so every deploy is a manual click.
 - [ ] `npx tsc --noEmit`, `npm run build` and `npm run test:all` pass on the commit you are deploying.
 - [ ] Every schema change exists as a migration for **both** databases: `src/migrations` (SQLite dev) and `src/migrations-pg` (Postgres, what production runs). 
- Check the newest pair, e.g. `20261218_021642_custom_css_pg.ts`. Production never uses Payload `push` (it is off for Postgres).
+  heck the newest pair, e.g. `20261218_021642_custom_css_pg.ts`. Production never uses Payload `push` (it is off for Postgres).
 - [ ] A domain you control, and a Stripe account (test mode is enough for now).
-- [ ] A password manager entry for each secret below. **Losing `ENCRYPTION_KEY` makes every saved email, storage and payment secret unreadable.**
+- [ ] A password manager entry for each secret below. **Losing** `ENCRYPTION_KEY` **makes every saved email, storage and payment secret unreadable.**
 
 Generate the secrets once:
 
@@ -44,17 +44,27 @@ openssl rand -hex 32      # CRON_SECRET
 2. Copy two connection strings from the Neon dashboard:
    - **Direct** (non-pooled) URL for the owner role: used only for migrations. This is `MIGRATION_DATABASE_URI`.
    - **Pooled** URL, used by the running app. This is `DATABASE_URI`, but with the `satsuki_app` role (next steps), not the owner.
-   Both need `?sslmode=require`.
+     Both need `?sslmode=require`.
+
+   **How to get the direct owner URL:** Neon dashboard → project → branch → **Connect** → choose the owner role (created with the project, e.g. `neondb_owner`, not `satsuki_app`) and your database → turn **Connection pooling off**. If the host still contains `-pooler`, the toggle is still on. The direct host looks like `ep-xxx.region.aws.neon.tech`; the pooled one like `ep-xxx-pooler.region.aws.neon.tech`. To keep the password out of shell history, export it once and use `"$OWNER_URL"` wherever this file says `<direct owner url>`:
+   ```bash
+   export OWNER_URL='postgres://neondb_owner:<password>@ep-xxx.region.aws.neon.tech/<db>?sslmode=require'
+   ```
+
+   **Why it matters:**
+   - *Direct, not pooled.* The pooler (PgBouncer) works per transaction, so a session can move between Postgres connections. Migrations (advisory locks, session settings), `pg_dump`/`pg_restore` and the SQLite copy script (one long all-or-nothing transaction) need one connection for the whole session. On the pooled URL they can fail partway, leaving a half-applied migration.
+   - *Owner, not `satsuki_app`.* Creating tables, triggers and grants needs ownership rights. The app role deliberately lacks them, so a bug or compromise in the app cannot drop tables or remove the append-only triggers on `audit_log`. Owner + direct URL for anything that changes the schema or bulk-loads data; `satsuki_app` + pooled URL for the running app. Using them the other way round gives permission errors (see section 10).
 3. Apply the schema as the owner (from your machine, or Render's shell):
    ```bash
-   DATABASE_URI="<direct owner url>" npx payload migrate
+     DATABASE_URI="<direct owner url>" npx payload migrate
    ```
 4. Create the least-privilege app role. Edit `docs/b04c/db-roles.sql` locally to set a real password (do **not** commit it), then run it as the owner:
    ```bash
-   psql "<direct owner url>" -f docs/b04c/db-roles.sql
+     psql "<direct owner url>" -f docs/b04c/db-roles.sql
    ```
-   This is **required**, not optional hardening: it also installs the append-only triggers on `audit_log` and `role_config_versions`. The app's boot
-   check only verifies they exist, because the `satsuki_app` role cannot create them.
+
+     This is **required**, not optional hardening: it also installs the append-only triggers on `audit_log` and `role_config_versions`. The app's boot
+     check only verifies they exist, because the `satsuki_app` role cannot create them.
 5. Build the app's URL from the new role: `postgres://satsuki_app:<password>@<pooled-host>/<db>?sslmode=require`.
 
 > Order matters on a first deploy: migrate (step 3) and roles (step 4) **before** the first web start. If the web service boots against an empty
@@ -63,10 +73,12 @@ openssl rand -hex 32      # CRON_SECRET
 ## 3. Cloudflare R2 (files)
 
 1. Create two buckets, e.g. `satsuki-media` and `satsuki-proofs`. Keep **both private**: no `r2.dev` URL, no public custom domain, no CORS needed.
+
    (One bucket also works; set only `R2_BUCKET` and media and proofs are separated by prefix.)
-2. R2 → Manage API tokens → create a token with **Object Read & Write**, limited to those two buckets.
+2. R2 → Manage API tokens → Create Account API token with **Object Read & Write**, limited to those two buckets.
 3. Note the Access Key ID, the Secret, and the S3 endpoint `https://<account-id>.r2.cloudflarestorage.com` (no bucket name on the end).
 4. If you have existing local files (`media/`, `payment-proofs/`): `npm run files:migrate-r2` is a dry run; add `-- --apply` to copy. It never deletes
+
    or overwrites. Keep the local folders until the site is verified.
 
 Render's disk is wiped on every deploy, so production must not run on local disk. After the first deploy, confirm in **Admin → Content → File storage**
@@ -95,7 +107,7 @@ it asks for (they are `sync: false`, so they are never stored in git).
 | `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `R2_BUCKET_PROOFS` | from section 3 |
 | `TRUST_PROXY` | `true` (already in `render.yaml`). Render sits behind a proxy, and without it every visitor looks like the same IP, so IP rate limits (login, password reset, client-error reports) apply to everyone at once |
 
-Optional: `APP_ENV` (a label stored on error rows, defaults to `NODE_ENV`), and `EMAIL_USER` / `EMAIL_APP_PASSWORD` / `RESEND_API_KEY` as fallbacks. Email
+Optional: `ALERT_EMAILS` (comma separated; who gets the emergency email when the database is down, see section 6), plus `ALERT_FROM_EMAIL` with `RESEND_API_KEY`, or `EMAIL_USER` with `EMAIL_APP_PASSWORD` (the emergency email sender; it cannot read Email settings from a database that is down), `EMERGENCY_DIR` (local emergency files, default `.emergency` in the app folder), `DB_HEALTH_SLOW_MS` (default `1500`) and `DB_HEALTH_TIMEOUT_MS` (default `8000`) tune the database health probe described in section 6. `APP_ENV` (a label stored on error rows, defaults to `NODE_ENV`), and `EMAIL_USER` / `EMAIL_APP_PASSWORD` / `RESEND_API_KEY` as fallbacks. Email
 is normally configured in Admin → Email settings.
 
 Do **not** set `DB_PUSH` (it only affects SQLite). Do **not** set `RBAC_DEV_RELAXED_PASSWORDS`; it relaxes the staff password policy and is for development only.
@@ -125,7 +137,7 @@ Do **not** set `DB_PUSH` (it only affects SQLite). Do **not** set `RBAC_DEV_RELA
 1. Open `/admin`. The first-user screen creates the first **Super Administrator**. This is the only way to create one, so do it yourself, immediately after the first deploy.
 2. Optionally create the protected emergency account (it is emailed an invitation link, so email must work first):
    ```bash
-   EMERGENCY_SA_EMAIL=emergency@example.org INVITED_BY_EMAIL=you@example.org npm run rbac:provision-emergency -- --apply
+     EMERGENCY_SA_EMAIL=emergency@example.org INVITED_BY_EMAIL=you@example.org npm run rbac:provision-emergency -- --apply
    ```
 3. **Admin → Email settings**: choose the provider and send a test. Until this is done, emails are *held* and retried for 7 days.
 4. **Admin → Content → File storage**: confirm R2 and save (runs the bucket test).
@@ -134,6 +146,7 @@ Do **not** set `DB_PUSH` (it only affects SQLite). Do **not** set `RBAC_DEV_RELA
 7. Invite the rest of the staff from the Users page.
 
 ### Stripe
+
 Create a webhook endpoint `https://<domain>/store/webhook`, copy its signing secret into `STRIPE_WEBHOOK_SECRET`, and redeploy. Use test mode until the owner
 approves going live. Live keys are a separate, deliberate change.
 
@@ -146,8 +159,10 @@ If the data is real, there are two possible sources. Neon must be **migrated fir
 every step below against a **copy**, rehearse on a throwaway Neon branch or database first, and keep the source untouched as your rollback.
 
 **Before either route**
-- Use the **same `ENCRYPTION_KEY`** as the source, or plan to re-enter the secrets. Email, storage, payment and observability secrets stored in the database are encrypted with it. A different key
-  leaves them unreadable. Recommended: use a new production key and re-enter those secrets in the admin screens after the copy.
+
+- Use the **same** `ENCRYPTION_KEY` as the source, or plan to re-enter the secrets. Email, storage, payment and observability secrets stored in the database are encrypted with it. A different key
+leaves them unreadable. Recommended: use a new production key and re-enter those secrets in the admin screens after the copy.
+-
 - Stop the source app (or at least stop writes) while you take the copy.
 - Files are separate from the database: run `npm run files:migrate-r2` (section 3) for `media/` and `payment-proofs/`.
 - Staff sessions need not be copied. Everyone simply signs in again.
@@ -177,7 +192,7 @@ The script skips Payload's own migration record, so Neon keeps the one written b
 
 #### B. From a local PostgreSQL instance to Neon
 
-The script above is SQLite-only. For Postgres use a dump and restore. The local database must have been built with the **`migrations-pg`** chain (not Payload push), so its schema matches Neon's.
+The script above is SQLite-only. For Postgres use a dump and restore. The local database must have been built with the `migrations-pg` chain (not Payload push), so its schema matches Neon's.
 
 ```bash
 # 1. dump with a client of the SAME MAJOR VERSION as the Neon server (check the Neon dashboard)
@@ -216,6 +231,33 @@ curl -i -X POST https://<domain>/store/client-error \
 ```
 
 (It always answers 204, even when ignored, so look at the Errors collection, not the response.)
+
+### Database health monitoring
+
+Each scheduler run (every minute) first probes the database with a cheap query (`src/lib/dbHealth.ts`). It does this even when nobody visits the site, and it also keeps a Neon compute from idling into suspension.
+
+- A failed probe is retried once after 2 seconds (a suspended Neon compute wakes within a few seconds). If it still fails, a **critical** error `module: dbHealth, operation: ping` is stored in Errors and sent to the sheet.
+- A probe slower than `DB_HEALTH_SLOW_MS` is stored as a **warning** (`operation: slow-query`). A cold start after a suspend shows up here.
+- Repeated identical problems share one Errors row with a growing counter, so a long outage is not one row per minute.
+- The scheduler's JSON response includes `"db": {"ok": true, "ms": 42, "slow": false}`, visible in the cron job's log.
+- If the database is down, `/store/health` also returns 503 and Render's health check fails.
+
+### When the database is down: local emergency files
+
+Nothing can be written to a database that is down, so the app keeps a few small files on its own disk (`EMERGENCY_DIR`, default `.emergency/`, git-ignored, owner-only permissions). They hold no passwords, hashes, tokens or card data.
+
+| Function | What happens during an outage |
+|---|---|
+| Outage log | Each failed probe is appended to `outage.jsonl`. When the database answers again, the log becomes **one critical error** ("database outage: N failed health probes between X and Y"), which is stored, sent to the sheet, and raises the normal Super Admin in-app notice and email. The log is then deleted. |
+| Emergency email | From the second failed probe in a row (about 2 minutes), one email per outage goes to `ALERT_EMAILS` plus the Super Admin emails the scheduler last copied to disk. It uses only environment credentials: `RESEND_API_KEY` + `ALERT_FROM_EMAIL`, or `EMAIL_USER` + `EMAIL_APP_PASSWORD`. **Set these on the web service**, or no email goes out. |
+| Read-only storefront | Home, shop, collections, product pages and site settings are remembered after each successful read (at most once a minute per page) and served from disk if the database fails. Checkout, accounts and the admin still need the database. |
+| Emergency admin login | **Not provided**, on purpose. Every admin screen reads the database, so a local login would open nothing, and it would mean keeping password hashes outside Neon. Use the emergency Super Administrator account (section 5) once the database is back. |
+
+Limits to know:
+- Render's disk is wiped on every deploy and restart. Pages are only covered after they have been visited once since the last deploy, and recipients after the first scheduler run.
+- If the app is restarted while the database is down, it cannot start its database client, so pages that were never snapshotted fail. The scheduler still records the outage and sends the emergency email once a process is running.
+- Images are served from R2 through the app. If that route reads the database for file details, images may fail during an outage even though pages load.
+- Prices and stock on a snapshot page can be out of date. Orders cannot be placed, so nothing is oversold.
 
 ## 7. Go-live checklist
 
@@ -270,6 +312,7 @@ After a bad migration, restore from backup (section 9) instead.
 Once production holds real orders and customers, every release that touches the schema follows this routine. The aim: a mistake can always be undone from a restore point, and old code keeps working on the new schema.
 
 **1. Write migrations that cannot destroy data**
+
 - Prefer **additive** changes: new tables and new columns. Make a new column nullable or give it a default so existing rows stay valid.
 - **Never rename or drop in one step.** A rename reads as "drop + add" to the generator and deletes the data. Use three releases instead:
   1. *Expand:* add the new column; the code writes to both old and new; copy old data across with a one-off script.
@@ -280,6 +323,7 @@ Once production holds real orders and customers, every release that touches the 
 - `audit_log` and `role_config_versions` are append-only by trigger. A migration that updates or deletes rows there fails, which is intended. Never work around it.
 
 **2. Rehearse on a copy of the real data.** A Neon branch is a copy-on-write copy of production, created in seconds whatever the size.
+
 - Neon dashboard → Branches → **Create branch** from the production branch, named for the release (e.g. `rehearse-2026-12-20`). Copy its **direct** connection string. (The `neonctl` CLI can do the same; check `neonctl branches --help` for the exact flags in your version.)
 - Run the new migrations against the branch and note how long they take:
   ```bash
@@ -293,6 +337,7 @@ Once production holds real orders and customers, every release that touches the 
 - Optionally point a local app at the branch (`DATABASE_URI` as the `satsuki_app` role) and open Orders, Users and the Audit log. Delete the branch afterwards.
 
 **3. Take a restore point right before the deploy**
+
 - Neon: create a named branch from production (e.g. `before-2026-12-20`). It is your instant point-in-time copy.
 - Also a logical dump, using a client of the same major version as the Neon server (section 9), stored off the host:
   ```bash
@@ -301,14 +346,17 @@ Once production holds real orders and customers, every release that touches the 
 - Note the counts of orders and the newest order number so you can compare after the deploy.
 
 **4. Deploy**
+
 - Manual Deploy. The pre-deploy step runs the migrations as the owner; if it fails, **the old version keeps serving** and nothing half-applied goes live. Read the log before doing anything else.
 - Do not retry a failed migration blindly: find out whether it partly ran (`migrate:status`) and fix the migration file first.
 
 **5. Verify, then keep the restore point**
+
 - Run the checklist in section 7 and compare the counts from step 3. Compare any orders created during the deploy against the Stripe dashboard.
 - Keep the restore branch and dump for several days before deleting them.
 
 **If something is wrong after the deploy**
+
 - *Code problem, no data problem:* redeploy the previous version (it still works on the additive schema).
 - *Data problem:* do **not** edit rows by hand or run `migrate:down`. Restore into a **new** Neon branch from the restore point, verify it, then repoint `DATABASE_URI` (tell the owner first). Orders placed after the restore point exist only in Stripe and the live database, so reconcile them before switching.
 - Files in R2 are never touched by migrations; do not delete bucket objects as part of a rollback.
@@ -352,6 +400,7 @@ Use this when you want to test on your own machine and production holds personal
   ```bash
   pg_dump -Fc "$MIGRATION_DATABASE_URI" -f satsuki-$(date +%Y%m%d).dump
   ```
+
   Store it off the host. This is manual; nothing automates it.
 - **Files**: R2 versioning is not configured. Payment screenshots are evidence: keep them per your retention policy.
 - **Secrets**: keep `ENCRYPTION_KEY` and the Stripe, R2 and email credentials outside Render as well.
@@ -365,6 +414,7 @@ Use this when you want to test on your own machine and production holds personal
 |---|---|
 | Deploy fails in pre-deploy | `MIGRATION_DATABASE_URI` is the direct owner URL; the migration exists in `src/migrations-pg`. |
 | App won't start, "audit"/trigger error | `db-roles.sql` was not run, or ran before the migration. |
+| Migration or copy script fails midway, or `pg_dump` errors | The URL is the pooled one (host contains `-pooler`). Use the direct owner URL (section 2). |
 | App can't write to the DB | `DATABASE_URI` still uses the owner, or the grants are missing. Re-run `db-roles.sql`. |
 | Cron says 401 / 503 | `CRON_SECRET` mismatch / missing on the web service. |
 | No emails | Admin → Email settings; Email log; held = provider not configured. Confirm the cron runs. |

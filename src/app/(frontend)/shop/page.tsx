@@ -3,6 +3,7 @@ import { CollectionTiles } from '@/components/CollectionTiles'
 import { listCollections } from '@/lib/collections'
 import { ProductCard } from '@/components/ProductCard'
 import { getPayloadClient } from '@/lib/payload'
+import { snap } from '@/lib/emergency/snapshot'
 import { getSite } from '@/lib/site'
 import { getVariants } from '@/lib/variants'
 
@@ -16,13 +17,13 @@ export async function generateMetadata() {
 export default async function Shop() {
   const site = await getSite()
   const payload = await getPayloadClient()
-  const { docs } = await payload.find({
+  const { docs } = await snap('shop:products', () => payload.find({
     collection: 'products',
     where: { status: { equals: 'published' } },
     limit: 100,
     depth: 1,
     sort: 'createdAt',
-  })
+  }))
 
   const collections = await listCollections(payload)
   return (

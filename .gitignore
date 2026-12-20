@@ -9,3 +9,5 @@ tsconfig.tsbuildinfo
 *.db.bak*
 *Zone.Identifier
 *.zip
+
+.emergency

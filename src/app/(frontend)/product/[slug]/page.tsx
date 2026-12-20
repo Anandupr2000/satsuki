@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation'
 import { RichText } from '@payloadcms/richtext-lexical/react'
 import { getPayloadClient } from '@/lib/payload'
+import { snap } from '@/lib/emergency/snapshot'
 import { getSite } from '@/lib/site'
 import { getVariants } from '@/lib/variants'
 import { ProductView } from '@/components/ProductView'
@@ -10,14 +11,17 @@ export const dynamic = 'force-dynamic'
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ v?: string }> }
 
 async function getProduct(slug: string) {
-  const payload = await getPayloadClient()
-  const { docs } = await payload.find({
-    collection: 'products',
-    where: { and: [{ slug: { equals: slug } }, { status: { equals: 'published' } }] },
-    limit: 1,
-    depth: 1,
+  const docs = await snap(`product:${slug.slice(0, 100)}`, async () => {
+    const payload = await getPayloadClient()
+    const res = await payload.find({
+      collection: 'products',
+      where: { and: [{ slug: { equals: slug } }, { status: { equals: 'published' } }] },
+      limit: 1,
+      depth: 1,
+    })
+    return res.docs.length ? res.docs : null // a missing product is never remembered
   })
-  return docs[0]
+  return docs?.[0]
 }
 
 export async function generateMetadata({ params }: Props) {
