@@ -2083,13 +2083,19 @@ export interface HomePage {
     buttonLabel?: string | null;
     buttonUrl?: string | null;
   };
+  /**
+   * The main product grid on the home page. It only appears when NO collection is switched on in the Collections tab. If any collection is shown there, the home page shows those collections instead and everything on this tab is ignored.
+   */
   products?: {
     title?: string | null;
     showCount?: boolean | null;
     countLabel?: string | null;
+    /**
+     * Used only when you have not chosen products below: shows the newest published products, up to this number.
+     */
     limit?: number | null;
     /**
-     * Leave empty to show the newest published products. The order here is the order on the page.
+     * Pick specific products to show (only published ones appear). The order here is the order on the page. Leave empty to show the newest published products instead.
      */
     featured?: (number | Product)[] | null;
   };

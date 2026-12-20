@@ -311,8 +311,8 @@
   }
 
   .home-hero__image {
-    @apply absolute inset-y-0 left-0 right-auto h-full w-1/2 object-cover object-[center_35%] max-[800px]:object-[43%_center];
-    @apply max-[600px]:[filter:brightness(1.08)_saturate(1.06)_sepia(.12)] max-[600px]:[mask-image:linear-gradient(90deg,#000_68%,transparent_100%)] max-[600px]:[-webkit-mask-image:linear-gradient(90deg,#000_68%,transparent_100%)];
+    @apply absolute inset-y-0 left-0 right-auto h-full w-1/2 lg:w-full object-cover lg:object-contain object-[center_35%] max-[800px]:object-[43%_center] lg:object-left;
+    @apply max-[600px]:filter-[brightness(1.08)_saturate(1.06)_sepia(.12)] max-[600px]:mask-[linear-gradient(90deg,#000_68%,transparent_100%)] max-[600px]:[-webkit-mask-image:linear-gradient(90deg,#000_68%,transparent_100%)];
   }
 
   .home-hero__fade {
@@ -321,7 +321,7 @@
   }
 
   .home-hero__content {
-    @apply absolute top-1/2 right-0 bottom-auto left-1/2 z-[2] flex [transform:translateY(-50%)] flex-col items-center gap-[1.1rem] px-[clamp(1.2rem,4vw,3rem)] py-8 text-center;
+    @apply absolute top-1/2 right-0 bottom-auto left-1/2 z-2 flex transform-[translateY(-50%)] flex-col items-center xl:items-start gap-[1.1rem] px-[clamp(1.2rem,4vw,3rem)] py-8 text-left;
     @apply max-[800px]:left-[48%] max-[800px]:right-[.45rem] max-[800px]:gap-[.8rem] max-[800px]:px-[.65rem] max-[800px]:py-4;
     @apply max-[360px]:left-[46%] max-[360px]:right-1 max-[360px]:w-[56%] max-[360px]:px-[.35rem];
   }
@@ -332,17 +332,17 @@
   }
 
   .home-hero__title {
-    @apply max-w-[9ch] text-[clamp(2.7rem,5.2vw,4.5rem)] leading-[.98] text-ink max-[800px]:text-[clamp(2rem,8vw,2.8rem)] max-[600px]:text-[#5a2a1a] max-[360px]:text-[1.85rem];
+    @apply max-w-[9ch] xl:max-w-full text-[clamp(2.7rem,5.2vw,4.5rem)] leading-[.98] text-ink max-[800px]:text-[clamp(2rem,8vw,2.8rem)] max-[600px]:text-[#5a2a1a] max-[360px]:text-[1.85rem];
   }
 
   .home-hero__text {
-    @apply m-0 max-w-[22rem] text-[.98rem] leading-[1.55] text-muted max-[800px]:text-[.78rem] max-[800px]:leading-[1.45] max-[600px]:text-ink max-[360px]:text-[.72rem];
+    @apply m-0 max-w-88 text-[.98rem] leading-[1.55] text-muted max-[800px]:text-[.78rem] max-[800px]:leading-[1.45] max-[600px]:text-ink max-[360px]:text-[.72rem];
   }
 
   // Used together with the shared .btn class (this loads later, so its padding wins).
   .home-hero__button {
-    @apply min-w-52 px-[1.2rem] py-[.95rem];
-    @apply max-[800px]:w-full max-[800px]:min-w-0 max-[800px]:px-[.55rem] max-[800px]:py-[.8rem] max-[800px]:text-[.62rem] max-[800px]:tracking-[.1em];
+    @apply min-w-32 px-[1.2rem] py-[.95rem];
+    @apply max-[800px]:w-full max-[800px]:min-w-0 max-[800px]:px-[.55rem] max-[800px]:py-[.8rem] max-[800px]:text-[.62rem] max-[800px]:tracking-widest;
     @apply max-[600px]:mt-[.3rem] max-[600px]:whitespace-nowrap max-[600px]:rounded-[3px] max-[600px]:after:ml-[.55rem] max-[600px]:after:align-[-1px] max-[600px]:after:text-[.95rem] max-[600px]:after:tracking-[0] max-[600px]:after:content-['→'];
     @apply max-[360px]:text-[.56rem];
   }
@@ -380,7 +380,7 @@
 
   // ---- Notify band ----------------------------------------------------------------------------------------------
   .home-notify {
-    @apply relative mx-auto my-0 max-w-[1160px] overflow-hidden rounded-[13.6px] bg-[#fbece3] px-6 py-8 text-center;
+    @apply relative mx-auto my-0 max-w-290 lg:max-w-full overflow-hidden rounded-[13.6px] lg:rounded-none bg-[#fbece3] px-6 py-8 text-center;
     @apply max-[800px]:mx-[.85rem] max-[800px]:mt-1 max-[800px]:mb-4 max-[800px]:px-[.85rem] max-[800px]:py-[1.4rem];
     @apply max-[600px]:grid max-[600px]:grid-cols-[5.6rem_1fr] max-[600px]:items-center max-[600px]:gap-[.6rem] max-[600px]:shadow-[0_2px_10px_rgba(63,42,28,.05)] max-[360px]:grid-cols-[4.4rem_1fr];
   }

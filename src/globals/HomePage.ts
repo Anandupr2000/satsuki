@@ -37,19 +37,27 @@ export const HomePage: GlobalConfig = {
         {
           name: 'products',
           label: 'Products section',
+          admin: { description: 'The main product grid on the home page. It only appears when NO collection is switched on in the Collections tab. If any collection is shown there, the home page shows those collections instead and everything on this tab is ignored.' },
           fields: [
             t('title', 'Heading', 'The Pieces'),
             { name: 'showCount', label: 'Show the count (e.g. "04 styles")', type: 'checkbox', defaultValue: true },
             t('countLabel', 'Word after the count', 'styles'),
-            { name: 'limit', label: 'Maximum products shown', type: 'number', defaultValue: 8, min: 1, max: 24 },
+            { name: 'limit', label: 'Maximum products shown', type: 'number', defaultValue: 8, min: 1, max: 24, admin: { description: 'Used only when you have not chosen products below: shows the newest published products, up to this number.' } },
             {
               name: 'featured',
               label: 'Choose products to show',
               type: 'relationship',
               relationTo: 'products',
               hasMany: true,
-              admin: { description: 'Leave empty to show the newest published products. The order here is the order on the page.' },
+              admin: { description: 'Pick specific products to show (only published ones appear). The order here is the order on the page. Leave empty to show the newest published products instead.' },
             },
+          ],
+        },
+        {
+          label: 'Collections',
+          admin: { description: 'Choose which collections appear on the home page and in what order. As soon as one is switched on, the Products section tab is no longer shown on the home page.' },
+          fields: [
+            { name: 'collectionsList', type: 'ui', admin: { components: { Field: '/components/admin/HomeCollectionsField#HomeCollectionsField' } } },
           ],
         },
         {
