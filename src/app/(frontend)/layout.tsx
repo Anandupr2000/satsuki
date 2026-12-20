@@ -23,7 +23,15 @@ const body = Karla({ subsets: ['latin'], weight: ['400', '500', '600'], variable
 
 export async function generateMetadata(): Promise<Metadata> {
   const site = await getSite()
-  return { metadataBase: siteBase(), ...seoMetadata({ title: site.seo.title, description: site.seo.description, defaultImage: site.ogImageUrl }) }
+  const v = site.faviconVersion ? `?v=${encodeURIComponent(site.faviconVersion)}` : ''
+  const icons = site.faviconUrl
+    ? {
+        icon: [16, 32, 48, 96, 192].map((n) => ({ url: `/site-icon/${n}${v}`, sizes: `${n}x${n}`, type: 'image/png' })),
+        shortcut: [{ url: `/favicon.ico${v}` }],
+        apple: [{ url: `/site-icon/180${v}`, sizes: '180x180', type: 'image/png' }],
+      }
+    : undefined
+  return { metadataBase: siteBase(), ...(icons ? { icons } : {}), ...seoMetadata({ title: site.seo.title, description: site.seo.description, defaultImage: site.ogImageUrl }) }
 }
 
 export default async function FrontendLayout({ children }: { children: React.ReactNode }) {

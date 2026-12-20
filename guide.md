@@ -146,6 +146,8 @@ Important: **If at least one collection is switched on, the home page shows coll
 
 **Content → Site settings** controls the brand name, logo, menu links, footer, colours and all the small pieces of text across the shop (button labels, messages, and so on).
 
+**Site icon (the small picture in the browser tab):** in **Site settings**, on the first tab next to the logo, upload one **square** picture (at least 512 × 512 pixels; PNG, SVG or JPG). The site makes every size it needs for browser tabs, bookmarks and the phone home screen. Press **Publish** and give browsers a little time to refresh, because they remember old icons for a while. With no icon uploaded, the site shows none.
+
 **Content → Account and order tracking** controls the wording on the customer account, order tracking and thank-you pages.
 
 ### Drafts, publishing and version history

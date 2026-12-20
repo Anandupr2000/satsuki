@@ -2032,6 +2032,10 @@ export interface SiteSetting {
    * Used in the header and footer. Leave empty to use /public/satsuki-logo.png
    */
   logo?: (number | null) | Media;
+  /**
+   * The small icon in the browser tab, bookmarks and the phone home screen. Upload ONE square picture, at least 512×512 px (PNG, SVG or JPG). The site makes every size it needs (16 to 512 px) from it. Leave empty for no icon.
+   */
+  favicon?: (number | null) | Media;
   seo?: {
     title?: string | null;
     description?: string | null;
@@ -2854,6 +2858,7 @@ export interface ObservabilitySetting {
 export interface SiteSettingsSelect<T extends boolean = true> {
   brandName?: T;
   logo?: T;
+  favicon?: T;
   seo?:
     | T
     | {

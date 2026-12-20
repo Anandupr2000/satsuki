@@ -52,6 +52,13 @@ export const SiteSettings: GlobalConfig = {
               relationTo: 'media',
               admin: { description: 'Used in the header and footer. Leave empty to use /public/satsuki-logo.png' },
             },
+            {
+              name: 'favicon',
+              label: 'Site icon (favicon)',
+              type: 'upload',
+              relationTo: 'media',
+              admin: { description: 'The small icon in the browser tab, bookmarks and the phone home screen. Upload ONE square picture, at least 512×512 px (PNG, SVG or JPG). The site makes every size it needs (16 to 512 px) from it. Leave empty for no icon.' },
+            },
           ],
         },
         {

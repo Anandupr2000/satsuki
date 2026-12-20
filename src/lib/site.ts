@@ -86,7 +86,7 @@ function merge<T>(def: T, val: any): T {
   return (val === null || val === undefined || val === '' ? def : val) as T
 }
 
-export type SiteData = typeof SITE_DEFAULTS & { logoUrl: string; logoAlt: string; ogImageUrl: string; shopSeo: any; collectionsSeo: any }
+export type SiteData = typeof SITE_DEFAULTS & { logoUrl: string; logoAlt: string; ogImageUrl: string; faviconUrl: string; faviconVersion: string; shopSeo: any; collectionsSeo: any }
 export type HomeData = typeof HOME_DEFAULTS & { heroImage: any; featuredIds: number[]; seo: any }
 
 export async function getSite(): Promise<SiteData> {
@@ -96,8 +96,9 @@ export async function getSite(): Promise<SiteData> {
   } catch {}
   const merged = merge(SITE_DEFAULTS, raw)
   const logo = raw?.logo && typeof raw.logo === 'object' ? raw.logo : null
+  const fav = raw?.favicon && typeof raw.favicon === 'object' ? raw.favicon : null
   const og = raw?.seo?.ogImage && typeof raw.seo.ogImage === 'object' ? raw.seo.ogImage : null
-  return { ...merged, logoUrl: logo?.url || '/satsuki-logo.png', logoAlt: logo?.alt || merged.brandName, ogImageUrl: og?.url || '', shopSeo: raw?.seo?.shop ?? null, collectionsSeo: raw?.seo?.collections ?? null }
+  return { ...merged, logoUrl: logo?.url || '/satsuki-logo.png', logoAlt: logo?.alt || merged.brandName, ogImageUrl: og?.url || '', faviconUrl: fav?.url || '', faviconVersion: String(fav?.updatedAt || fav?.id || ''), shopSeo: raw?.seo?.shop ?? null, collectionsSeo: raw?.seo?.collections ?? null }
 }
 
 export async function getHome(): Promise<HomeData> {
