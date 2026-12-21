@@ -14,7 +14,7 @@ const OUTLINE_BTN_MOBILE = 'site-header__cta site-header__cta--mobile'
 
 export function Header({ accountLabel = 'Account' }: { accountLabel?: string }) {
   const { count } = useCart()
-  const { header, logoUrl, logoAlt, brandName } = useSite()
+  const { header, logoUrl, logoAlt, logoWidth, logoHeight, brandName } = useSite()
   const [menuOpen, setMenuOpen] = useState(false)
   const menuToggleRef = useRef<HTMLButtonElement>(null)
   const mobileNavRef = useRef<HTMLElement>(null)
@@ -86,7 +86,7 @@ export function Header({ accountLabel = 'Account' }: { accountLabel?: string }) 
   return (
     <header className="header site-header">
       <Link prefetch={false} href="/" aria-label={`${brandName} home`} onClick={closeMenu}>
-        <img src={logoUrl} alt={logoAlt} className="site-header__logo" />
+        <img src={logoUrl} alt={logoAlt} {...(logoWidth && logoHeight ? { width: logoWidth, height: logoHeight } : {})} className="site-header__logo" />
       </Link>
 
       <nav className="site-header__nav" aria-label="Main navigation">

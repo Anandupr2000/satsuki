@@ -59,7 +59,7 @@ export default async function FrontendLayout({ children }: { children: React.Rea
             <Header accountLabel={accountSettings.general.accountLabel} />
             <main>{children}</main>
             <footer className="site-footer">
-              <img src={site.logoUrl} alt={site.logoAlt} className="site-footer__logo" />
+              <img src={site.logoUrl} alt={site.logoAlt} {...(site.logoWidth && site.logoHeight ? { width: site.logoWidth, height: site.logoHeight } : {})} loading="lazy" className="site-footer__logo" />
               {site.footer.tagline && <p className="eyebrow site-footer__tagline">{site.footer.tagline}</p>}
               {site.footer.links.map((l, i) => (
                 <SmartLink key={i} href={l.url} newTab={l.newTab} className="site-footer__link">{l.label}</SmartLink>

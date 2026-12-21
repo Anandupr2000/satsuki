@@ -7,9 +7,14 @@ const nextConfig = {
         "sapphire-advisors-approve-strictly.trycloudflare.com",
         "statements-bonus-scientists-occur.trycloudflare.com"
     ],
+    // Only pictures uploaded through the CMS may go through the image optimizer.
+    images: { localPatterns: [{ pathname: '/api/media/file/**', search: '?prefix=media' }] },
     async headers() {
         // Uploaded pictures keep their file name for good (a new upload gets a new name), so browsers may keep them for a week.
-        return [{ source: '/api/media/file/:path*', headers: [{ key: 'Cache-Control', value: 'public, max-age=604800, stale-while-revalidate=2592000' }] }]
+        return [
+            { source: '/(satsuki-logo.png|floral-notify.png)', headers: [{ key: 'Cache-Control', value: 'public, max-age=604800, stale-while-revalidate=2592000' }] },
+            { source: '/api/media/file/:path*', headers: [{ key: 'Cache-Control', value: 'public, max-age=604800, stale-while-revalidate=2592000' }] },
+        ]
     },
 }
 

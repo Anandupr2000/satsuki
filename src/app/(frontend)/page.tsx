@@ -4,6 +4,7 @@ import { cachedRead, CATALOGUE_SECONDS } from '@/lib/cache'
 import { getHome, getSite } from '@/lib/site'
 import { imageOf } from '@/lib/format'
 import { seoMetadata } from '@/lib/seo'
+import { getImageProps } from 'next/image'
 import { JsonLd } from '@/components/JsonLd'
 import { siteBase } from '@/lib/seo'
 import { SmartLink } from '@/components/SmartLink'
@@ -51,6 +52,11 @@ export default async function Home() {
   const fallbackPic = fallback ? getVariants(fallback)[0]?.pics[0] : undefined
   const hero = home.heroImage ? imageOf(home.heroImage, 'full') : { src: fallbackPic?.full || '', alt: fallbackPic?.alt || '' }
 
+  // The CMS hero goes through Next's image optimizer (WebP, right-sized for the screen) and is loaded first; it is the page's largest element.
+  const heroImg = home.heroImage?.width && home.heroImage?.height && hero.src
+    ? getImageProps({ src: hero.src, alt: hero.alt || home.hero.heading, width: home.heroImage.width, height: home.heroImage.height, sizes: '(max-width: 800px) 50vw, 100vw', priority: true }).props
+    : null
+
   return (
     <div className="home">
       <JsonLd data={{
@@ -61,7 +67,7 @@ export default async function Home() {
         ],
       }} />
       <section className="home-hero">
-        {hero.src && <img className="home-hero__image" src={hero.src} alt={hero.alt || home.hero.heading} />}
+        {heroImg ? <img className="home-hero__image" {...heroImg} /> : hero.src && <img className="home-hero__image" src={hero.src} alt={hero.alt || home.hero.heading} fetchPriority="high" />}
         <div className="home-hero__fade" />
         <div className="home-hero__content">
           {home.hero.eyebrow && <p className="eyebrow home-hero__eyebrow">{home.hero.eyebrow}</p>}
