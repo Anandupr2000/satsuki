@@ -27,7 +27,7 @@ A free web service is fine for a rehearsal. For a store taking live payments, co
 | Part | Service | Notes |
 |---|---|---|
 | Storefront + CMS admin | Render **web service** `satsuki` | health check `GET /store/health` |
-| Scheduler | Render **cron job** `satsuki-scheduler`, every minute | `POST $APP_URL/store/cron/expire-orders` |
+| Scheduler | Render **cron job** `satsuki-scheduler`, every minute (blueprint deploys). **Current production (manual Node deploy): a cron-job.org job**, every minute, see 4.6 | `POST $APP_URL/store/cron/expire-orders` |
 | Database | **Neon** PostgreSQL | app role `satsuki_app` (pooled URL), owner role for migrations (direct URL) |
 | Files | **Cloudflare R2**, two private buckets | the app streams files itself; no public bucket access |
 | Payments | Stripe (INR) + manual UPI confirmation | |
@@ -149,7 +149,7 @@ Do **not** set `DB_PUSH` (it only affects SQLite). Do **not** set `RBAC_DEV_RELA
 
 ### 4.6 Manual deploy (no blueprint): the scheduler and keeping the site awake
 
-If the web service was created by hand (New → Web Service) instead of from `render.yaml`, nothing creates the scheduler for you. Without it, unpaid orders never expire, failed emails are not retried and error reports are not delivered (see section 0). Set it up yourself:
+If the web service was created by hand (New → Web Service) instead of from `render.yaml`, nothing creates the scheduler for you. Without it, unpaid orders never expire, failed emails are not retried and error reports are not delivered (see section 0). Set it up yourself. **Current production uses the cron-job.org option below** (job calling `POST https://satsuki-304l.onrender.com/store/cron/expire-orders` every minute with the `Authorization: Bearer` header); if it ever stops, check that job's history and the `CRON_SECRET` on the web service first.
 
 1. **Secret.** Generate one (`openssl rand -hex 32`) and add it to the web service as `CRON_SECRET`. Render redeploys.
 2. **Check the endpoint** once the service is back up:

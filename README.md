@@ -26,7 +26,7 @@ Online store for embroidered unstitched salwar suit sets. A Next.js storefront a
 | Files | Local disk in development, Cloudflare R2 in production |
 | Payments | Stripe, direct UPI QR (Razorpay: configuration only) |
 | Styling | Tailwind CSS 4 and SCSS |
-| Hosting | Render (web service plus a cron scheduler) |
+| Hosting | Render (web service); the scheduler is a Render cron job, or cron-job.org on a manual deploy (see deploy.md 4.6) |
 
 Requires **Node 20.9 or newer** (Render is pinned to 22).
 
@@ -68,7 +68,7 @@ npm run seed:variants     # sample product variants
 | `npm run generate:types` | Regenerate `src/payload-types.ts` after a schema change |
 | `npm run generate:importmap` | Regenerate the admin import map after adding admin components |
 | `npm run test:all` | Run every test (also `test:orders`, `test:payments`, `test:rbac`, `test:accounts`, `test:notifications`) |
-| `npm run orders:expire` / `outbox:run` | Run order expiry and the email outbox by hand (in production the cron job does this every minute) |
+| `npm run orders:expire` / `outbox:run` | Run order expiry and the email outbox by hand (in production the scheduler does this every minute: cron-job.org calling `/store/cron/expire-orders`) |
 | `npm run rbac:provision-emergency` | Create the protected emergency Super Administrator |
 | `npm run files:migrate-r2` | Move `media/` and `payment-proofs/` to Cloudflare R2 |
 | `npm run db:copy-from-sqlite` | Copy a SQLite backup into PostgreSQL (add `--sync` to merge into a target that already has data) |
@@ -103,7 +103,7 @@ docs/               feature guides, RBAC, payments and production runbooks
 
 ## Deployment
 
-Production runs on Render with Neon and Cloudflare R2. The full checklist (environment variables, first deploy, go-live, backups, rollback) is in **[deploy.md](deploy.md)**, and the Render blueprint is `render.yaml`. The scheduler cron job is required: it runs order expiry, email retries and error delivery.
+Production runs on Render with Neon and Cloudflare R2. The full checklist (environment variables, first deploy, go-live, backups, rollback) is in **[deploy.md](deploy.md)**, and the Render blueprint is `render.yaml`. The scheduler (a Render cron job, or cron-job.org when the service was deployed by hand, see deploy.md 4.6) is required: it runs order expiry, email retries and error delivery.
 
 ## More documentation
 
