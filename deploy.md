@@ -163,6 +163,8 @@ If the web service was created by hand (New → Web Service) instead of from `re
    - The GitHub Actions scheduler only runs every 5 minutes and can start late, so prefer one of the above on a live shop.
 4. **Health check.** Set the service's **Health Check Path** to `/store/health` (Settings), and, if you also use an uptime monitor (for example UptimeRobot), point it at `/store/health` too. That endpoint runs a real database query, so it is a database liveness check as well as a web one.
 
+The storefront also caches some CMS reads in memory (see [docs/seo-and-performance.md](docs/seo-and-performance.md)); each deploy or restart starts with an empty cache, and the first visits after it are a little slower. The migration `20261221_074156_twitter_handle` (SEO handle field) ships in both migration folders and must run on deploy like any other.
+
 Why this matters for sleeping: Neon (free plan) suspends the database after about 5 minutes with no queries, and the first query after that is slow. A scheduler that calls the app every minute keeps the database awake as a side effect. An uptime monitor on a 5-minute interval alone sits right on that limit, so some pings land after the database has suspended. If you rely on a monitor only, add a second monitor offset by 2-3 minutes.
 
 ## 5. First-time setup in the app

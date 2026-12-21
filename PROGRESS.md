@@ -1878,3 +1878,14 @@ Not done: cover images are optional and none are uploaded (tiles show a soft pla
 
 Data copy: `sqlite-to-postgres.ts` gained `--sync` (runs `payload migrate` on the target, adds missing columns, upserts by id, updates trigger-guarded tables like `audit_log` with the trigger disabled inside the transaction). New `src/scripts/postgres-to-postgres.ts` (`npm run db:copy-from-postgres`) does the same Postgres to Postgres. `import-from-old-db.mjs` reports columns the current database lacks. Home page content has a new Collections tab (`HomeCollectionsField`) for drag order / show / product count, plus explanatory notes on the Products section. `tsc` clean; the copy scripts have not been run against a live Postgres.
 
+
+
+## Part BA — 2026-12-21 — SEO meta tags + PageSpeed fixes
+
+Trigger: OG checker for the live site (66/100) then PageSpeed mobile/desktop reports. Full write-up: `docs/seo-and-performance.md`.
+
+Changed: `seoMetadata` now takes `site` (image size/alt, `og:site_name`, `og:locale` en_IN, optional `twitter:site`); `theme-color` via `generateViewport`; `src/app/manifest.ts`; JSON-LD (`JsonLd.tsx`; Organization/WebSite on home, Product on product pages); optional "X / Twitter handle" field in Site settings → SEO with migration `20261221_074156_twitter_handle` (SQLite generated, Postgres hand-written). Caching: `src/lib/cache.ts` (`cachedRead`, tag `cms-content`, `dropCacheHook` on globals, media, products, collections); catalogue queries parallelised and cached 60 s. Speed: Payload `Critical-CH` limited to `/admin`; `prefetch={false}` on storefront links; hero through `getImageProps` with `localPatterns`; card `srcSet`; logo 359x80 with width/height; favicon fallback; 30-day cache headers and `images.minimumCacheTTL`. Health endpoint stays `/store/health` (a short-lived `/api/health` alias was added and removed). Docs: `deploy.md` 4.6 (manual deploy scheduler on cron-job.org), `guide.md` section 8, README index.
+
+Run: `npx tsc --noEmit` clean after each step; `tests/seo.test.mts` 3/3; full suite 490/496 with 1 failure (RBAC identity test, "role, status, designation, permission version and history cannot be changed...") that fails identically without these changes, and `npm run test:all` itself fails on Node 22 (it passes a directory) so test files were run directly. Lighthouse (local, against production, mobile): 68 baseline, 89 then 95 on later deploys; desktop 96. Dev-server checks: tags, JSON-LD, manifest, srcSet, favicon, optimizer output.
+
+NOT verified: cache drop on a real CMS save (needs an authenticated admin save); the Postgres migration (not run on a Postgres database); `next build`; scores after commits `6f63887` and `1e25ade`; hero appearance on phones after the optimizer change.

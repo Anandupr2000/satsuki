@@ -183,6 +183,13 @@ Each product, each collection and the home page have an **SEO and sharing** sect
 | **Sharing description** | Text when the link is shared | Leave empty to reuse the meta description |
 | **Sharing image** | The picture shown when shared | Best size 1200 × 630 pixels |
 
+In **Site settings → SEO** you can also set:
+
+- **Default sharing image**: used when a page has no picture of its own. Use **1200 × 630 pixels** so it is not cropped.
+- **X / Twitter handle** (optional): your handle without the @, for example `satsuki_co`. It credits your account when links are shared on X. Leave it empty if you have no account.
+
+Changes you publish show on the site straight away (the site keeps a short-lived copy of some pages, and it is refreshed whenever you save). If a change does not appear after a minute or so, tell your developer.
+
 **You do not have to fill these in.** Anything left empty falls back to the product or collection's own name and photo, then to the site-wide settings. Fill them in for your most important pages first: the home page, your main collection and your best sellers.
 
 Google can take days or weeks to show a change.
