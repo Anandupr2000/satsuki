@@ -99,7 +99,7 @@ export async function getSite(): Promise<SiteData> {
   const logo = raw?.logo && typeof raw.logo === 'object' ? raw.logo : null
   const fav = raw?.favicon && typeof raw.favicon === 'object' ? raw.favicon : null
   const og = raw?.seo?.ogImage && typeof raw.seo.ogImage === 'object' ? raw.seo.ogImage : null
-  return { ...merged, logoUrl: logo?.url || '/satsuki-logo.png', logoAlt: logo?.alt || merged.brandName, logoWidth: logo?.url ? logo.width || 0 : 538, logoHeight: logo?.url ? logo.height || 0 : 120, ogImageUrl: og?.url || '', ogImageWidth: og?.width || 0, ogImageHeight: og?.height || 0, ogImageAlt: og?.alt || '', twitterHandle: String(raw?.seo?.twitterHandle || ''), faviconUrl: fav?.url || '', faviconVersion: String(fav?.updatedAt || fav?.id || ''), shopSeo: raw?.seo?.shop ?? null, collectionsSeo: raw?.seo?.collections ?? null }
+  return { ...merged, logoUrl: logo?.url || '/satsuki-logo.png', logoAlt: logo?.alt || merged.brandName, logoWidth: logo?.url ? logo.width || 0 : 359, logoHeight: logo?.url ? logo.height || 0 : 80, ogImageUrl: og?.url || '', ogImageWidth: og?.width || 0, ogImageHeight: og?.height || 0, ogImageAlt: og?.alt || '', twitterHandle: String(raw?.seo?.twitterHandle || ''), faviconUrl: fav?.url || '', faviconVersion: String(fav?.updatedAt || fav?.id || ''), shopSeo: raw?.seo?.shop ?? null, collectionsSeo: raw?.seo?.collections ?? null }
 }
 
 export async function getHome(): Promise<HomeData> {
