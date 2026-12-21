@@ -1,4 +1,5 @@
 import type { CollectionConfig, FieldAccess } from 'payload'
+import { dropCacheHook } from '../lib/cache'
 import { isStaffUser } from '../lib/access'
 import { can } from '../lib/rbac/engine'
 import { seoFields } from '../fields/seo'
@@ -30,6 +31,8 @@ export const ProductCollections: CollectionConfig = {
   // Save draft / Publish with version history. Shoppers only ever see the published copy.
   versions: { drafts: true, maxPerDoc: 25 },
   hooks: {
+    afterChange: [dropCacheHook],
+    afterDelete: [dropCacheHook],
     beforeChange: [mirrorStatus({ allowArchived: true })],
     beforeValidate: [
       ({ data }) => {

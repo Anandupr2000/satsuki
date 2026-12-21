@@ -1,18 +1,20 @@
 import { unstable_cache, revalidateTag } from 'next/cache'
 
-/** Tag shared by the site-wide CMS content (site settings, home page, account text). Saved in the CMS => dropped here. */
+/** Tag shared by cached CMS content (site settings, home page, account text, catalogue). Saved in the CMS => dropped here. */
 export const CONTENT_TAG = 'cms-content'
 /** Safety net if an invalidation is ever missed (for example a change made straight in the database). */
 const FALLBACK_SECONDS = 300
+/** The catalogue (products, collections, stock) changes more often, so its safety-net window is shorter. */
+export const CATALOGUE_SECONDS = 60
 
 /**
  * Remembers a CMS read between requests so pages do not query the database every time. Outside a Next request (scripts, tests)
  * the cache is unavailable, so it just runs the read. Errors from `load` itself are NOT retried, and are never cached.
  */
-export async function cachedRead<T>(key: string, load: () => Promise<T>): Promise<T> {
+export async function cachedRead<T>(key: string, load: () => Promise<T>, seconds = FALLBACK_SECONDS): Promise<T> {
   let cached: () => Promise<T>
   try {
-    cached = unstable_cache(load, [key], { tags: [CONTENT_TAG], revalidate: FALLBACK_SECONDS })
+    cached = unstable_cache(load, [key], { tags: [CONTENT_TAG], revalidate: seconds })
   } catch {
     return load()
   }

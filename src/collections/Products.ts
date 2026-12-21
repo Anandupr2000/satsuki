@@ -1,4 +1,5 @@
 import type { CollectionConfig } from 'payload'
+import { dropCacheHook } from '../lib/cache'
 
 import { isStaffUser, staffOnly } from '../lib/access'
 import { seoFields } from '../fields/seo'
@@ -23,6 +24,8 @@ export const Products: CollectionConfig = {
   // Save draft / Publish with version history. Shoppers only ever see the published copy.
   versions: { drafts: true, maxPerDoc: 25 },
   hooks: {
+    afterChange: [dropCacheHook],
+    afterDelete: [dropCacheHook],
     beforeChange: [
       mirrorStatus(),
       async ({ data, originalDoc, operation, req }) => {

@@ -6,6 +6,7 @@ import { getSite } from '@/lib/site'
 import { imageOf } from '@/lib/format'
 import { seoMetadata } from '@/lib/seo'
 import { getVariants } from '@/lib/variants'
+import { cachedRead, CATALOGUE_SECONDS } from '@/lib/cache'
 import { JsonLd } from '@/components/JsonLd'
 import { siteBase } from '@/lib/seo'
 import { ProductView } from '@/components/ProductView'
@@ -15,7 +16,7 @@ export const dynamic = 'force-dynamic'
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ v?: string }> }
 
 async function getProduct(slug: string) {
-  const docs = await snap(`product:${slug.slice(0, 100)}`, async () => {
+  const docs = await snap(`product:${slug.slice(0, 100)}`, () => cachedRead(`product:${slug.slice(0, 100)}`, async () => {
     const payload = await getPayloadClient()
     const res = await payload.find({
       collection: 'products',
@@ -24,7 +25,7 @@ async function getProduct(slug: string) {
       depth: 1,
     })
     return res.docs.length ? res.docs : null // a missing product is never remembered
-  })
+  }, CATALOGUE_SECONDS))
   return docs?.[0]
 }
 

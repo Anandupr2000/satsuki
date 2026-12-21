@@ -4,6 +4,7 @@ import { listCollections } from '@/lib/collections'
 import { ProductCard } from '@/components/ProductCard'
 import { getPayloadClient } from '@/lib/payload'
 import { snap } from '@/lib/emergency/snapshot'
+import { cachedRead, CATALOGUE_SECONDS } from '@/lib/cache'
 import { getSite } from '@/lib/site'
 import { seoMetadata } from '@/lib/seo'
 import { getVariants } from '@/lib/variants'
@@ -16,17 +17,17 @@ export async function generateMetadata() {
 }
 
 export default async function Shop() {
-  const site = await getSite()
-  const payload = await getPayloadClient()
-  const { docs } = await snap('shop:products', () => payload.find({
-    collection: 'products',
-    where: { status: { equals: 'published' } },
-    limit: 100,
-    depth: 1,
-    sort: 'createdAt',
-  }))
-
-  const collections = await listCollections(payload)
+  const [site, payload] = await Promise.all([getSite(), getPayloadClient()])
+  const [{ docs }, collections] = await Promise.all([
+    snap('shop:products', () => cachedRead('shop:products', () => payload.find({
+      collection: 'products',
+      where: { status: { equals: 'published' } },
+      limit: 100,
+      depth: 1,
+      sort: 'createdAt',
+    }), CATALOGUE_SECONDS)),
+    listCollections(payload),
+  ])
   return (
     <section className="section">
       {collections.length > 0 && (

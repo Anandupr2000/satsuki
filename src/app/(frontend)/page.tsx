@@ -1,5 +1,6 @@
 import { getPayloadClient } from '@/lib/payload'
 import { snap } from '@/lib/emergency/snapshot'
+import { cachedRead, CATALOGUE_SECONDS } from '@/lib/cache'
 import { getHome, getSite } from '@/lib/site'
 import { imageOf } from '@/lib/format'
 import { seoMetadata } from '@/lib/seo'
@@ -24,27 +25,26 @@ export default async function Home() {
 
   let docs: any[]
   if (home.featuredIds.length) {
-    const res = await snap('home:featured-products', () => payload.find({
+    const res = await snap('home:featured-products', () => cachedRead('home:featured-products:' + home.featuredIds.join(','), () => payload.find({
       collection: 'products',
       where: { and: [{ id: { in: home.featuredIds } }, { status: { equals: 'published' } }] },
       depth: 1,
       limit: 50,
-    }))
+    }), CATALOGUE_SECONDS))
     docs = home.featuredIds.map((id) => res.docs.find((d: any) => d.id === id)).filter(Boolean)
   } else {
-    const res = await snap('home:latest-products', () => payload.find({
+    const res = await snap('home:latest-products', () => cachedRead('home:latest-products:' + home.products.limit, () => payload.find({
       collection: 'products',
       where: { status: { equals: 'published' } },
       limit: home.products.limit,
       depth: 1,
       sort: 'createdAt',
-    }))
+    }), CATALOGUE_SECONDS))
     docs = res.docs
   }
 
   // Collections staff chose for the home page (each with a link beside its name); none chosen = the classic single products section.
-  const featured = await featuredCollections(payload)
-  const allCollections = featured.length ? await listCollections(payload) : []
+  const [featured, allCollections] = await Promise.all([featuredCollections(payload), listCollections(payload)])
 
   // Hero photo: the one chosen in the CMS, else the Soft Peach piece, else the first product.
   const fallback = docs.find((p) => /peach/i.test(p.colour || p.title)) ?? docs[0]
