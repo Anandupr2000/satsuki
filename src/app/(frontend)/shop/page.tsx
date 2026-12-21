@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic'
 
 export async function generateMetadata() {
   const site = await getSite()
-  return seoMetadata({ seo: site.shopSeo, title: `${site.text.shopTitle} — ${site.brandName}`, description: site.seo.description, defaultImage: site.ogImageUrl, path: '/shop' })
+  return seoMetadata({ seo: site.shopSeo, title: `${site.text.shopTitle} — ${site.brandName}`, description: site.seo.description, site, path: '/shop' })
 }
 
 export default async function Shop() {

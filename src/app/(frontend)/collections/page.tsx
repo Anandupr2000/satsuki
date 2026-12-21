@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic'
 
 export async function generateMetadata() {
   const site = await getSite()
-  return seoMetadata({ seo: site.collectionsSeo, title: `Collections — ${site.brandName}`, description: site.seo.description, defaultImage: site.ogImageUrl, path: '/collections' })
+  return seoMetadata({ seo: site.collectionsSeo, title: `Collections — ${site.brandName}`, description: site.seo.description, site, path: '/collections' })
 }
 
 // The collections index. Every published collection with pieces to show.

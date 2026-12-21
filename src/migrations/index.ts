@@ -17,6 +17,7 @@ import * as migration_20261220_215946_seo_page_fields from './20261220_215946_se
 import * as migration_20261220_224122_drafts_versions from './20261220_224122_drafts_versions';
 import * as migration_20261220_231500_backfill_versions from './20261220_231500_backfill_versions';
 import * as migration_20261220_233515_site_icon from './20261220_233515_site_icon';
+import * as migration_20261221_074156_twitter_handle from './20261221_074156_twitter_handle';
 
 export const migrations = [
   {
@@ -112,6 +113,11 @@ export const migrations = [
   {
     up: migration_20261220_233515_site_icon.up,
     down: migration_20261220_233515_site_icon.down,
-    name: '20261220_233515_site_icon'
+    name: '20261220_233515_site_icon',
+  },
+  {
+    up: migration_20261221_074156_twitter_handle.up,
+    down: migration_20261221_074156_twitter_handle.down,
+    name: '20261221_074156_twitter_handle'
   },
 ];

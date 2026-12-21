@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic'
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
   const [site, c] = await Promise.all([getSite(), getPayloadClient().then((p) => getCollection(p, slug))])
-  return c ? seoMetadata({ seo: c.seo, title: `${c.title} — ${site.brandName}`, description: c.intro, image: c.image?.src, defaultImage: site.ogImageUrl, path: `/collections/${c.slug}` }) : { title: site.brandName }
+  return c ? seoMetadata({ seo: c.seo, title: `${c.title} — ${site.brandName}`, description: c.intro, image: c.image?.src, site, path: `/collections/${c.slug}` }) : { title: site.brandName }
 }
 
 export default async function CollectionPage({ params }: { params: Promise<{ slug: string }> }) {

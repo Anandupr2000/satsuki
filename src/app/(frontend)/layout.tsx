@@ -1,4 +1,4 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import type { CSSProperties } from 'react'
 import { Cormorant_Garamond, Karla } from 'next/font/google'
 import '@/styles/tailwind.css'
@@ -21,6 +21,11 @@ export const dynamic = 'force-dynamic'
 const display = Cormorant_Garamond({ subsets: ['latin'], weight: ['400', '500', '600'], variable: '--font-display' })
 const body = Karla({ subsets: ['latin'], weight: ['400', '500', '600'], variable: '--font-body' })
 
+export async function generateViewport(): Promise<Viewport> {
+  const site = await getSite()
+  return { themeColor: site.theme.brand }
+}
+
 export async function generateMetadata(): Promise<Metadata> {
   const site = await getSite()
   const v = site.faviconVersion ? `?v=${encodeURIComponent(site.faviconVersion)}` : ''
@@ -31,7 +36,7 @@ export async function generateMetadata(): Promise<Metadata> {
         apple: [{ url: `/site-icon/180${v}`, sizes: '180x180', type: 'image/png' }],
       }
     : undefined
-  return { metadataBase: siteBase(), ...(icons ? { icons } : {}), ...seoMetadata({ title: site.seo.title, description: site.seo.description, defaultImage: site.ogImageUrl }) }
+  return { metadataBase: siteBase(), ...(icons ? { icons } : {}), ...seoMetadata({ title: site.seo.title, description: site.seo.description, site }) }
 }
 
 export default async function FrontendLayout({ children }: { children: React.ReactNode }) {

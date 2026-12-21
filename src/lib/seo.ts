@@ -1,11 +1,18 @@
 import type { Metadata } from 'next'
 import { imageOf } from './format'
+import type { SiteData } from './site'
 
 /** The SEO group editors fill in (see src/fields/seo.ts). Images arrive as media objects (depth 1) or ids. */
 export type SeoGroup = { metaTitle?: string | null; metaDescription?: string | null; metaImage?: any; ogTitle?: string | null; ogDescription?: string | null; ogImage?: any } | null | undefined
 
 const clean = (s?: string | null) => (s || '').trim()
 const urlOf = (m: any) => imageOf(m, 'full').src
+type Img = { url: string; width?: number; height?: number; alt?: string }
+const imgOf = (m: any): Img | null => {
+  const url = urlOf(m)
+  if (!url) return null
+  return { url, ...(m.width && m.height ? { width: m.width, height: m.height } : {}), alt: clean(m.alt) || undefined }
+}
 
 /**
  * Builds page metadata. Fallback chain (first non-empty wins):
@@ -15,21 +22,35 @@ const urlOf = (m: any) => imageOf(m, 'full').src
  *   og desc      og description -> meta description -> the page's own description
  *   og image     og image -> meta image -> the page's own photo -> the site-wide default sharing image
  */
-export function seoMetadata(o: { seo?: SeoGroup; title: string; description?: string; image?: string; defaultImage?: string; path?: string }): Metadata {
+export function seoMetadata(o: { seo?: SeoGroup; title: string; description?: string; image?: string; site?: SiteData; path?: string }): Metadata {
   const s = o.seo || {}
+  const site = o.site
   const title = clean(s.metaTitle) || o.title
   const description = clean(s.metaDescription) || clean(o.description) || undefined
   const ogTitle = clean(s.ogTitle) || title
   const ogDescription = clean(s.ogDescription) || description
   const metaImage = urlOf(s.metaImage)
-  const ogImage = urlOf(s.ogImage) || metaImage || o.image || o.defaultImage || ''
+  const chosen: Img | null =
+    imgOf(s.ogImage) || imgOf(s.metaImage) || (o.image ? { url: o.image } : null) ||
+    (site?.ogImageUrl ? { url: site.ogImageUrl, width: site.ogImageWidth || undefined, height: site.ogImageHeight || undefined, alt: site.ogImageAlt || undefined } : null)
+  const image = chosen && { ...chosen, alt: chosen.alt || ogTitle }
+  const handle = clean(site?.twitterHandle)
   return {
     title,
     description,
     ...(o.path ? { alternates: { canonical: o.path } } : {}),
     ...(metaImage ? { other: { image: metaImage } } : {}),
-    openGraph: { title: ogTitle, description: ogDescription, type: 'website', ...(o.path ? { url: o.path } : {}), ...(ogImage ? { images: [{ url: ogImage }] } : {}) },
-    twitter: { card: ogImage ? 'summary_large_image' : 'summary', title: ogTitle, description: ogDescription, ...(ogImage ? { images: [ogImage] } : {}) },
+    openGraph: {
+      title: ogTitle, description: ogDescription, type: 'website', locale: 'en_IN',
+      ...(site ? { siteName: site.brandName } : {}),
+      ...(o.path ? { url: o.path } : {}),
+      ...(image ? { images: [image] } : {}),
+    },
+    twitter: {
+      card: image ? 'summary_large_image' : 'summary', title: ogTitle, description: ogDescription,
+      ...(handle ? { site: '@' + handle.replace(/^@/, '') } : {}),
+      ...(image ? { images: [{ url: image.url, alt: image.alt }] } : {}),
+    },
   }
 }
 

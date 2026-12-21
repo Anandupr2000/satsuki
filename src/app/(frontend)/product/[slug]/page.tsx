@@ -6,6 +6,8 @@ import { getSite } from '@/lib/site'
 import { imageOf } from '@/lib/format'
 import { seoMetadata } from '@/lib/seo'
 import { getVariants } from '@/lib/variants'
+import { JsonLd } from '@/components/JsonLd'
+import { siteBase } from '@/lib/seo'
 import { ProductView } from '@/components/ProductView'
 
 export const dynamic = 'force-dynamic'
@@ -30,7 +32,7 @@ export async function generateMetadata({ params }: Props) {
   const [p, site] = await Promise.all([getProduct((await params).slug), getSite()])
   if (!p) return { title: site.brandName }
   const photo = imageOf((p.images as any[])?.[0], 'full').src
-  return seoMetadata({ seo: p.seo, title: `${p.title} — ${site.brandName}`, description: site.seo.description, image: photo, defaultImage: site.ogImageUrl, path: `/product/${p.slug}` })
+  return seoMetadata({ seo: p.seo, title: `${p.title} — ${site.brandName}`, description: site.seo.description, image: photo, site, path: `/product/${p.slug}` })
 }
 
 export default async function ProductPage({ params, searchParams }: Props) {
@@ -39,7 +41,24 @@ export default async function ProductPage({ params, searchParams }: Props) {
 
   const variants = getVariants(p)
 
+  const origin = siteBase()?.origin
+  const photo = imageOf((p.images as any[])?.[0], 'full').src
+  const inStock = variants.some((x) => x.stock > 0)
+  const jsonLd = (
+    <JsonLd data={{
+      '@context': 'https://schema.org',
+      '@type': 'Product',
+      name: p.title,
+      ...(p.tagline ? { description: p.tagline } : {}),
+      ...(photo ? { image: photo.startsWith('/') && origin ? origin + photo : photo } : {}),
+      brand: { '@type': 'Brand', name: site.brandName },
+      offers: { '@type': 'Offer', priceCurrency: 'INR', price: p.price, availability: inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock', ...(origin ? { url: `${origin}/product/${p.slug}` } : {}) },
+    }} />
+  )
+
   return (
+    <>
+    {jsonLd}
     <ProductView
       product={{ id: p.id, slug: p.slug!, title: p.title, tagline: p.tagline, price: p.price, compareAtPrice: p.compareAtPrice }}
       variants={variants}
@@ -61,5 +80,6 @@ export default async function ProductPage({ params, searchParams }: Props) {
         </dl>
       )}
     </ProductView>
+    </>
   )
 }

@@ -3,6 +3,8 @@ import { snap } from '@/lib/emergency/snapshot'
 import { getHome, getSite } from '@/lib/site'
 import { imageOf } from '@/lib/format'
 import { seoMetadata } from '@/lib/seo'
+import { JsonLd } from '@/components/JsonLd'
+import { siteBase } from '@/lib/seo'
 import { SmartLink } from '@/components/SmartLink'
 import { SubscribeForm } from '@/components/SubscribeForm'
 import { getVariants } from '@/lib/variants'
@@ -13,7 +15,7 @@ export const dynamic = 'force-dynamic'
 
 export async function generateMetadata() {
   const [home, site] = await Promise.all([getHome(), getSite()])
-  return seoMetadata({ seo: home.seo, title: site.seo.title, description: site.seo.description, image: imageOf(home.heroImage, 'full').src, defaultImage: site.ogImageUrl, path: '/' })
+  return seoMetadata({ seo: home.seo, title: site.seo.title, description: site.seo.description, image: imageOf(home.heroImage, 'full').src, site, path: '/' })
 }
 
 export default async function Home() {
@@ -51,6 +53,13 @@ export default async function Home() {
 
   return (
     <div className="home">
+      <JsonLd data={{
+        '@context': 'https://schema.org',
+        '@graph': [
+          { '@type': 'Organization', name: site.brandName, url: siteBase()?.origin, logo: site.logoUrl.startsWith('/') ? siteBase()?.origin + site.logoUrl : site.logoUrl, sameAs: site.footer.links.map((l) => l.url).filter((u) => /^https?:\/\//.test(u)) },
+          { '@type': 'WebSite', name: site.brandName, url: siteBase()?.origin, description: site.seo.description },
+        ],
+      }} />
       <section className="home-hero">
         {hero.src && <img className="home-hero__image" src={hero.src} alt={hero.alt || home.hero.heading} />}
         <div className="home-hero__fade" />

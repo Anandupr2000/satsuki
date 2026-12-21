@@ -68,6 +68,7 @@ export const SiteSettings: GlobalConfig = {
             t('title', 'Site title', 'SATSUKI — Embroidered unstitched salwar suit sets'),
             { name: 'description', type: 'textarea', defaultValue: 'Embroidered unstitched salwar suit sets, selected in Kerala and ready to be made yours.' },
             { name: 'ogImage', label: 'Default sharing image', type: 'upload', relationTo: 'media', admin: { description: 'Shown when a page without its own sharing image is shared. Best size 1200×630 px.' } },
+            { name: 'twitterHandle', label: 'X / Twitter handle (optional)', type: 'text', maxLength: 30, admin: { description: 'Without the @, for example satsuki_co. Credits shared links to your account. Leave empty to omit.' } },
             seoFields('shop page', 'shop', 'Shop page (/shop)'),
             seoFields('collections list page', 'collections', 'Collections list page (/collections)'),
           ],

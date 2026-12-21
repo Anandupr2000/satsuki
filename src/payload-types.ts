@@ -2044,6 +2044,10 @@ export interface SiteSetting {
      */
     ogImage?: (number | null) | Media;
     /**
+     * Without the @, for example satsuki_co. Credits shared links to your account. Leave empty to omit.
+     */
+    twitterHandle?: string | null;
+    /**
      * How this shop page appears in Google and when its link is shared. All optional: empty fields fall back to the shop page's own details, then to the site-wide SEO settings.
      */
     shop?: {
@@ -2865,6 +2869,7 @@ export interface SiteSettingsSelect<T extends boolean = true> {
         title?: T;
         description?: T;
         ogImage?: T;
+        twitterHandle?: T;
         shop?:
           | T
           | {
