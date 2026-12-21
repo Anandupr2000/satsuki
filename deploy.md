@@ -147,6 +147,24 @@ Do **not** set `DB_PUSH` (it only affects SQLite). Do **not** set `RBAC_DEV_RELA
 3. `GET https://<service>.onrender.com/store/health` returns `{"ok":true}`.
 4. Cron job → **Trigger run**. The log should end with `scheduler ok`. If it says 401, the two `CRON_SECRET` values differ. If 503, the web service has no `CRON_SECRET`.
 
+### 4.6 Manual deploy (no blueprint): the scheduler and keeping the site awake
+
+If the web service was created by hand (New → Web Service) instead of from `render.yaml`, nothing creates the scheduler for you. Without it, unpaid orders never expire, failed emails are not retried and error reports are not delivered (see section 0). Set it up yourself:
+
+1. **Secret.** Generate one (`openssl rand -hex 32`) and add it to the web service as `CRON_SECRET`. Render redeploys.
+2. **Check the endpoint** once the service is back up:
+   ```bash
+   curl -i -X POST https://YOUR-DOMAIN/store/cron/expire-orders -H "Authorization: Bearer YOUR_SECRET"
+   ```
+   `200` = working (the JSON includes `"db": {"ok": true, ...}`). `401` = the secret differs. `503` = the web service has no `CRON_SECRET`.
+3. **Call it every minute** with one of:
+   - **Render Cron Job (paid).** New → Cron Job, same repo, runtime Docker, Dockerfile `./render-cron.Dockerfile`, schedule `* * * * *`. Environment: `APP_URL` = `https://YOUR-DOMAIN` (no trailing slash) and `CRON_SECRET` = the web service's value. **Trigger run**; the log ends with `scheduler ok`. Switch on Render's cron-failure notifications.
+   - **cron-job.org (free).** New cronjob: URL `https://YOUR-DOMAIN/store/cron/expire-orders`, every 1 minute, method `POST`, header `Authorization: Bearer YOUR_SECRET`, timeout 55 s, failure notifications on. Use **Test run** (expect 200).
+   - The GitHub Actions scheduler only runs every 5 minutes and can start late, so prefer one of the above on a live shop.
+4. **Health check.** Set the service's **Health Check Path** to `/store/health` (Settings), and, if you also use an uptime monitor (for example UptimeRobot), point it at `/store/health` too. That endpoint runs a real database query, so it is a database liveness check as well as a web one.
+
+Why this matters for sleeping: Neon (free plan) suspends the database after about 5 minutes with no queries, and the first query after that is slow. A scheduler that calls the app every minute keeps the database awake as a side effect. An uptime monitor on a 5-minute interval alone sits right on that limit, so some pings land after the database has suspended. If you rely on a monitor only, add a second monitor offset by 2-3 minutes.
+
 ## 5. First-time setup in the app
 
 1. Open `/admin`. The first-user screen creates the first **Super Administrator**. This is the only way to create one, so do it yourself, immediately after the first deploy.
