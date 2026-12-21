@@ -1,4 +1,5 @@
 import type { GlobalConfig, Field } from 'payload'
+import { dropCacheHook } from '../lib/cache'
 import { seoFields } from '../fields/seo'
 
 const t = (name: string, label: string, def: string, description?: string): Field => ({
@@ -11,6 +12,7 @@ const t = (name: string, label: string, def: string, description?: string): Fiel
 
 export const HomePage: GlobalConfig = {
   slug: 'home-page',
+  hooks: { afterChange: [dropCacheHook] },
   label: 'Home page',
   admin: { group: 'Content', description: 'Everything on the home page.' },
   access: { read: () => true },

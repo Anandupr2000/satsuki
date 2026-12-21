@@ -1,4 +1,5 @@
 import type { Field, GlobalConfig } from 'payload'
+import { dropCacheHook } from '../lib/cache'
 import { ACCOUNT_DEFAULTS, GROUP_LABELS } from '../lib/accountText'
 import { staffOnly } from '../lib/access'
 
@@ -11,6 +12,7 @@ const toFields = (defs: Record<string, string | boolean>): Field[] =>
 
 export const AccountSettings: GlobalConfig = {
   slug: 'account-settings',
+  hooks: { afterChange: [dropCacheHook] },
   label: 'Account and order tracking',
   admin: { group: 'Content', description: 'All text on the account pages, the order progress page and the thank-you page.' },
   access: { read: () => true, update: staffOnly },

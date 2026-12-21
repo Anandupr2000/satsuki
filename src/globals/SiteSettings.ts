@@ -1,4 +1,5 @@
 import type { GlobalConfig, Field } from 'payload'
+import { dropCacheHook } from '../lib/cache'
 import { isAdminUser } from '../lib/access'
 import { seoFields } from '../fields/seo'
 
@@ -34,6 +35,7 @@ const linkFields: Field[] = [
 
 export const SiteSettings: GlobalConfig = {
   slug: 'site-settings',
+  hooks: { afterChange: [dropCacheHook] },
   label: 'Site settings',
   admin: { group: 'Content', description: 'Brand, header, footer, colours and every piece of store text.' },
   access: { read: () => true },

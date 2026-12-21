@@ -1,4 +1,5 @@
 import { getPayloadClient } from './payload'
+import { cachedRead } from './cache'
 
 // One source of truth: the CMS fields (AccountSettings global) are generated from this object,
 // and the pages read it through getAccountSettings(), so every string here is editable in the CMS.
@@ -179,8 +180,7 @@ export function mergeDefaults<T>(def: T, val: any): T {
 export async function getAccountSettings(): Promise<AccountSettings> {
   let raw: any = {}
   try {
-    const payload = await getPayloadClient()
-    raw = await (payload as any).findGlobal({ slug: 'account-settings', depth: 0 })
+    raw = await cachedRead('account-settings', async () => (await (await getPayloadClient()) as any).findGlobal({ slug: 'account-settings', depth: 0 }))
   } catch {}
   return mergeDefaults(ACCOUNT_DEFAULTS, raw)
 }

@@ -1,0 +1,31 @@
+import { unstable_cache, revalidateTag } from 'next/cache'
+
+/** Tag shared by the site-wide CMS content (site settings, home page, account text). Saved in the CMS => dropped here. */
+export const CONTENT_TAG = 'cms-content'
+/** Safety net if an invalidation is ever missed (for example a change made straight in the database). */
+const FALLBACK_SECONDS = 300
+
+/**
+ * Remembers a CMS read between requests so pages do not query the database every time. Outside a Next request (scripts, tests)
+ * the cache is unavailable, so it just runs the read. Errors from `load` itself are NOT retried, and are never cached.
+ */
+export async function cachedRead<T>(key: string, load: () => Promise<T>): Promise<T> {
+  let cached: () => Promise<T>
+  try {
+    cached = unstable_cache(load, [key], { tags: [CONTENT_TAG], revalidate: FALLBACK_SECONDS })
+  } catch {
+    return load()
+  }
+  try {
+    return await cached()
+  } catch (e: any) {
+    if (/incrementalCache|static generation store/i.test(String(e?.message))) return load()
+    throw e
+  }
+}
+
+/** Payload hook helper: call after a CMS change so the next page view reads fresh content. Safe outside a Next request. */
+export function dropContentCache() {
+  try { revalidateTag(CONTENT_TAG, { expire: 0 }) } catch { /* not in a Next request (seed, scripts): nothing cached to drop */ }
+}
+export const dropCacheHook = async ({ doc }: { doc?: any }) => { dropContentCache(); return doc }
