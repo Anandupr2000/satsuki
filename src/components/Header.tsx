@@ -59,13 +59,13 @@ export function Header({ accountLabel = 'Account' }: { accountLabel?: string }) 
           {item.label}
         </SmartLink>
       ))}
-      <Link href="/cart" className={mobile ? `${NAV_LINK_MOBILE} site-nav-link--bag` : NAV_LINK_DESKTOP}
+      <Link prefetch={false} href="/cart" className={mobile ? `${NAV_LINK_MOBILE} site-nav-link--bag` : NAV_LINK_DESKTOP}
         onClick={mobile ? closeMenu : undefined}
       >
         {header.bagLabel}
         {count > 0 && <span className="site-header__count">{count}</span>}
       </Link>
-      <Link href="/account" className={mobile ? NAV_LINK_MOBILE : NAV_LINK_DESKTOP} onClick={mobile ? closeMenu : undefined}>
+      <Link prefetch={false} href="/account" className={mobile ? NAV_LINK_MOBILE : NAV_LINK_DESKTOP} onClick={mobile ? closeMenu : undefined}>
         {accountLabel}
       </Link>
 
@@ -85,13 +85,13 @@ export function Header({ accountLabel = 'Account' }: { accountLabel?: string }) 
 
   return (
     <header className="header site-header">
-      <Link href="/" aria-label={`${brandName} home`} onClick={closeMenu}>
+      <Link prefetch={false} href="/" aria-label={`${brandName} home`} onClick={closeMenu}>
         <img src={logoUrl} alt={logoAlt} className="site-header__logo" />
       </Link>
 
       <nav className="site-header__nav" aria-label="Main navigation">
         {links()}
-        {/* <Link href="/cart" className="nav-link">
+        {/* <Link prefetch={false} href="/cart" className="nav-link">
           {header.bagLabel}<span className="bag-count">{count}</span>
         </Link> */}
       </nav>

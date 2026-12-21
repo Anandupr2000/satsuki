@@ -12,5 +12,5 @@ export function SmartLink({ href, newTab, className, onClick, children }: Props)
       </a>
     )
   }
-  return <Link href={href} className={className} onClick={onClick}>{children}</Link>
+  return <Link prefetch={false} href={href} className={className} onClick={onClick}>{children}</Link>
 }
