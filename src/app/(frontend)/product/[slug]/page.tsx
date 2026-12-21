@@ -31,8 +31,7 @@ async function getProduct(slug: string) {
 export async function generateMetadata({ params }: Props) {
   const [p, site] = await Promise.all([getProduct((await params).slug), getSite()])
   if (!p) return { title: site.brandName }
-  const photo = imageOf((p.images as any[])?.[0], 'full').src
-  return seoMetadata({ seo: p.seo, title: `${p.title} — ${site.brandName}`, description: site.seo.description, image: photo, site, path: `/product/${p.slug}` })
+  return seoMetadata({ seo: p.seo, title: `${p.title} — ${site.brandName}`, description: site.seo.description, image: (p.images as any[])?.[0], site, path: `/product/${p.slug}` })
 }
 
 export default async function ProductPage({ params, searchParams }: Props) {

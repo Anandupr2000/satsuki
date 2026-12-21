@@ -15,7 +15,7 @@ export const dynamic = 'force-dynamic'
 
 export async function generateMetadata() {
   const [home, site] = await Promise.all([getHome(), getSite()])
-  return seoMetadata({ seo: home.seo, title: site.seo.title, description: site.seo.description, image: imageOf(home.heroImage, 'full').src, site, path: '/' })
+  return seoMetadata({ seo: home.seo, title: site.seo.title, description: site.seo.description, image: home.heroImage, site, path: '/' })
 }
 
 export default async function Home() {
@@ -56,7 +56,7 @@ export default async function Home() {
       <JsonLd data={{
         '@context': 'https://schema.org',
         '@graph': [
-          { '@type': 'Organization', name: site.brandName, url: siteBase()?.origin, logo: site.logoUrl.startsWith('/') ? siteBase()?.origin + site.logoUrl : site.logoUrl, sameAs: site.footer.links.map((l) => l.url).filter((u) => /^https?:\/\//.test(u)) },
+          { '@type': 'Organization', name: site.brandName, url: siteBase()?.origin, logo: site.logoUrl.startsWith('/') ? (siteBase() ? siteBase()!.origin + site.logoUrl : undefined) : site.logoUrl, sameAs: site.footer.links.map((l) => l.url).filter((u) => /^https?:\/\//.test(u)) },
           { '@type': 'WebSite', name: site.brandName, url: siteBase()?.origin, description: site.seo.description },
         ],
       }} />

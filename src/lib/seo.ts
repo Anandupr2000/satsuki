@@ -22,7 +22,7 @@ const imgOf = (m: any): Img | null => {
  *   og desc      og description -> meta description -> the page's own description
  *   og image     og image -> meta image -> the page's own photo -> the site-wide default sharing image
  */
-export function seoMetadata(o: { seo?: SeoGroup; title: string; description?: string; image?: string; site?: SiteData; path?: string }): Metadata {
+export function seoMetadata(o: { seo?: SeoGroup; title: string; description?: string; image?: string | Record<string, any> | null; site?: SiteData; path?: string }): Metadata {
   const s = o.seo || {}
   const site = o.site
   const title = clean(s.metaTitle) || o.title
@@ -31,7 +31,7 @@ export function seoMetadata(o: { seo?: SeoGroup; title: string; description?: st
   const ogDescription = clean(s.ogDescription) || description
   const metaImage = urlOf(s.metaImage)
   const chosen: Img | null =
-    imgOf(s.ogImage) || imgOf(s.metaImage) || (o.image ? { url: o.image } : null) ||
+    imgOf(s.ogImage) || imgOf(s.metaImage) || (typeof o.image === 'string' ? (o.image ? { url: o.image } : null) : imgOf(o.image)) ||
     (site?.ogImageUrl ? { url: site.ogImageUrl, width: site.ogImageWidth || undefined, height: site.ogImageHeight || undefined, alt: site.ogImageAlt || undefined } : null)
   const image = chosen && { ...chosen, alt: chosen.alt || ogTitle }
   const handle = clean(site?.twitterHandle)
