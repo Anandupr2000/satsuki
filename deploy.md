@@ -167,6 +167,21 @@ The storefront also caches some CMS reads in memory (see [docs/seo-and-performan
 
 Why this matters for sleeping: Neon (free plan) suspends the database after about 5 minutes with no queries, and the first query after that is slow. A scheduler that calls the app every minute keeps the database awake as a side effect. An uptime monitor on a 5-minute interval alone sits right on that limit, so some pings land after the database has suspended. If you rely on a monitor only, add a second monitor offset by 2-3 minutes.
 
+### 4.7 Parking the site while it is not in use (current state, 25 December 2026)
+
+The client is not using the site yet, so the **cron-job.org scheduler and the UptimeRobot monitor are both switched off** until the client confirms.
+
+While parked:
+- On Render's free plan the service sleeps after about 15 minutes without visitors, and Neon suspends too. Anyone opening the link (a crawler or a PageSpeed run included) wakes it, with a slow first load.
+- It is **not** offline. To stop it answering at all, or to stop charges on a paid plan, use **Suspend** in the service's Render settings.
+- Nothing runs in the background: unpaid orders do not expire, failed emails are not retried and error reports are not delivered. Do not take orders in this state.
+
+To bring it back:
+1. Resume the service, if it was suspended.
+2. Turn the cron-job.org job on and use **Test run** (expect 200).
+3. Turn the UptimeRobot monitor on (`/store/health`).
+4. After a few minutes, run PageSpeed, so a cold start does not skew the score.
+
 ## 5. First-time setup in the app
 
 1. Open `/admin`. The first-user screen creates the first **Super Administrator**. This is the only way to create one, so do it yourself, immediately after the first deploy.

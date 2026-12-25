@@ -1889,3 +1889,7 @@ Changed: `seoMetadata` now takes `site` (image size/alt, `og:site_name`, `og:loc
 Run: `npx tsc --noEmit` clean after each step; `tests/seo.test.mts` 3/3; full suite 490/496 with 1 failure (RBAC identity test, "role, status, designation, permission version and history cannot be changed...") that fails identically without these changes, and `npm run test:all` itself fails on Node 22 (it passes a directory) so test files were run directly. Lighthouse (local, against production, mobile): 68 baseline, 89 then 95 on later deploys; desktop 96. Dev-server checks: tags, JSON-LD, manifest, srcSet, favicon, optimizer output.
 
 NOT verified: cache drop on a real CMS save (needs an authenticated admin save); the Postgres migration (not run on a Postgres database); `next build`; scores after commits `6f63887` and `1e25ade`; hero appearance on phones after the optimizer change.
+
+### 2026-12-25 — Site parked
+
+The fixes were pushed and deployed; checked on https://satsuki-304l.onrender.com: home, `/shop`, `/collections`, `/store/health` returned 200, the hero is served as a 21 KB WebP (one first request got no response within 60 s). Owner then switched off the cron-job.org scheduler and the UptimeRobot monitor until the client confirms. Restart steps: `deploy.md` 4.7. Not done: PageSpeed re-run after the last commits.

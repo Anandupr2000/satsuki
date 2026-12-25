@@ -53,6 +53,9 @@ Measured with Lighthouse against production (details in section 5).
 Effects on quality and behaviour: hero is re-encoded at quality 75; the logo may look slightly soft on 3× screens; a replaced media file under the *same* file name can look stale for up to 30 days (new uploads get new names); the first tap on a link is not prefetched.
 
 ## 4. Hosting notes
+
+> **Parked since 25 December 2026:** the cron-job.org job and the UptimeRobot monitor are off until the client confirms (deploy.md 4.7). The next two bullets about them describe the live setup.
+
 - Render web service (Singapore) and Neon (ap-southeast-1) share a region.
 - The service was created manually (not from `render.yaml`). The scheduler is a **cron-job.org** job, every minute, `POST /store/cron/expire-orders` with `Authorization: Bearer <CRON_SECRET>` (deploy.md 4.6). Because it queries the database each minute, it also keeps Neon from suspending.
 - UptimeRobot monitors `/store/health` (a real DB query).
