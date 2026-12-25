@@ -321,7 +321,7 @@
   }
 
   .home-hero__content {
-    @apply absolute top-1/2 right-0 bottom-auto left-1/2 z-2 flex transform-[translateY(-50%)] flex-col items-center xl:items-start gap-[1.1rem] px-[clamp(1.2rem,4vw,3rem)] py-8 text-left;
+    @apply absolute top-1/2 right-0 bottom-auto left-1/2 z-2 flex transform-[translateY(-50%)] flex-col items-baseline xl:items-start gap-[1.1rem] px-[clamp(1.2rem,4vw,3rem)] py-8 text-left;
     @apply max-[800px]:left-[48%] max-[800px]:right-[.45rem] max-[800px]:gap-[.8rem] max-[800px]:px-[.65rem] max-[800px]:py-4;
     @apply max-[360px]:left-[46%] max-[360px]:right-1 max-[360px]:w-[56%] max-[360px]:px-[.35rem];
   }
@@ -382,7 +382,7 @@
   .home-notify {
     @apply relative mx-auto my-0 max-w-290 lg:max-w-full overflow-hidden rounded-[13.6px] lg:rounded-none bg-[#fbece3] px-6 py-8 text-center;
     @apply max-[800px]:mx-[.85rem] max-[800px]:mt-1 max-[800px]:mb-4 max-[800px]:px-[.85rem] max-[800px]:py-[1.4rem];
-    @apply max-[600px]:grid max-[600px]:grid-cols-[5.6rem_1fr] max-[600px]:items-center max-[600px]:gap-[.6rem] max-[600px]:shadow-[0_2px_10px_rgba(63,42,28,.05)] max-[360px]:grid-cols-[4.4rem_1fr];
+    @apply max-[600px]:flex max-[600px]:flex-col sm:grid max-[600px]:grid-cols-[5.6rem_1fr] max-[600px]:items-center max-[600px]:gap-[.6rem] max-[600px]:shadow-[0_2px_10px_rgba(63,42,28,.05)] max-[360px]:grid-cols-[4.4rem_1fr];
   }
 
   // Decorative flower on the left of the band: slightly soft, behind the text, hidden on phones and small tablets.
@@ -587,7 +587,7 @@
 
   // ---- Subscribe form -------------------------------------------------------------------------------------------
   .subscribe-form {
-    @apply mx-auto grid max-w-[34rem] grid-cols-[minmax(0,1fr)_auto] gap-[.35rem] max-[600px]:m-0 max-[600px]:max-w-none max-[600px]:gap-0;
+    @apply mx-auto grid max-w-136 grid-cols-[minmax(0,1fr)_auto] gap-[.35rem] max-[600px]:m-0 max-[600px]:max-w-none max-[600px]:gap-0;
   }
 
   .subscribe-form__label {
@@ -595,13 +595,13 @@
   }
 
   .subscribe-form__input {
-    @apply min-w-0 border-0 bg-[rgba(255,255,255,.8)] px-4 py-[.85rem] text-[length:inherit] leading-[inherit] text-ink [font-family:inherit] placeholder:text-muted;
-    @apply max-[800px]:px-3 max-[800px]:py-[.72rem] max-[800px]:text-[.8rem] max-[600px]:w-full max-[600px]:rounded-l-[4px];
+    @apply min-w-0 border-0 bg-[rgba(255,255,255,.8)] px-4 py-[.85rem] text-[length:inherit] leading-[inherit] text-ink font-[inherit] placeholder:text-muted;
+    @apply max-[800px]:px-3 max-[800px]:py-[.72rem] max-[800px]:text-[.8rem] max-[600px]:w-full max-[600px]:rounded-l-sm;
   }
 
   // Used together with the shared .btn class (this loads later, so its padding and tracking win).
   .subscribe-form__button {
-    @apply px-[1.3rem] py-[.85rem] tracking-[.12em] max-[800px]:px-[.9rem] max-[800px]:py-[.72rem] max-[800px]:text-[.65rem] max-[600px]:rounded-r-[4px];
+    @apply px-[1.3rem] py-[.85rem] tracking-[.12em] max-[800px]:px-[.9rem] max-[800px]:py-[.72rem] max-[800px]:text-[.65rem] max-[600px]:rounded-r-sm;
   }
 
   .subscribe-form__status {

@@ -129,8 +129,9 @@ export default async function Home() {
         <section id="notify" className="home-notify">
           <img src="/floral-notify.png" alt="" aria-hidden="true" loading="lazy" className="home-notify__floral" />
           <h2 className="home-notify__title">{home.notify.heading}</h2>
-          <p className="home-notify__text">{home.notify.body}</p>
+          <p className="home-notify__text hidden sm:block">{home.notify.body}</p>
           <SubscribeForm placeholder={home.notify.placeholder} buttonLabel={home.notify.buttonLabel} />
+          <p className="home-notify__text block sm:hidden">{home.notify.body}</p>
         </section>
       )}
     </div>
