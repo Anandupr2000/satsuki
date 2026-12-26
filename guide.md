@@ -42,7 +42,7 @@ The left menu is grouped. You only see what your role allows.
 | **Content** | Home page, Site settings (brand, menu, footer, colours, SEO), Account and order tracking, Email settings, File storage |
 | **Collections** | Products, Collections, Media (your uploaded pictures), Orders, Subscribers |
 | **Orders** | Notifications about orders |
-| **Shoppers** | Customers, Email log |
+| **Shoppers** | Customers, Email log, Restock requests, Back-in-stock emails, Back-in-stock settings |
 | **Payments** | Payment settings, Payment screenshots |
 | **Administration** | Users (your staff), Audit log, Errors, Approval requests |
 
@@ -91,7 +91,7 @@ If you set an order that was never paid to **Paid** (or a later step), the syste
 Fill in:
 - **Title** and **price**.
 - **Photos**: add at least one. The first photo is the card picture shoppers see in lists. Use large, sharp photos. With more than one, the product page shows them as a carousel (swipe or arrows) with small thumbnails underneath, in the order you added them.
-- **Stock**: how many you have. At zero the product shows as sold out.
+- **Stock**: how many you have. At zero the product shows as sold out, and shoppers can ask to be emailed when it returns (see **Back-in-stock requests** below).
 - **Colour variants** (optional): add one row per colour, each with its own photos and stock. Shoppers see a round swatch for each colour.
 - **Description** and **Details** (fabric, dupatta, bottom, care, and so on).
 - **Collections** (right-hand side): choose every collection it belongs to. A product can be in several.
@@ -104,6 +104,20 @@ Then use the buttons at the top of the page (see **Drafts, publishing and versio
 The **Status** box on the right just shows which of these applies. You do not set it by hand.
 
 > Nothing is ever really deleted. Hide things (Draft or Archived) instead.
+
+### Back-in-stock requests
+
+A sold-out piece shows a **Sold out** badge in lists. On its product page (for the sold-out colour, if it has colours) shoppers can leave their email address. Only Super Administrators and Store Managers see these requests.
+
+When you put stock back:
+1. Within a minute or so a draft appears in **Shoppers → Back-in-stock emails**, and you get a notification. There is one draft for each product and colour that someone is waiting for.
+2. Open the draft and check the subject and message. Keep `{productLink}` in the message; `{item}` becomes the product name. **Save** any change.
+3. Press **Send to … shopper(s)**. Each person gets a separate email, once. If the piece has sold out again, nothing is sent and they stay on the list.
+
+- **Send by itself (optional):** **Shoppers → Back-in-stock settings** → *Send back-in-stock emails automatically*. You are still notified first, and the email leaves after the wait you set (30 minutes to start with). Tick **Do not send this one automatically** on a draft to hold it.
+- **Removing someone:** delete their row in **Shoppers → Restock requests**.
+- **Wording:** the starting email text is under **Content → Email settings** (*Back in stock*). The words on the form are under **Content → Site settings → Back-in-stock form**.
+- Drafts and emails need the background scheduler to be running. Ask your developer if no draft appears.
 
 ---
 
@@ -198,7 +212,7 @@ Google can take days or weeks to show a change.
 
 ## 9. Emails
 
-The shop sends emails automatically: order confirmations, status updates, account invitations and password resets.
+The shop sends emails automatically: order confirmations, status updates, account invitations and password resets. Back-in-stock emails are covered in section 5.
 
 - **Content → Email settings**: choose how emails are sent and the sender name. Use the **test** button to send yourself a test email.
 - **Shoppers → Email log**: shows what was sent and whether it worked.
@@ -245,6 +259,7 @@ Every team member has **one role**. A role is a fixed set of things that person 
 | Resend a customer's account setup link | ✔ | ✔ | | | |
 | Edit customer accounts | ✔ | | | | |
 | Manage newsletter subscribers | ✔ | ✔ | | | |
+| Back-in-stock requests and emails | ✔ | ✔ | | | |
 | **Payments**: view payment records | ✔ | ✔ | ✔ | | |
 | **Confirm a manual (UPI) payment** | ✔ | | ✔ | | |
 | Payment settings (gateways, switches, keys) | ✔ | | | | |

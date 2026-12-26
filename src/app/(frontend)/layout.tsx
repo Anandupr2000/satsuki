@@ -10,6 +10,8 @@ import { SmartLink } from '@/components/SmartLink'
 import { Header } from '@/components/Header'
 import { ErrorReporter } from '@/components/ErrorReporter'
 import { UnfinishedOrderToast } from '@/components/UnfinishedOrderToast'
+import { DraftNotice } from '@/components/DraftNotice'
+import { isPreview } from '@/lib/preview'
 import { getSite } from '@/lib/site'
 import { seoMetadata, siteBase } from '@/lib/seo'
 import { safeCss } from '@/lib/safeCss'
@@ -43,6 +45,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function FrontendLayout({ children }: { children: React.ReactNode }) {
   const site = await getSite()
   const accountSettings = await getAccountSettings()
+  const preview = await isPreview()
   const vars = {
     '--paper': site.theme.paper,
     '--band': site.theme.band,
@@ -54,6 +57,7 @@ export default async function FrontendLayout({ children }: { children: React.Rea
   return (
     <html lang="en" data-scroll-behavior="smooth" className={`${display.variable} ${body.variable}`} style={vars}>
       <body>
+        {preview && <DraftNotice />}
         {site.customCss && <style id="cms-custom-css" dangerouslySetInnerHTML={{ __html: safeCss(site.customCss) }} />}
         <SiteProvider site={site}>
           <CartProvider>

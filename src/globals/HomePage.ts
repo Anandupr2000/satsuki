@@ -1,6 +1,7 @@
 import type { GlobalConfig, Field } from 'payload'
 import { dropCacheHook } from '../lib/cache'
 import { seoFields } from '../fields/seo'
+import { previewField } from '../fields/preview'
 
 const t = (name: string, label: string, def: string, description?: string): Field => ({
   name,
@@ -18,6 +19,7 @@ export const HomePage: GlobalConfig = {
   access: { read: () => true },
   versions: { drafts: true, max: 25 },
   fields: [
+    previewField('preview', [{ label: 'home page', href: '/' }]),
     {
       type: 'tabs',
       tabs: [

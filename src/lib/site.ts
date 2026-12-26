@@ -1,5 +1,6 @@
 import { getPayloadClient } from './payload'
 import { cachedRead } from './cache'
+import { isPreview } from './preview'
 import { snap } from './emergency/snapshot'
 
 export const SITE_DEFAULTS = {
@@ -100,8 +101,9 @@ export type HomeData = typeof HOME_DEFAULTS & { heroImage: any; featuredIds: num
 
 export async function getSite(): Promise<SiteData> {
   let raw: any = {}
+  const draft = await isPreview()
   try {
-    raw = await snap('global:site-settings', () => cachedRead('site-settings', async () => (await (await getPayloadClient()) as any).findGlobal({ slug: 'site-settings', depth: 1 })))
+    raw = await snap('global:site-settings', () => cachedRead('site-settings', async () => (await (await getPayloadClient()) as any).findGlobal({ slug: 'site-settings', depth: 1, draft })))
   } catch {}
   const merged = merge(SITE_DEFAULTS, raw)
   const logo = raw?.logo && typeof raw.logo === 'object' ? raw.logo : null
@@ -112,8 +114,9 @@ export async function getSite(): Promise<SiteData> {
 
 export async function getHome(): Promise<HomeData> {
   let raw: any = {}
+  const draft = await isPreview()
   try {
-    raw = await snap('global:home-page', () => cachedRead('home-page', async () => (await (await getPayloadClient()) as any).findGlobal({ slug: 'home-page', depth: 1 })))
+    raw = await snap('global:home-page', () => cachedRead('home-page', async () => (await (await getPayloadClient()) as any).findGlobal({ slug: 'home-page', depth: 1, draft })))
   } catch {}
   const merged = merge(HOME_DEFAULTS, raw)
   const heroImage = raw?.hero?.image && typeof raw.hero.image === 'object' ? raw.hero.image : null

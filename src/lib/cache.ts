@@ -1,5 +1,6 @@
 import { unstable_cache, revalidateTag } from 'next/cache'
 import { after } from 'next/server.js'
+import { isPreview } from './preview'
 
 /** Tag shared by cached CMS content (site settings, home page, account text, catalogue). Saved in the CMS => dropped here. */
 export const CONTENT_TAG = 'cms-content'
@@ -13,6 +14,7 @@ export const CATALOGUE_SECONDS = 60
  * the cache is unavailable, so it just runs the read. Errors from `load` itself are NOT retried, and are never cached.
  */
 export async function cachedRead<T>(key: string, load: () => Promise<T>, seconds = FALLBACK_SECONDS): Promise<T> {
+  if (await isPreview()) return load() // drafts are never cached
   let cached: () => Promise<T>
   try {
     cached = unstable_cache(load, [key], { tags: [CONTENT_TAG], revalidate: seconds })

@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation'
 import { RichText } from '@payloadcms/richtext-lexical/react'
 import { getPayloadClient } from '@/lib/payload'
+import { isPreview, visible } from '@/lib/preview'
 import { snap } from '@/lib/emergency/snapshot'
 import { getSite } from '@/lib/site'
 import { imageOf } from '@/lib/format'
@@ -16,11 +17,13 @@ export const dynamic = 'force-dynamic'
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ v?: string }> }
 
 async function getProduct(slug: string) {
+  const draft = await isPreview()
   const docs = await snap(`product:${slug.slice(0, 100)}`, () => cachedRead(`product:${slug.slice(0, 100)}`, async () => {
     const payload = await getPayloadClient()
     const res = await payload.find({
       collection: 'products',
-      where: { and: [{ slug: { equals: slug } }, { status: { equals: 'published' } }] },
+      draft,
+      where: { and: [{ slug: { equals: slug } }, visible(draft)] },
       limit: 1,
       depth: 1,
     })

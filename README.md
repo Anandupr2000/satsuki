@@ -6,6 +6,7 @@ Online store for embroidered unstitched salwar suit sets. A Next.js storefront a
 
 **Storefront**
 - Home page, shop, product pages with variants, collections, cart, checkout, order tracking and customer accounts.
+- Back-in-stock requests on sold-out pieces: staff get a draft when stock returns and send it by hand, or let it send itself after a wait.
 - Home page content is edited in the admin: hero, products section, **Collections** (drag the rows to set the order, tick which ones to show) and the email sign-up block.
 - Payments: Stripe (INR) and direct UPI QR with manual confirmation. Razorpay is configuration only. The order shoppers see the methods in is set in the admin by dragging rows.
 

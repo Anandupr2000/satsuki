@@ -3,6 +3,7 @@ import { CollectionTiles } from '@/components/CollectionTiles'
 import { listCollections } from '@/lib/collections'
 import { ProductCard } from '@/components/ProductCard'
 import { getPayloadClient } from '@/lib/payload'
+import { isPreview, visible } from '@/lib/preview'
 import { snap } from '@/lib/emergency/snapshot'
 import { cachedRead, CATALOGUE_SECONDS } from '@/lib/cache'
 import { getSite } from '@/lib/site'
@@ -18,10 +19,12 @@ export async function generateMetadata() {
 
 export default async function Shop() {
   const [site, payload] = await Promise.all([getSite(), getPayloadClient()])
+  const draft = await isPreview()
   const [{ docs }, collections] = await Promise.all([
     snap('shop:products', () => cachedRead('shop:products', () => payload.find({
       collection: 'products',
-      where: { status: { equals: 'published' } },
+      draft,
+      where: visible(draft),
       limit: 100,
       depth: 1,
       sort: 'createdAt',

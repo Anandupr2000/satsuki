@@ -1,6 +1,7 @@
 import { StaffAccessActions as StaffAccessActions_88ad3b3c95b91d61f37b12e41377cbdc } from '../../../components/admin/StaffAccessActions'
 import { ResendInviteButton as ResendInviteButton_f58bea12e7f04596da50ac0fb0bb2120 } from '../../../components/admin/ResendInviteButton'
 import { UserActions as UserActions_2888369657c6f39f9280579f44837a46 } from '../../../components/admin/UserActions'
+import { PagePreview as PagePreview_f32691bf41437ae652501265ab73f625 } from '../../../components/admin/PagePreview'
 import { ColourField as ColourField_71b502d4c50d4d8c5092e0457b2c49b3 } from '../../../components/admin/ColourField'
 import { RscEntryLexicalCell as RscEntryLexicalCell_44fe37237e0ebf4470c9990d8cb7b07e } from '@payloadcms/richtext-lexical/rsc'
 import { RscEntryLexicalField as RscEntryLexicalField_44fe37237e0ebf4470c9990d8cb7b07e } from '@payloadcms/richtext-lexical/rsc'
@@ -50,6 +51,7 @@ export const importMap = {
   "/components/admin/StaffAccessActions#StaffAccessActions": StaffAccessActions_88ad3b3c95b91d61f37b12e41377cbdc,
   "/components/admin/ResendInviteButton#ResendInviteButton": ResendInviteButton_f58bea12e7f04596da50ac0fb0bb2120,
   "/components/admin/UserActions#UserActions": UserActions_2888369657c6f39f9280579f44837a46,
+  "/components/admin/PagePreview#PagePreview": PagePreview_f32691bf41437ae652501265ab73f625,
   "/components/admin/ColourField#ColourField": ColourField_71b502d4c50d4d8c5092e0457b2c49b3,
   "@payloadcms/richtext-lexical/rsc#RscEntryLexicalCell": RscEntryLexicalCell_44fe37237e0ebf4470c9990d8cb7b07e,
   "@payloadcms/richtext-lexical/rsc#RscEntryLexicalField": RscEntryLexicalField_44fe37237e0ebf4470c9990d8cb7b07e,

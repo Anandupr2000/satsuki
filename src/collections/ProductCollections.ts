@@ -3,6 +3,7 @@ import { dropCacheHook } from '../lib/cache'
 import { isStaffUser } from '../lib/access'
 import { can } from '../lib/rbac/engine'
 import { seoFields } from '../fields/seo'
+import { previewField } from '../fields/preview'
 import { mirrorStatus } from '../lib/draftSync'
 
 const slugify = (s: string) => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
@@ -44,6 +45,7 @@ export const ProductCollections: CollectionConfig = {
     ],
   },
   fields: [
+    previewField('preview', [], undefined, { base: '/collections' }),
     { name: 'title', type: 'text', required: true },
     { name: 'slug', type: 'text', unique: true, index: true, admin: { position: 'sidebar', description: 'Used in the address /collections/<slug>. Made from the title if left empty.' } },
     { name: 'status', type: 'select', enumName: 'enum_product_collections_visibility', defaultValue: 'draft', index: true, options: [{ label: 'Draft (hidden)', value: 'draft' }, { label: 'Published', value: 'published' }, { label: 'Archived (hidden)', value: 'archived' }], admin: { position: 'sidebar', description: 'Draft and Published follow the buttons at the top (Save draft / Publish). Choose Archived to retire a collection; to bring it back choose Draft, then Publish.' } },

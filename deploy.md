@@ -149,7 +149,7 @@ Do **not** set `DB_PUSH` (it only affects SQLite). Do **not** set `RBAC_DEV_RELA
 
 ### 4.6 Manual deploy (no blueprint): the scheduler and keeping the site awake
 
-If the web service was created by hand (New → Web Service) instead of from `render.yaml`, nothing creates the scheduler for you. Without it, unpaid orders never expire, failed emails are not retried and error reports are not delivered (see section 0). Set it up yourself. **Current production uses the cron-job.org option below** (job calling `POST https://satsuki-304l.onrender.com/store/cron/expire-orders` every minute with the `Authorization: Bearer` header); if it ever stops, check that job's history and the `CRON_SECRET` on the web service first.
+If the web service was created by hand (New → Web Service) instead of from `render.yaml`, nothing creates the scheduler for you. Without it, unpaid orders never expire, back-in-stock drafts are never created or sent, failed emails are not retried and error reports are not delivered (see section 0). Set it up yourself. **Current production uses the cron-job.org option below** (job calling `POST https://satsuki-304l.onrender.com/store/cron/expire-orders` every minute with the `Authorization: Bearer` header); if it ever stops, check that job's history and the `CRON_SECRET` on the web service first.
 
 1. **Secret.** Generate one (`openssl rand -hex 32`) and add it to the web service as `CRON_SECRET`. Render redeploys.
 2. **Check the endpoint** once the service is back up:
@@ -167,6 +167,8 @@ The storefront also caches some CMS reads in memory (see [docs/seo-and-performan
 
 Why this matters for sleeping: Neon (free plan) suspends the database after about 5 minutes with no queries, and the first query after that is slow. A scheduler that calls the app every minute keeps the database awake as a side effect. An uptime monitor on a 5-minute interval alone sits right on that limit, so some pings land after the database has suspended. If you rely on a monitor only, add a second monitor offset by 2-3 minutes.
 
+The back-in-stock feature adds three migrations, in both folders: `restock_requests`, `restock_form_text` and `restock_email_template` (dated 2026-12-26). They must run before the new version serves traffic. The scheduler endpoint above also does the restock pass, so no extra job is needed.
+
 ### 4.7 Parking the site while it is not in use (current state, 25 December 2026)
 
 The client is not using the site yet, so the **cron-job.org scheduler and the UptimeRobot monitor are both switched off** until the client confirms.
@@ -174,7 +176,7 @@ The client is not using the site yet, so the **cron-job.org scheduler and the Up
 While parked:
 - On Render's free plan the service sleeps after about 15 minutes without visitors, and Neon suspends too. Anyone opening the link (a crawler or a PageSpeed run included) wakes it, with a slow first load.
 - It is **not** offline. To stop it answering at all, or to stop charges on a paid plan, use **Suspend** in the service's Render settings.
-- Nothing runs in the background: unpaid orders do not expire, failed emails are not retried and error reports are not delivered. Do not take orders in this state.
+- Nothing runs in the background: unpaid orders do not expire, back-in-stock drafts are not created or sent, failed emails are not retried and error reports are not delivered. Do not take orders in this state.
 
 To bring it back:
 1. Resume the service, if it was suspended.

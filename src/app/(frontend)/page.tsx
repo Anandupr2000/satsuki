@@ -1,4 +1,5 @@
 import { getPayloadClient } from '@/lib/payload'
+import { isPreview, visible } from '@/lib/preview'
 import { snap } from '@/lib/emergency/snapshot'
 import { cachedRead, CATALOGUE_SECONDS } from '@/lib/cache'
 import { getHome, getSite } from '@/lib/site'
@@ -23,12 +24,14 @@ export async function generateMetadata() {
 export default async function Home() {
   const [home, site] = await Promise.all([getHome(), getSite()])
   const payload = await getPayloadClient()
+  const draft = await isPreview()
 
   let docs: any[]
   if (home.featuredIds.length) {
     const res = await snap('home:featured-products', () => cachedRead('home:featured-products:' + home.featuredIds.join(','), () => payload.find({
       collection: 'products',
-      where: { and: [{ id: { in: home.featuredIds } }, { status: { equals: 'published' } }] },
+      draft,
+      where: { and: [{ id: { in: home.featuredIds } }, visible(draft)] },
       depth: 1,
       limit: 50,
     }), CATALOGUE_SECONDS))
@@ -36,7 +39,8 @@ export default async function Home() {
   } else {
     const res = await snap('home:latest-products', () => cachedRead('home:latest-products:' + home.products.limit, () => payload.find({
       collection: 'products',
-      where: { status: { equals: 'published' } },
+      draft,
+      where: visible(draft),
       limit: home.products.limit,
       depth: 1,
       sort: 'createdAt',

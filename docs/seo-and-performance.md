@@ -31,7 +31,7 @@ Pages stay `force-dynamic`, but the public reads inside them are remembered betw
 - Cached: site settings, home page, account text (safety-net window **300 s**); catalogue reads for home, shop, collections and product pages (**60 s**, `CATALOGUE_SECONDS`).
 - The emergency snapshot fallback (`snap`) wraps the cache, so an outage still serves the last good copy.
 - Not cached: anything per-customer, checkout, orders, accounts.
-- Known lag: a sale lowers stock inside the order transaction, so a page can show the old stock for up to 60 s. Checkout always checks real stock.
+- Stock changes made by checkout bypass Payload hooks, so `lib/inventory.ts` calls `dropContentCacheAfterResponse()`: the cache is dropped after the response, once the transaction has committed. Checkout always checks real stock.
 
 Catalogue queries also run in parallel now (`src/lib/collections.ts`: one count and one products query per collection used to run one after another; the shop and home pages used to await each read in turn).
 

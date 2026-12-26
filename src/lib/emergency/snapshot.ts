@@ -1,4 +1,5 @@
 import { readJson, writeJson } from './store'
+import { isPreview } from '../preview'
 
 /**
  * Read-only storefront fallback. `snap(key, load)` runs the normal database read and remembers the answer on local disk; if the
@@ -20,6 +21,7 @@ export const lastServedFromSnapshot = () => g.__snapServed ?? null
 export const keyOf = (k: string) => 'snap-' + k.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 100)
 
 export async function snap<T>(key: string, load: () => Promise<T>): Promise<T> {
+  if (await isPreview()) return load() // drafts must never reach the public fallback copy
   const name = keyOf(key)
   try {
     const value = await load()

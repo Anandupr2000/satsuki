@@ -3,6 +3,7 @@ import { dropCacheHook } from '../lib/cache'
 
 import { isStaffUser, staffOnly } from '../lib/access'
 import { seoFields } from '../fields/seo'
+import { previewField } from '../fields/preview'
 import { mirrorStatus, reconcileStock } from '../lib/draftSync'
 
 const HEX = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i
@@ -50,6 +51,7 @@ export const Products: CollectionConfig = {
     ],
   },
   fields: [
+    previewField('preview', [], undefined, { base: '/product' }),
     { name: 'title', type: 'text', required: true },
     { name: 'slug', type: 'text', unique: true, index: true, admin: { position: 'sidebar' } },
     { name: 'collections', label: 'Collections', type: 'relationship', relationTo: 'product-collections', hasMany: true, index: true, admin: { position: 'sidebar', description: 'A product can be in several collections.' } },
