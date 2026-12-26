@@ -52,7 +52,7 @@ export default async function FrontendLayout({ children }: { children: React.Rea
   } as CSSProperties
 
   return (
-    <html lang="en" className={`${display.variable} ${body.variable}`} style={vars}>
+    <html lang="en" data-scroll-behavior="smooth" className={`${display.variable} ${body.variable}`} style={vars}>
       <body>
         {site.customCss && <style id="cms-custom-css" dangerouslySetInnerHTML={{ __html: safeCss(site.customCss) }} />}
         <SiteProvider site={site}>
