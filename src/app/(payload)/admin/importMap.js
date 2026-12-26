@@ -29,6 +29,7 @@ import { ItalicFeatureClient as ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0
 import { SharePreview as SharePreview_628fb899a9eed4fb1ccf4f6c511bf8fb } from '../../../components/admin/SharePreview'
 import { ConfirmPaidDialog as ConfirmPaidDialog_36f2b97687f1a72ee499ce7ebaf3229d } from '../../../components/admin/ConfirmPaidDialog'
 import { RestockSendButton as RestockSendButton_36ad6c0791df5f0301cc1927babd9af0 } from '../../../components/admin/RestockSendButton'
+import { RestockSettingsPanel as RestockSettingsPanel_d921f89291a379bc645d5af4aee64301 } from '../../../components/admin/RestockSettingsPanel'
 import { ResendEmailButton as ResendEmailButton_c63871185924d2696608c9dc02a0cd2e } from '../../../components/admin/ResendEmailButton'
 import { NotificationCentre as NotificationCentre_6b0839dcded2e5aa23a9bbf20e0f174e } from '../../../components/admin/NotificationCentre'
 import { ErrorTestButton as ErrorTestButton_0c8029b0969d562968064f4ac84ce2fd } from '../../../components/admin/ErrorTestButton'
@@ -81,6 +82,7 @@ export const importMap = {
   "/components/admin/SharePreview#SharePreview": SharePreview_628fb899a9eed4fb1ccf4f6c511bf8fb,
   "/components/admin/ConfirmPaidDialog#ConfirmPaidDialog": ConfirmPaidDialog_36f2b97687f1a72ee499ce7ebaf3229d,
   "/components/admin/RestockSendButton#RestockSendButton": RestockSendButton_36ad6c0791df5f0301cc1927babd9af0,
+  "/components/admin/RestockSettingsPanel#RestockSettingsPanel": RestockSettingsPanel_d921f89291a379bc645d5af4aee64301,
   "/components/admin/ResendEmailButton#ResendEmailButton": ResendEmailButton_c63871185924d2696608c9dc02a0cd2e,
   "/components/admin/NotificationCentre#NotificationCentre": NotificationCentre_6b0839dcded2e5aa23a9bbf20e0f174e,
   "/components/admin/ErrorTestButton#ErrorTestButton": ErrorTestButton_0c8029b0969d562968064f4ac84ce2fd,

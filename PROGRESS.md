@@ -1910,3 +1910,7 @@ Documented from the code and tests. Sold-out colour on the product page shows `N
 ### 2026-12-26 — Admin previews
 
 Staff-only draft preview in a resizable side panel (`PreviewButtons.tsx`, `lib/preview.ts`, `proxy.ts`, `DraftNotice.tsx`); fixed a Postgres error from filtering products on a missing `archived` status. Then live brand and sharing cards (`BrandPreview.tsx`, `SharePreview.tsx`) replaced the page buttons on the Site settings Brand and SEO tabs, and cards were added to products, collections and the Home page SEO tab. Run: `npx tsc --noEmit` clean; cards seen in headless Chrome on a throwaway SQLite database. Not run: the Site settings SEO tab again after the card component was shared, the account tabs after removing General's previews, production. Docs: `guide.md` sections 7 and 8, `docs/seo-and-performance.md`.
+
+### 2026-12-26 — Back-in-stock settings merged into the emails screen
+
+The two settings now sit above the list on **Back-in-stock emails** (`RestockSettingsPanel.tsx`, saved through the existing `restock-settings` global, so no database change); the global is hidden from the menu and dashboard. Run: `npx tsc --noEmit` clean; restock and RBAC engine tests passed; saved and reloaded in headless Chrome on a throwaway SQLite database. Not run: a non-Super-Admin account in the browser.

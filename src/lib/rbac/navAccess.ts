@@ -14,7 +14,6 @@ export const NAV_PERMISSION: Readonly<Record<string, string>> = {
   subscribers: 'subscribers.manage',
   'restock-requests': 'subscribers.manage',
   'restock-notices': 'subscribers.manage',
-  'restock-settings': 'subscribers.manage',
   customers: 'customers.read',
   'account-setup-tokens': 'customers.setup.resend',
   'email-log': 'email.log.read',

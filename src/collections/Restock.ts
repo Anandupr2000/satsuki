@@ -42,7 +42,7 @@ const sendHandler: PayloadHandler = async (req) => {
 export const RestockNotices: CollectionConfig = {
   slug: 'restock-notices',
   labels: { singular: 'Back-in-stock email', plural: 'Back-in-stock emails' },
-  admin: { group: 'Shoppers', useAsTitle: 'productTitle', defaultColumns: ['productTitle', 'variantName', 'state', 'waiting', 'sendAfter', 'sentAt'], description: 'A draft appears here when a piece that shoppers asked about is back in stock. Check it, then send it.' },
+  admin: { group: 'Shoppers', useAsTitle: 'productTitle', defaultColumns: ['productTitle', 'variantName', 'state', 'waiting', 'sendAfter', 'sentAt'], description: 'A draft appears here when a piece that shoppers asked about is back in stock. Check it, then send it.', components: { beforeListTable: ['/components/admin/RestockSettingsPanel#RestockSettingsPanel'] } },
   access: { read: manage, create: never, update: manage, delete: never },
   endpoints: [{ path: '/:id/send', method: 'post', handler: sendHandler }],
   fields: [
@@ -69,7 +69,8 @@ export const RestockNotices: CollectionConfig = {
 export const RestockSettings: GlobalConfig = {
   slug: 'restock-settings',
   label: 'Back-in-stock settings',
-  admin: { group: 'Shoppers' },
+  // Edited on the Back-in-stock emails screen (RestockSettingsPanel), so it has no menu entry of its own.
+  admin: { group: 'Shoppers', hidden: true },
   access: { read: manage, update: manage },
   fields: [
     { name: 'automatic', label: 'Send back-in-stock emails automatically', type: 'checkbox', defaultValue: false, admin: { description: 'Off: staff press Send on each draft. On: each draft is sent by itself, after staff have been notified and the wait below has passed.' } },

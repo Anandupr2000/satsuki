@@ -42,7 +42,7 @@ The left menu is grouped. You only see what your role allows.
 | **Content** | Home page, Site settings (brand, menu, footer, colours, SEO), Account and order tracking, Email settings, File storage |
 | **Collections** | Products, Collections, Media (your uploaded pictures), Orders, Subscribers |
 | **Orders** | Notifications about orders |
-| **Shoppers** | Customers, Email log, Restock requests, Back-in-stock emails, Back-in-stock settings |
+| **Shoppers** | Customers, Email log, Restock requests, Back-in-stock emails (with their sending settings) |
 | **Payments** | Payment settings, Payment screenshots |
 | **Administration** | Users (your staff), Audit log, Errors, Approval requests |
 
@@ -114,7 +114,7 @@ When you put stock back:
 2. Open the draft and check the subject and message. Keep `{productLink}` in the message; `{item}` becomes the product name. **Save** any change.
 3. Press **Send to … shopper(s)**. Each person gets a separate email, once. If the piece has sold out again, nothing is sent and they stay on the list.
 
-- **Send by itself (optional):** **Shoppers → Back-in-stock settings** → *Send back-in-stock emails automatically*. You are still notified first, and the email leaves after the wait you set (30 minutes to start with). Tick **Do not send this one automatically** on a draft to hold it.
+- **Send by itself (optional):** **Shoppers → Back-in-stock emails**, in **Sending settings** above the list, tick *Send back-in-stock emails automatically* and press **Save settings**. You are still notified first, and the email leaves after the wait you set (30 minutes to start with). Tick **Do not send this one automatically** on a draft to hold it.
 - **Removing someone:** delete their row in **Shoppers → Restock requests**.
 - **Wording:** the starting email text is under **Content → Email settings** (*Back in stock*). The words on the form are under **Content → Site settings → Back-in-stock form**.
 - Drafts and emails need the background scheduler to be running. Ask your developer if no draft appears.
