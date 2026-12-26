@@ -23,5 +23,11 @@ export const isPreview = cache(async (): Promise<boolean> => {
   }
 })
 
-/** Which documents a storefront list includes: published ones, or in a preview everything that is not archived. */
-export const visible = (preview: boolean): any => (preview ? { status: { not_equals: 'archived' } } : { status: { equals: 'published' } })
+/**
+ * Which documents a storefront list includes: published ones, or in a preview every draft too. Collections also leave out
+ * archived ones. Products have no "archived" status, and Postgres rejects a value its enum does not have.
+ */
+export const visible = (preview: boolean, canBeArchived = false): any => {
+  if (!preview) return { status: { equals: 'published' } }
+  return canBeArchived ? { status: { not_equals: 'archived' } } : {}
+}
