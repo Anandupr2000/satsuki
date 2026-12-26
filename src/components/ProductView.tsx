@@ -5,6 +5,7 @@ import { inr } from '@/lib/format'
 import { AddToCart } from './AddToCart'
 import { cartKey } from './CartProvider'
 import { Lightbox } from './LightBox'
+import { ProductGallery } from './ProductGallery'
 import { Swatches } from './Swatches'
 import { useSite } from './SiteProvider'
 import { defaultVariantIndex, type VariantView } from '@/lib/variants'
@@ -22,7 +23,8 @@ export function ProductView({ product, variants, initialId, children }: Props) {
   const { text } = useSite()
   const start = variants.find((v) => v.id === initialId)?.id ?? variants[defaultVariantIndex(variants)]?.id ?? 'base'
   const [selectedId, setSelectedId] = useState(start)
-  const [zoom, setZoom] = useState(false)
+  /** Index of the photo open full screen, or null when closed. */
+  const [zoom, setZoom] = useState<number | null>(null)
 
   const current = variants.find((v) => v.id === selectedId) ?? variants[0]
   const multi = variants.length > 1
@@ -39,13 +41,7 @@ export function ProductView({ product, variants, initialId, children }: Props) {
 
   return (
     <section className="section product-view">
-      <div className="product-view__gallery">
-        {current?.pics.map((p, n) => (
-          <button key={`${current.id}-${n}`} type="button" className="product-view__zoom" aria-label={text.enlargeImage} onClick={() => setZoom(true)}>
-            <img src={p.full} alt={p.alt || product.title} className="product-view__image" />
-          </button>
-        ))}
-      </div>
+      {current && <ProductGallery key={current.id} pics={current.pics} title={product.title} onZoom={setZoom} />}
 
       <div className="product-view__info">
         <h1 className="product-view__title">{product.title}</h1>
@@ -83,7 +79,7 @@ export function ProductView({ product, variants, initialId, children }: Props) {
         {children}
       </div>
 
-      {zoom && current && <Lightbox pics={current.pics} onClose={() => setZoom(false)} />}
+      {zoom !== null && current && <Lightbox pics={current.pics} start={zoom} onClose={() => setZoom(null)} />}
     </section>
   )
 }

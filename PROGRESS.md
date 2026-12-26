@@ -1897,3 +1897,7 @@ The fixes were pushed and deployed; checked on https://satsuki-304l.onrender.com
 ### 2026-12-26 — Preloading restored (owner request)
 
 Owner: turning prefetch off everywhere hurt the first tap; only cart and account should be excluded, and preloaded pages must not show old stock or price. Done: `StoreLink` (full preload after page load), `prefetch={false}` on cart/account links, `RefreshOnNavigate` (re-reads catalogue pages after a client-side open). Run: `npx tsc --noEmit` clean; `npx next build` succeeded; local `next start` watched in headless Chromium: preloads began after the load event, none for `/cart` or `/account`, product visible 44 ms after tap with 2 s latency, then one refresh request. Not run: phone devices, production, PageSpeed (site is parked).
+
+### 2026-12-26 — Product photo carousel and zoom fix
+
+The product page stacked every photo vertically and the full-screen viewer always opened at the first one. Added `src/components/ProductGallery.tsx` (CSS scroll-snap carousel, arrows, small thumbnails, resets per colour, only the first photo eager; no new library), `Lightbox` takes `start`, desktop size capped to the window height. Run: `npx tsc --noEmit` clean; headless Chromium on a temporary page with four photos (removed afterwards) at 1280x900 and 390x844: next, previous with wrap-around, thumbnail jump, zoom opens the tapped photo, no page overflow. Not run: a real swipe on a phone, changing colour on a real product with several photos (local products have one photo each), `next build`, production.

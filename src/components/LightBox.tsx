@@ -4,10 +4,10 @@ import { useSite } from './SiteProvider'
 import type { Pic } from '@/lib/variants'
 
 /** Full-size photo viewer built on the native <dialog>: Escape closes it and focus stays inside. */
-export function Lightbox({ pics, onClose }: { pics: Pic[]; onClose: () => void }) {
+export function Lightbox({ pics, start = 0, onClose }: { pics: Pic[]; start?: number; onClose: () => void }) {
   const { text } = useSite()
   const ref = useRef<HTMLDialogElement>(null)
-  const [i, setI] = useState(0)
+  const [i, setI] = useState(start)
   const many = pics.length > 1
   const go = (d: number) => setI((n) => (n + d + pics.length) % pics.length)
 

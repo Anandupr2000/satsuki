@@ -90,7 +90,7 @@ If you set an order that was never paid to **Paid** (or a later step), the syste
 
 Fill in:
 - **Title** and **price**.
-- **Photos**: add at least one. The first photo is the card picture shoppers see in lists. Use large, sharp photos.
+- **Photos**: add at least one. The first photo is the card picture shoppers see in lists. Use large, sharp photos. With more than one, the product page shows them as a carousel (swipe or arrows) with small thumbnails underneath, in the order you added them.
 - **Stock**: how many you have. At zero the product shows as sold out.
 - **Colour variants** (optional): add one row per colour, each with its own photos and stock. Shoppers see a round swatch for each colour.
 - **Description** and **Details** (fabric, dupatta, bottom, care, and so on).
