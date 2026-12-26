@@ -1,11 +1,17 @@
 // T37: builds customer order-status emails at SEND time (nothing private is stored in the outbox).
 // Returns null when the email no longer applies, which cancels it instead of sending something wrong.
 import { buildTemplated, getTemplates } from '../email'
+import { restockMail } from '../restock'
 import { customerEmailAllowed, shippingDetails, type CustomerEvent, CUSTOMER_EVENTS } from '../orderEvents'
 import { accountOrderUrl, hasActiveAccount, trackUrl } from '../orderLinks'
 import type { MailContent, Row } from './core'
 
 const same = (a: unknown, b: unknown) => String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase()
+
+export async function renderRestock(payload: any, row: Row): Promise<MailContent | null> {
+  const mail = await restockMail(payload, row.ref, row.to)
+  return mail && buildTemplated({ ...mail, kind: 'back-in-stock' })
+}
 
 export async function renderOrderStatus(payload: any, row: Row): Promise<MailContent | null> {
   const event = row.ref?.event as CustomerEvent

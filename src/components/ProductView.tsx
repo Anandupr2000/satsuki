@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { inr } from '@/lib/format'
 
 import { AddToCart } from './AddToCart'
+import { NotifyMe } from './NotifyMe'
 import { cartKey } from './CartProvider'
 import { Lightbox } from './LightBox'
 import { ProductGallery } from './ProductGallery'
@@ -75,6 +76,8 @@ export function ProductView({ product, variants, initialId, children }: Props) {
             }}
           />
         )}
+
+        {current && stock <= 0 && <NotifyMe key={current.id} productId={product.id} variantId={current.id} />}
 
         {children}
       </div>

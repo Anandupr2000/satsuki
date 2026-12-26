@@ -74,6 +74,8 @@ export interface Config {
     'product-collections': ProductCollection;
     orders: Order;
     subscribers: Subscriber;
+    'restock-requests': RestockRequest;
+    'restock-notices': RestockNotice;
     customers: Customer;
     'email-log': EmailLog;
     'email-outbox': EmailOutbox;
@@ -104,6 +106,8 @@ export interface Config {
     'product-collections': ProductCollectionsSelect<false> | ProductCollectionsSelect<true>;
     orders: OrdersSelect<false> | OrdersSelect<true>;
     subscribers: SubscribersSelect<false> | SubscribersSelect<true>;
+    'restock-requests': RestockRequestsSelect<false> | RestockRequestsSelect<true>;
+    'restock-notices': RestockNoticesSelect<false> | RestockNoticesSelect<true>;
     customers: CustomersSelect<false> | CustomersSelect<true>;
     'email-log': EmailLogSelect<false> | EmailLogSelect<true>;
     'email-outbox': EmailOutboxSelect<false> | EmailOutboxSelect<true>;
@@ -138,6 +142,7 @@ export interface Config {
     'payment-settings': PaymentSetting;
     'storage-settings': StorageSetting;
     'observability-settings': ObservabilitySetting;
+    'restock-settings': RestockSetting;
   };
   globalsSelect: {
     'site-settings': SiteSettingsSelect<false> | SiteSettingsSelect<true>;
@@ -147,6 +152,7 @@ export interface Config {
     'payment-settings': PaymentSettingsSelect<false> | PaymentSettingsSelect<true>;
     'storage-settings': StorageSettingsSelect<false> | StorageSettingsSelect<true>;
     'observability-settings': ObservabilitySettingsSelect<false> | ObservabilitySettingsSelect<true>;
+    'restock-settings': RestockSettingsSelect<false> | RestockSettingsSelect<true>;
   };
   locale: null;
   widgets: {
@@ -737,6 +743,55 @@ export interface Subscriber {
   createdAt: string;
 }
 /**
+ * Shoppers waiting for a sold-out piece. Delete a row if someone asks to be removed.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "restock-requests".
+ */
+export interface RestockRequest {
+  id: number;
+  email: string;
+  product: number | Product;
+  variantId: string;
+  variantName?: string | null;
+  key: string;
+  /**
+   * "queued" means the email was handed to the email outbox.
+   */
+  state: 'waiting' | 'queued';
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * A draft appears here when a piece that shoppers asked about is back in stock. Check it, then send it.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "restock-notices".
+ */
+export interface RestockNotice {
+  id: number;
+  productTitle?: string | null;
+  variantName?: string | null;
+  waiting?: number | null;
+  subject: string;
+  /**
+   * {productLink} becomes the link to the product and must stay in the message. {item} is the product name.
+   */
+  message: string;
+  hold?: boolean | null;
+  state: 'draft' | 'sent';
+  sendAfter?: string | null;
+  notifiedAt?: string | null;
+  sentAt?: string | null;
+  sentBy?: string | null;
+  sentCount?: number | null;
+  product: number | Product;
+  variantId: string;
+  openKey: string;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "email-log".
  */
@@ -821,7 +876,8 @@ export interface StaffNotification {
     | 'order_needs_review'
     | 'email_delivery_failed'
     | 'approval_requested'
-    | 'system_error';
+    | 'system_error'
+    | 'restock';
   /**
    * Stops the same event creating a second notification.
    */
@@ -1008,6 +1064,8 @@ export interface AuthThrottle {
     | 'cust-forgot-ip'
     | 'cust-register-ip'
     | 'cust-setup-ip'
+    | 'cust-restock-ip'
+    | 'cust-restock-email'
     | 'client-error-ip';
   count: number;
   windowStart?: string | null;
@@ -1270,6 +1328,14 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'subscribers';
         value: number | Subscriber;
+      } | null)
+    | ({
+        relationTo: 'restock-requests';
+        value: number | RestockRequest;
+      } | null)
+    | ({
+        relationTo: 'restock-notices';
+        value: number | RestockNotice;
       } | null)
     | ({
         relationTo: 'customers';
@@ -1639,6 +1705,43 @@ export interface OrdersSelect<T extends boolean = true> {
  */
 export interface SubscribersSelect<T extends boolean = true> {
   email?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "restock-requests_select".
+ */
+export interface RestockRequestsSelect<T extends boolean = true> {
+  email?: T;
+  product?: T;
+  variantId?: T;
+  variantName?: T;
+  key?: T;
+  state?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "restock-notices_select".
+ */
+export interface RestockNoticesSelect<T extends boolean = true> {
+  productTitle?: T;
+  variantName?: T;
+  waiting?: T;
+  subject?: T;
+  message?: T;
+  hold?: T;
+  state?: T;
+  sendAfter?: T;
+  notifiedAt?: T;
+  sentAt?: T;
+  sentBy?: T;
+  sentCount?: T;
+  product?: T;
+  variantId?: T;
+  openKey?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -2192,6 +2295,14 @@ export interface SiteSetting {
     closeImage?: string | null;
     previousImage?: string | null;
     nextImage?: string | null;
+    notifyLabel?: string | null;
+    notifyPlaceholder?: string | null;
+    notifyButton?: string | null;
+    notifySaving?: string | null;
+    notifySuccess?: string | null;
+    notifyInvalid?: string | null;
+    notifyReload?: string | null;
+    notifyError?: string | null;
     cartTitle?: string | null;
     cartEmpty?: string | null;
     cartEmptyButton?: string | null;
@@ -2352,6 +2463,16 @@ export interface EmailSetting {
     };
     verifyEmail?: {
       subject?: string | null;
+      body?: string | null;
+    };
+    /**
+     * New drafts start from this text. Drafts that already exist keep their own. Leave a field empty to use the built-in text.
+     */
+    backInStock?: {
+      subject?: string | null;
+      /**
+       * {item} is the product name. {productLink} is the link to it and must stay in the text.
+       */
       body?: string | null;
     };
   };
@@ -2857,6 +2978,20 @@ export interface ObservabilitySetting {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "restock-settings".
+ */
+export interface RestockSetting {
+  id: number;
+  /**
+   * Off: staff press Send on each draft. On: each draft is sent by itself, after staff have been notified and the wait below has passed.
+   */
+  automatic?: boolean | null;
+  delayMinutes: number;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "site-settings_select".
  */
 export interface SiteSettingsSelect<T extends boolean = true> {
@@ -2949,6 +3084,14 @@ export interface SiteSettingsSelect<T extends boolean = true> {
         closeImage?: T;
         previousImage?: T;
         nextImage?: T;
+        notifyLabel?: T;
+        notifyPlaceholder?: T;
+        notifyButton?: T;
+        notifySaving?: T;
+        notifySuccess?: T;
+        notifyInvalid?: T;
+        notifyReload?: T;
+        notifyError?: T;
         cartTitle?: T;
         cartEmpty?: T;
         cartEmptyButton?: T;
@@ -3052,6 +3195,12 @@ export interface EmailSettingsSelect<T extends boolean = true> {
               body?: T;
             };
         verifyEmail?:
+          | T
+          | {
+              subject?: T;
+              body?: T;
+            };
+        backInStock?:
           | T
           | {
               subject?: T;
@@ -3415,6 +3564,17 @@ export interface ObservabilitySettingsSelect<T extends boolean = true> {
   failuresSinceOk?: T;
   firstFailureAt?: T;
   lastAlertAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "restock-settings_select".
+ */
+export interface RestockSettingsSelect<T extends boolean = true> {
+  automatic?: T;
+  delayMinutes?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

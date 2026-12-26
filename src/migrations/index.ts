@@ -18,6 +18,9 @@ import * as migration_20261220_224122_drafts_versions from './20261220_224122_dr
 import * as migration_20261220_231500_backfill_versions from './20261220_231500_backfill_versions';
 import * as migration_20261220_233515_site_icon from './20261220_233515_site_icon';
 import * as migration_20261221_074156_twitter_handle from './20261221_074156_twitter_handle';
+import * as migration_20261226_160321_restock_requests from './20261226_160321_restock_requests';
+import * as migration_20261226_161604_restock_form_text from './20261226_161604_restock_form_text';
+import * as migration_20261226_162356_restock_email_template from './20261226_162356_restock_email_template';
 
 export const migrations = [
   {
@@ -118,6 +121,21 @@ export const migrations = [
   {
     up: migration_20261221_074156_twitter_handle.up,
     down: migration_20261221_074156_twitter_handle.down,
-    name: '20261221_074156_twitter_handle'
+    name: '20261221_074156_twitter_handle',
+  },
+  {
+    up: migration_20261226_160321_restock_requests.up,
+    down: migration_20261226_160321_restock_requests.down,
+    name: '20261226_160321_restock_requests',
+  },
+  {
+    up: migration_20261226_161604_restock_form_text.up,
+    down: migration_20261226_161604_restock_form_text.down,
+    name: '20261226_161604_restock_form_text',
+  },
+  {
+    up: migration_20261226_162356_restock_email_template.up,
+    down: migration_20261226_162356_restock_email_template.down,
+    name: '20261226_162356_restock_email_template'
   },
 ];

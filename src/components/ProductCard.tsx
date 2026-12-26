@@ -43,6 +43,7 @@ export function ProductCard({ href, title, tagline, price, compareAtPrice, varia
         <StoreLink href={target} tabIndex={-1} aria-hidden="true" className="product-card__link">
           {pic?.card && <img src={pic.card} {...(pic.thumb && pic.thumb !== pic.card ? { srcSet: `${pic.thumb} 400w, ${pic.card} 800w`, sizes: '(min-width: 1024px) 25vw, 50vw' } : {})} alt={pic.alt || title} className="product-card__img" />}
         </StoreLink>
+        {soldOut && <span className="product-card__badge">{text.soldOut}</span>}
         {
         !!showEnlargeIcon && pic?.full && (
           <button type="button" className="product-card__enlarge" aria-label={text.enlargeImage} onClick={() => setZoom(true)}>
@@ -62,8 +63,8 @@ export function ProductCard({ href, title, tagline, price, compareAtPrice, varia
       {tagline && <p className="product-card__tagline">{tagline}</p>}
       <div className="product-card__foot">
         <span className="product-card__price">
-          {soldOut ? text.soldOut : inr(price)}
-          {!soldOut && compareAtPrice ? <s className="product-card__compare">{inr(compareAtPrice)}</s> : null}
+          {inr(price)}
+          {compareAtPrice ? <s className="product-card__compare">{inr(compareAtPrice)}</s> : null}
         </span>
         <StoreLink className="product-card__go" href={target} aria-label={`View ${title}`}>
           <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">

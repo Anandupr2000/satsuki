@@ -519,6 +519,16 @@
     @apply flex items-center justify-between gap-2;
   }
 
+  .product-card__badge {
+    @apply pointer-events-none absolute left-2 top-2 z-[2] rounded-full bg-ink px-[.65rem] py-[.3rem] text-[.7rem] leading-none font-medium uppercase tracking-wide text-paper;
+  }
+
+  .notify-me { @apply mt-3 max-w-md; }
+  .notify-me__label { @apply mb-1 block text-[.9rem] font-medium; }
+  .notify-me__row { @apply flex flex-wrap gap-2; }
+  .notify-me__input { @apply min-w-0 flex-1 rounded-sm border border-muted bg-[rgba(255,255,255,.8)] px-3 py-2 text-ink; }
+  .notify-me__status { @apply mt-1 text-[.85rem] text-muted; }
+
   .product-card__price {
     @apply block font-medium;
   }

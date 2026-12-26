@@ -26,6 +26,14 @@ export const Products: CollectionConfig = {
   hooks: {
     afterChange: [dropCacheHook],
     afterDelete: [dropCacheHook],
+    // Restock requests and drafts cannot exist without their product, so they go with it.
+    beforeDelete: [
+      async ({ id, req }) => {
+        for (const collection of ['restock-requests', 'restock-notices'] as const) {
+          await req.payload.delete({ collection, where: { product: { equals: id } }, req })
+        }
+      },
+    ],
     beforeChange: [
       mirrorStatus(),
       async ({ data, originalDoc, operation, req }) => {

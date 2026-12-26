@@ -149,6 +149,16 @@ export const SiteSettings: GlobalConfig = {
               t('previousImage', 'Previous photo label', 'Previous photo'),
               t('nextImage', 'Next photo label', 'Next photo'),
             ] },
+            { type: 'collapsible', label: 'Back-in-stock form (sold-out pieces)', fields: [
+              t('notifyLabel', 'Heading above the email box', 'Email me when it is back'),
+              t('notifyPlaceholder', 'Email box placeholder', 'Your email'),
+              t('notifyButton', 'Button', 'Notify me'),
+              t('notifySaving', 'Button while sending', 'Saving…'),
+              t('notifySuccess', 'Success message', 'Thank you. We will email you once if it comes back.'),
+              t('notifyInvalid', 'Invalid email message', 'Please enter a valid email address.'),
+              t('notifyReload', 'Outdated page message', 'Please reload the page and try again.'),
+              t('notifyError', 'Error message', 'Something went wrong. Please try again.'),
+            ] },
             { type: 'collapsible', label: 'Bag', fields: [
               t('cartTitle', 'Page title', 'Your bag'),
               t('cartEmpty', 'Empty bag message', 'Your bag is empty.'),

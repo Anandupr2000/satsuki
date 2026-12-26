@@ -1,4 +1,5 @@
 import { unstable_cache, revalidateTag } from 'next/cache'
+import { after } from 'next/server.js'
 
 /** Tag shared by cached CMS content (site settings, home page, account text, catalogue). Saved in the CMS => dropped here. */
 export const CONTENT_TAG = 'cms-content'
@@ -29,5 +30,12 @@ export async function cachedRead<T>(key: string, load: () => Promise<T>, seconds
 /** Payload hook helper: call after a CMS change so the next page view reads fresh content. Safe outside a Next request. */
 export function dropContentCache() {
   try { revalidateTag(CONTENT_TAG, { expire: 0 }) } catch { /* not in a Next request (seed, scripts): nothing cached to drop */ }
+}
+/**
+ * For writes that bypass Payload hooks, such as stock changes during checkout. Runs after the response is sent, so the
+ * transaction has committed and the old stock cannot be cached again.
+ */
+export function dropContentCacheAfterResponse() {
+  try { after(dropContentCache) } catch { dropContentCache() } // outside a request (scripts, tests)
 }
 export const dropCacheHook = async ({ doc }: { doc?: any }) => { dropContentCache(); return doc }

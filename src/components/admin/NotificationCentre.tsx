@@ -5,7 +5,7 @@ import React, { useCallback, useEffect, useState } from 'react'
 
 type Item = { id: number | string; type: string; label: string; title: string; message: string; orderId: number | null; orderNumber: string | null; createdAt: string; lastEventAt: string; count: number; read: boolean }
 type Page = { docs: Item[]; page: number; totalPages: number; totalDocs: number; emailHealth?: { stalled: boolean; overdue: number }; summary?: { type: string; label: string; unread: number }[] }
-const TYPES = [['', 'All types'], ['upi_reference_submitted', 'UPI reference submitted'], ['upi_proof_uploaded', 'UPI proof uploaded'], ['order_needs_review', 'Order needs review'], ['email_delivery_failed', 'Email not delivered']]
+const TYPES = [['', 'All types'], ['upi_reference_submitted', 'UPI reference submitted'], ['upi_proof_uploaded', 'UPI proof uploaded'], ['order_needs_review', 'Order needs review'], ['email_delivery_failed', 'Email not delivered'], ['restock', 'Back-in-stock email']]
 const API = '/api/staff-notifications'
 
 export function NotificationCentre() {
@@ -68,6 +68,7 @@ export function NotificationCentre() {
             <div style={{ display: 'flex', gap: 8 }}>
               {n.orderId ? <a href={`/admin/collections/orders/${n.orderId}`}>Open order</a> : null}
               {n.type === 'approval_requested' ? <a href="/admin/approvals">Open My Approvals</a> : null}
+              {n.type === 'restock' ? <a href="/admin/collections/restock-notices?where[state][equals]=draft">Open drafts</a> : null}
               {n.type === 'system_error' ? <a href="/admin/collections/error-events">Open Errors</a> : null}
               <button type="button" disabled={busy} onClick={() => act(`/${n.id}/${n.read ? 'unread' : 'read'}`)}>{n.read ? 'Mark unread' : 'Mark read'}</button>
             </div>

@@ -1,6 +1,7 @@
 import type { Payload, PayloadRequest } from 'payload'
 import { sql } from '@payloadcms/db-postgres'
 import type { Product } from '../payload-types'
+import { dropContentCacheAfterResponse } from './cache'
 
 type Line = { id: number; variantId: string; quantity: number }
 type Item = { product: number; title: string; variant: string; variantId: string; quantity: number; price: number }
@@ -100,6 +101,7 @@ async function change(payload: Payload, req: RequestContext, lines: Line[], acti
     await (payload.db as any).updateOne({ collection: 'products', req, id: p.id,
       data: p.variants?.length ? { variants: p.variants } : { stock: p.stock } })
   }
+  dropContentCacheAfterResponse()
   return result
 }
 

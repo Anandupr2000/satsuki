@@ -13,7 +13,7 @@ import { hashSetupToken } from '../orderToken'
 export const ACCOUNT_COOLDOWN_MIN = (count: number) => (count > 0 && count % 5 === 0 ? (count >= 15 ? 60 : count >= 10 ? 15 : 5) : 0)
 export const IP_WINDOW_MS = 15 * 60_000
 export const IP_MAX_ATTEMPTS = 30
-export type CustomerLimitKind = 'cust-forgot-email' | 'cust-forgot-ip' | 'cust-register-ip' | 'cust-setup-ip'
+export type CustomerLimitKind = 'cust-forgot-email' | 'cust-forgot-ip' | 'cust-register-ip' | 'cust-setup-ip' | 'cust-restock-ip' | 'cust-restock-email'
 const col = 'auth-throttle' as any
 const key = (kind: string, value: string) => hashSetupToken('throttle:' + kind, value.trim().toLowerCase())
 

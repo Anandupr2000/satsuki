@@ -6,7 +6,7 @@
 import { can } from '../rbac/engine'
 import { staffIdentity } from '../rbac/identity'
 
-export type NotificationType = 'upi_reference_submitted' | 'upi_proof_uploaded' | 'order_needs_review' | 'email_delivery_failed' | 'approval_requested' | 'system_error'
+export type NotificationType = 'upi_reference_submitted' | 'upi_proof_uploaded' | 'order_needs_review' | 'email_delivery_failed' | 'approval_requested' | 'system_error' | 'restock'
 // Flood control (approved): each type is either INDIVIDUAL (one row per event; each needs its own action) or GROUPED
 // (events of the same group inside `windowMs` raise the count of one open row instead of adding rows).
 // UPI items stay individual, so their short-window need is met by the summary line (`summaryAbove`) instead of merging.
@@ -23,6 +23,8 @@ export const TYPES: Record<NotificationType, { label: string; permission: string
   approval_requested: { label: 'Approval needed', permission: 'staff.manage', grouped: false },
   // OBS-01: a critical error or a stuck error-report delivery. Super Admins only; carries a category tag, never details.
   system_error: { label: 'System error', permission: 'staff.manage', grouped: true },
+  // Back-in-stock drafts. Merged, so a big restock shows as one line with a count.
+  restock: { label: 'Back-in-stock email', permission: 'subscribers.manage', grouped: true },
 }
 /** Why a customer email gave up. One provider problem should be one notification, not one per order. */
 export type EmailCause = 'setup' | 'provider' | 'unclear' | 'recipient'
@@ -38,6 +40,8 @@ const TEXT: Record<string, { one: [string, string]; many: (n: number) => [string
   upi_proof_uploaded: { one: ['UPI payment proof uploaded', 'A shopper uploaded payment proof. Review it on the order. A screenshot alone does not confirm payment.'], many: (n) => [`${n} payment proofs uploaded`, 'Review each on its order. A screenshot alone does not confirm payment.'] },
   order_needs_review: { one: ['Order needs review', 'An order is flagged for staff review. Open it to see why.'], many: (n) => [`${n} orders need review`, 'Orders are flagged for staff review. Filter the order list by "needs review".'] },
   system_error: { one: ['A critical error was recorded', 'Open Errors in the admin for details. This notice never shows the error text.'], many: (n) => [`${n} critical error notices`, 'Open Errors in the admin for details.'] },
+  restock: { one: ['Back-in-stock email ready', 'A piece shoppers asked about is back. Check the draft and send it.'], many: (n) => [`${n} back-in-stock emails ready`, 'Check the drafts and send them.'] },
+  'restock:auto': { one: ['A back-in-stock email will send soon', 'It sends by itself after the waiting time. To change or stop it, open the draft before then.'], many: (n) => [`${n} back-in-stock emails will send soon`, 'They send by themselves after the waiting time. To change or stop one, open its draft before then.'] },
   approval_requested: { one: ['Approval needed', 'A staff member asked to change their sign-in email address. Another Super Administrator must review it in My Approvals.'], many: (n) => [`${n} approvals need review`, 'Staff requests are waiting in My Approvals.'] },
   'email_delivery_failed:recipient': { one: ['An email could not be delivered', 'The mail provider rejected a customer email (for example a wrong address). Check the email outbox.'], many: (n) => [`${n} emails could not be delivered`, 'The mail provider rejected these emails. Check the email outbox.'] },
   'email_delivery_failed:setup': { one: ['Emails are not going out', 'Email is not set up or the provider rejected the settings. Fix Email settings: held emails send by themselves within about 15 minutes (they wait up to 7 days).'], many: (n) => [`Emails are not going out (${n} affected)`, 'Email is not set up or the provider rejected the settings. Fix Email settings: held emails send by themselves within about 15 minutes (they wait up to 7 days).'] },
@@ -74,7 +78,7 @@ export class NotifyError extends Error { constructor(public status: number, publ
 
 /** Stable, safe description for the UI. */
 export function describe(n: Pick<Notification, 'type' | 'meta'> & { count?: number }) {
-  const key = n.type === 'email_delivery_failed' ? `email_delivery_failed:${n.meta?.cause ?? 'provider'}` : n.type
+  const key = n.type === 'email_delivery_failed' ? `email_delivery_failed:${n.meta?.cause ?? 'provider'}` : n.meta?.cause ? `${n.type}:${n.meta.cause}` : n.type
   const t = TEXT[key] ?? TEXT[n.type] ?? TEXT['email_delivery_failed:provider']
   const [title, message] = (n.count ?? 1) > 1 ? t.many(n.count!) : t.one
   return { title, message, label: TYPES[n.type].label }

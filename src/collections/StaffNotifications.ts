@@ -22,7 +22,7 @@ export const StaffNotifications: CollectionConfig = {
     { path: '/:id/unread', method: 'post', handler: readHandler(false) },
   ],
   fields: [
-    { name: 'type', type: 'select', required: true, index: true, options: ['upi_reference_submitted', 'upi_proof_uploaded', 'order_needs_review', 'email_delivery_failed', 'approval_requested', 'system_error'], admin: { readOnly: true } },
+    { name: 'type', type: 'select', required: true, index: true, options: ['upi_reference_submitted', 'upi_proof_uploaded', 'order_needs_review', 'email_delivery_failed', 'approval_requested', 'system_error', 'restock'], admin: { readOnly: true } },
     { name: 'dedupeKey', type: 'text', required: true, unique: true, index: true, admin: { readOnly: true, description: 'Stops the same event creating a second notification.' } },
     { name: 'orderId', type: 'number', admin: { readOnly: true } },
     { name: 'orderNumber', type: 'text', admin: { readOnly: true } },

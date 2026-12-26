@@ -17,6 +17,11 @@ export const EMAIL_DEFAULTS = {
     subject: 'Confirm your email for {brand}',
     body: 'Hi {name},\n\nPlease confirm your email address so we can keep your orders together:\n{verifyLink}\n\nThe link is valid for 3 days.\n\n{brand}',
   },
+  // Starting text of each new back-in-stock draft. {item} is the product (and colour); {productLink} must stay in the body.
+  backInStock: {
+    subject: 'Back in stock: {item}',
+    body: 'Hi there,\n\nGood news: {item} is back in stock.\n\n{productLink}\n\nStock is limited, so it may sell out again.\n\nYou are receiving this once because you asked us to tell you when it returned.',
+  },
   // T37. Customer order-status emails. Only sent for real, committed transitions of orders that are genuinely paid
   // (for UPI: after staff confirmed the payment). No delivery dates, couriers or tracking details are ever invented:
   // {shippingDetails} lists only what staff typed on the order, and is left out when empty.

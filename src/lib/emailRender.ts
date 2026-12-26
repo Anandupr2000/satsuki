@@ -1,10 +1,11 @@
 import { isHttpUrl, renderEmailCard } from './emailLayout'
 
 // Which link is the main button, in priority order.
-const CTA_ORDER = ['setupLink', 'resetLink', 'verifyLink', 'orderLink', 'accountOrderLink', 'trackingLink', 'createAccountLink']
+const CTA_ORDER = ['setupLink', 'resetLink', 'verifyLink', 'orderLink', 'accountOrderLink', 'trackingLink', 'createAccountLink', 'productLink']
 
 type Meta = { badge: string; title: string; cta: string; icons?: [string, string, string]; validity?: string }
 const META: Record<string, Meta> = {
+  'back-in-stock': { badge: 'Back in Stock', title: 'It is back', cta: 'View the piece', icons: ['✦', '↗', '✔'] },
   'order-received': { badge: 'Order Confirmed', title: 'Thank you for your order', cta: 'Track your order', icons: ['🛍', '↗', '✔'] },
   'setup-resend': { badge: 'Account Setup', title: 'Finish setting up your account', cta: 'Choose your password', icons: ['✦', '🔑', '✔'], validity: '24h · Single use' },
   'password-reset': { badge: 'Password Reset', title: 'Reset your password', cta: 'Choose a new password', icons: ['🔑', '↗', '✔'], validity: '1h · Single use' },

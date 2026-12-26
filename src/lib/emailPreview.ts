@@ -11,6 +11,8 @@ const SAMPLE = {
   resetLink: 'https://example.com/account/reset-password?token=sample-reset-token',
   verifyLink: 'https://example.com/account/verify?e=asha%40example.com&x=sample',
   orderLink: 'https://example.com/account/orders/SK-1042',
+  item: 'Dusty Rose (Mint Green)',
+  productLink: 'https://example.com/product/dusty-rose',
   shippingDetails: 'Courier: Sample Express\nTracking number: SE123456789\n\n',
 }
 
@@ -18,16 +20,18 @@ export const PREVIEW_LABELS: Record<string, string> = {
   'order-guest': 'Order received (guest)', 'order-setup': 'Order received (account setup)', 'order-account': 'Order received (account)',
   'password-reset': 'Password reset', 'verify-email': 'Email confirmation',
   'order-shipped': 'Order dispatched', 'order-delivered': 'Order delivered', 'order-cancelled': 'Order cancelled', 'order-refunded': 'Order refunded',
+  'back-in-stock': 'Back in stock',
   'staff-invite': 'Staff invitation', 'staff-reset': 'Staff password reset', 'staff-alert': 'Staff security alert',
 }
 
 export async function previewEmail(payload: any, key: string): Promise<{ subject: string; text: string; html: string } | null> {
   const t: any = await getTemplates(payload)
-  const go = (tpl: { subject: string; body: string }, kind: string) => buildTemplated({ subject: tpl.subject, body: tpl.body, kind, vars: SAMPLE })
+  const go = (tpl: { subject: string; body: string }, kind: string, vars: Record<string, string> = SAMPLE) => buildTemplated({ subject: tpl.subject, body: tpl.body, kind, vars })
   switch (key) {
     case 'order-guest': return go({ subject: t.orderReceived.subject, body: t.orderReceived.bodyGuest }, 'order-received')
     case 'order-setup': return go({ subject: t.orderReceived.subject, body: t.orderReceived.bodySetup }, 'setup-resend')
     case 'order-account': return go({ subject: t.orderReceived.subject, body: t.orderReceived.bodyAccount }, 'order-received')
+    case 'back-in-stock': return go(t.backInStock, 'back-in-stock', { item: SAMPLE.item, productLink: SAMPLE.productLink })
     case 'password-reset': return go(t.passwordReset, 'password-reset')
     case 'verify-email': return go(t.verifyEmail, 'verify-email')
     case 'order-shipped': case 'order-delivered': case 'order-cancelled': case 'order-refunded':

@@ -4,6 +4,7 @@ import { expireStaleOrders } from '@/lib/orderFlow'
 import { stripeForOrder } from '@/lib/payments/server'
 import { purgeSetupTokens } from '@/lib/setupTokens'
 import { runOutbox } from '@/lib/delivery'
+import { runRestock } from '@/lib/restock'
 import { retryPendingReceipts } from '@/lib/order'
 import { flushErrorBacklog } from '@/lib/obs/store'
 import { pruneEmergencyFiles } from '@/lib/emergency/prune'
@@ -42,6 +43,8 @@ async function handlePOST(request: Request) {
   if (result.failed) captureError({ category: 'order', severity: 'error', module: 'cron', operation: 'expire-orders', message: `${result.failed} orders could not be expired`, context: { job: 'expire-orders' } })
   // Housekeeping for account setup codes that ended over a week ago (hashes only). Never affects the order result.
   await step('setup-token-retention', purgeSetupTokens(payload), undefined)
+  // Back-in-stock drafts and, when switched on, automatic sending. Before the outbox so queued mail leaves in this run.
+  const restock = await step('restock', runRestock(payload), { error: true })
   // T36: the email retry runner. Same secret, same schedule; call this endpoint every 1-2 minutes. Failures here never change the order result.
   const outbox = await step('outbox', runOutbox(payload), { error: true })
   // R1B safety net: paid orders whose receipt / setup email was never confirmed sent (failed, interrupted, or not yet started).
@@ -55,7 +58,7 @@ async function handlePOST(request: Request) {
   const errorReports = await step('error-report-delivery', runSheetsDelivery(payload), { error: true })
   const errorsPurged = await step('error-retention', purgeOldErrors(payload), -1)
   const approvalsExpired = await step('approvals-expiry', expireOverdueApprovals(payload), -1)
-  return Response.json({ ...result, db: { ok: db.ok, ms: db.ms, slow: db.slow }, outbox, receipts, notificationsPurged: purged, approvalsExpired, errorReports, errorsPurged, at: new Date().toISOString() }, { status: result.failed ? 503 : 200, headers: { 'Cache-Control': 'no-store' } })
+  return Response.json({ ...result, db: { ok: db.ok, ms: db.ms, slow: db.slow }, restock, outbox, receipts, notificationsPurged: purged, approvalsExpired, errorReports, errorsPurged, at: new Date().toISOString() }, { status: result.failed ? 503 : 200, headers: { 'Cache-Control': 'no-store' } })
 }
 export const POST = withCapture('cron', handlePOST, 'system')
 export const GET = POST

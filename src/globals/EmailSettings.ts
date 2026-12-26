@@ -131,6 +131,16 @@ export const EmailSettings: GlobalConfig = {
                 tpl('orderReceived', 'Order received', EMAIL_DEFAULTS.orderReceived),
                 tpl('passwordReset', 'Password reset', EMAIL_DEFAULTS.passwordReset),
                 tpl('verifyEmail', 'Email confirmation', EMAIL_DEFAULTS.verifyEmail),
+                {
+                  name: 'backInStock',
+                  label: 'Back in stock',
+                  type: 'group',
+                  admin: { description: 'New drafts start from this text. Drafts that already exist keep their own. Leave a field empty to use the built-in text.' },
+                  fields: [
+                    { name: 'subject', type: 'text', defaultValue: EMAIL_DEFAULTS.backInStock.subject },
+                    { name: 'body', type: 'textarea', defaultValue: EMAIL_DEFAULTS.backInStock.body, admin: { rows: 12, description: '{item} is the product name. {productLink} is the link to it and must stay in the text.' }, validate: (v: unknown) => !v || String(v).includes('{productLink}') || 'Keep {productLink} in the text.' },
+                  ],
+                },
               ],
             },
           ],

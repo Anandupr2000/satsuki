@@ -11,6 +11,7 @@ import { Media } from './collections/Media'
 import { Products } from './collections/Products'
 import { Orders } from './collections/Orders'
 import { Subscribers } from './collections/Subscribers'
+import { RestockNotices, RestockRequests, RestockSettings } from './collections/Restock'
 import { HomePage } from './globals/HomePage'
 import { SiteSettings } from './globals/SiteSettings'
 
@@ -72,8 +73,8 @@ export default buildConfig({
       },
     theme: 'all'
   },
-  collections: captureCollectionEndpoints(secureCollections([Users, Media, Products, ProductCollections, Orders, Subscribers, Customers, EmailLog, EmailOutbox, StaffNotifications, StaffNotificationReads, SetupTokens, PaymentCredentials, PaymentAudit, PaymentProofs, StaffTokens, StaffSessions, AuthThrottle, AuditLog, RoleConfigVersions, RoleConfigDrafts, StaffApprovals, ErrorEvents])),
-  globals: captureGlobalEndpoints(secureGlobals([SiteSettings, HomePage, EmailSettings, AccountSettings, PaymentSettings, StorageSettings, ObservabilitySettings])),
+  collections: captureCollectionEndpoints(secureCollections([Users, Media, Products, ProductCollections, Orders, Subscribers, RestockRequests, RestockNotices, Customers, EmailLog, EmailOutbox, StaffNotifications, StaffNotificationReads, SetupTokens, PaymentCredentials, PaymentAudit, PaymentProofs, StaffTokens, StaffSessions, AuthThrottle, AuditLog, RoleConfigVersions, RoleConfigDrafts, StaffApprovals, ErrorEvents])),
+  globals: captureGlobalEndpoints(secureGlobals([SiteSettings, HomePage, EmailSettings, AccountSettings, PaymentSettings, StorageSettings, ObservabilitySettings, RestockSettings])),
   // B04B: the durable audit store is installed once Payload is up, so mandatory auditing stops failing closed.
   onInit: async (payload) => {
     blockStaffJwtFallback(payload)

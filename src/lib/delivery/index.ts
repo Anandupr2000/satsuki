@@ -2,7 +2,7 @@ import { captureError } from '../obs/capture'
 // T36 entry points. One outbox, one runner. Used by T37 (customer order emails) and feeds T38 (staff alert on failure).
 import { enqueue, processDue, redact, type Config, type Row, type SendResult, type Summary } from './core'
 import { payloadOutbox } from './payloadStore'
-import { renderOrderStatus } from './renderers'
+import { renderOrderStatus, renderRestock } from './renderers'
 import { sendEmail } from '../email'
 import { notify } from '../notify/core'
 import { payloadNotify } from '../notify/payloadStore'
@@ -13,6 +13,7 @@ export const queueEmail = (payload: any, input: { kind: string; eventId: string;
 
 const RENDER: Record<string, (payload: any, row: Row) => Promise<import('./core').MailContent | null>> = {
   'order-status': renderOrderStatus,
+  'back-in-stock': renderRestock,
 }
 
 /** One pass of the worker. Safe to call at any time and from several places: rows are claimed with a lease. */
