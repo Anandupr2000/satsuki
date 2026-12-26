@@ -6,7 +6,7 @@ import { previewField } from '../fields/preview'
 
 // The page each tab controls. Tabs without links need a real order or show no page of their own.
 const PREVIEWS: Record<keyof typeof ACCOUNT_DEFAULTS, { links?: [string, string][]; note?: string }> = {
-  general: { links: [['home page', '/'], ['log in page', '/account/login']] },
+  general: {},
   tracking: { note: 'This page belongs to a real order, so it has no general preview. Use the private tracking link of a test order.' },
   login: { links: [['log in page', '/account/login']] },
   register: { links: [['create account page', '/account/register']] },
@@ -39,7 +39,8 @@ export const AccountSettings: GlobalConfig = {
         name: g,
         label: GROUP_LABELS[g],
         fields: [
-          previewField('preview', (PREVIEWS[g].links || []).map(([label, href]) => ({ label, href })), PREVIEWS[g].note),
+          // General holds shared labels and settings, not a page, so it has no preview. These settings have no drafts.
+          ...(PREVIEWS[g].links || PREVIEWS[g].note ? [previewField('preview', (PREVIEWS[g].links || []).map(([label, href]) => ({ label, href })), PREVIEWS[g].note || 'Click Save to see your changes.')] : []),
           ...toFields(ACCOUNT_DEFAULTS[g] as Record<string, string | boolean>),
         ],
       })),

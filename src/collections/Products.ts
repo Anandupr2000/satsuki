@@ -3,7 +3,7 @@ import { dropCacheHook } from '../lib/cache'
 
 import { isStaffUser, staffOnly } from '../lib/access'
 import { seoFields } from '../fields/seo'
-import { previewField } from '../fields/preview'
+import { previewField, shareField } from '../fields/preview'
 import { mirrorStatus, reconcileStock } from '../lib/draftSync'
 
 const HEX = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i
@@ -140,5 +140,6 @@ export const Products: CollectionConfig = {
       ],
     },
     seoFields('product'),
+    shareField('product'),
   ],
 }

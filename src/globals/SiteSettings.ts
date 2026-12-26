@@ -48,7 +48,7 @@ export const SiteSettings: GlobalConfig = {
         {
           label: 'Brand',
           fields: [
-            previewField('previewBrand', [{ label: 'home page', href: '/' }]),
+            { name: 'brandPreview', type: 'ui', admin: { components: { Field: '/components/admin/BrandPreview#BrandPreview' } } },
             t('brandName', 'Brand name', 'SATSUKI'),
             {
               name: 'logo',
@@ -69,7 +69,7 @@ export const SiteSettings: GlobalConfig = {
           name: 'seo',
           label: 'SEO',
           fields: [
-            previewField('preview', [{ label: 'home page', href: '/' }, { label: 'shop page', href: '/shop' }, { label: 'collections list', href: '/collections' }]),
+            { name: 'sharePreview', type: 'ui', admin: { components: { Field: '/components/admin/SharePreview#SharePreview' } } },
             t('title', 'Site title', 'SATSUKI — Embroidered unstitched salwar suit sets'),
             { name: 'description', type: 'textarea', defaultValue: 'Embroidered unstitched salwar suit sets, selected in Kerala and ready to be made yours.' },
             { name: 'ogImage', label: 'Default sharing image', type: 'upload', relationTo: 'media', admin: { description: 'Shown when a page without its own sharing image is shared. Best size 1200×630 px.' } },

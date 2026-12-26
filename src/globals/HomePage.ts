@@ -1,7 +1,7 @@
 import type { GlobalConfig, Field } from 'payload'
 import { dropCacheHook } from '../lib/cache'
 import { seoFields } from '../fields/seo'
-import { previewField } from '../fields/preview'
+import { previewField, shareField } from '../fields/preview'
 
 const t = (name: string, label: string, def: string, description?: string): Field => ({
   name,
@@ -83,5 +83,6 @@ export const HomePage: GlobalConfig = {
         },
       ],
     },
+    shareField('home'),
   ],
 }

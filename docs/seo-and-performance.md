@@ -16,6 +16,8 @@ What the storefront sends to search engines and social platforms, how page reads
 | Web manifest | `src/app/manifest.ts` → `/manifest.webmanifest` (name, colours from Site settings; icons `/site-icon/192` and `/512` when a site icon is set) |
 | JSON-LD | `src/components/JsonLd.tsx` (escapes `<`). Home: `Organization` + `WebSite`. Product page: `Product` + `Offer` (INR, in/out of stock). The Organization logo is omitted when `NEXT_PUBLIC_SITE_URL` is not set |
 
+**Admin sharing cards:** `src/components/admin/SharePreview.tsx` repeats these fallbacks in the browser so staff can see the card while editing (site, home, product, collection). It does not call `seoMetadata`, so **change both together**, including each page's own title, description and photo passed in by its `generateMetadata`.
+
 **Content to keep right (not code):** the default sharing image should be **1200×630**. The old one was 1376×768.
 
 ### Migration for the X handle
@@ -34,6 +36,8 @@ Pages stay `force-dynamic`, but the public reads inside them are remembered betw
 - Stock changes made by checkout bypass Payload hooks, so `lib/inventory.ts` calls `dropContentCacheAfterResponse()`: the cache is dropped after the response, once the transaction has committed. Checkout always checks real stock.
 
 Catalogue queries also run in parallel now (`src/lib/collections.ts`: one count and one products query per collection used to run one after another; the shop and home pages used to await each read in turn).
+
+**Draft preview** (`src/lib/preview.ts`, `src/proxy.ts`): `?preview=1` from signed-in staff reads the latest drafts. `cachedRead` and `snap` are bypassed, so drafts never enter the cache or the public fallback snapshots. Products have no `archived` status, and Postgres rejects filtering on it (SQLite does not), so check new queries against Postgres.
 
 ## 3. Speed changes and why
 

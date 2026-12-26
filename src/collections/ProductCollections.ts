@@ -3,7 +3,7 @@ import { dropCacheHook } from '../lib/cache'
 import { isStaffUser } from '../lib/access'
 import { can } from '../lib/rbac/engine'
 import { seoFields } from '../fields/seo'
-import { previewField } from '../fields/preview'
+import { previewField, shareField } from '../fields/preview'
 import { mirrorStatus } from '../lib/draftSync'
 
 const slugify = (s: string) => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
@@ -61,5 +61,6 @@ export const ProductCollections: CollectionConfig = {
       ],
     },
     seoFields('collection'),
+    shareField('collection'),
   ],
 }

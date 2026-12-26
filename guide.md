@@ -178,7 +178,18 @@ Good to know:
 - **Stock is always the live number.** While a draft waits, sales keep reducing stock. When you publish, stock follows the live count unless you deliberately changed it in the draft. Sales never create versions.
 - Restoring an old version of a product also restores its old stock number. After a restore, check the stock.
 
-Always check the live site after saving a big change. Open it in a private window to see what shoppers see.
+### Previewing a draft before publishing
+
+The **Preview** buttons in the admin open the page in a panel beside the form. Click **Save draft** and the panel reloads with your changes. Only signed-in staff see drafts; shoppers keep seeing the published version.
+
+- Drag the panel's left edge to change its width. The icon at the top of the panel opens the page in a new tab.
+- A "Draft preview" notice appears at the top, then shrinks to a thin bar. Links you follow inside the preview may show the published page.
+- The home, shop and collection lists in a preview include **all** unpublished drafts, not only the one you are editing.
+- Typing that you have not saved does not appear.
+- A product or collection needs to be saved once (then reload the page) before it can be previewed.
+- **Account and order tracking** has no drafts: **Save** publishes immediately.
+
+Always check the live site after publishing a big change. Open it in a private window to see what shoppers see.
 
 ---
 
@@ -204,7 +215,25 @@ In **Site settings → SEO** you can also set:
 
 Changes you publish show on the site straight away (the site keeps a short-lived copy of some pages, and it is refreshed whenever you save). If a change does not appear after a minute or so, tell your developer.
 
-**You do not have to fill these in.** Anything left empty falls back to the product or collection's own name and photo, then to the site-wide settings. Fill them in for your most important pages first: the home page, your main collection and your best sellers.
+### Sharing previews
+
+Products, collections, the **Home page** and **Site settings → SEO** show a **Sharing preview** card (in the right-hand sidebar on products, collections and the home page, where clicking it takes you to the SEO fields): how the link will look when shared. It updates as you type, before you save. Each app crops and trims a little differently. In **Site settings → Brand** there is also a preview of the logo, site icon and brand name.
+
+Each card uses the first value that is filled in, from left to right:
+
+| Page | Title | Description | Picture |
+|---|---|---|---|
+| Home page | Sharing title, Meta title, Site title | Sharing description, Meta description, Site description | Sharing image, Meta image, Hero image, Default sharing image |
+| Shop page | Sharing title, Meta title, "Shop page title — Brand" | Sharing description, Meta description, Site description | Sharing image, Meta image, Default sharing image |
+| Collections list | Sharing title, Meta title, "Collections — Brand" | Sharing description, Meta description, Site description | Sharing image, Meta image, Default sharing image |
+| A product | Sharing title, Meta title, "Product title — Brand" | Sharing description, Meta description, Site description | Sharing image, Meta image, first main photo, Default sharing image |
+| A collection | Sharing title, Meta title, "Collection title — Brand" | Sharing description, Meta description, Short description | Sharing image, Meta image, Cover image, Default sharing image |
+
+- A product with photos only on its colours, and none in its main photos, uses the default sharing image.
+- A collection with no Short description gets no description of its own.
+- Account and order pages are private and hidden from search engines. A shared link to them shows the site-wide card.
+
+**You do not have to fill these in.** Empty fields fall back as shown above. Fill them in for your most important pages first: the home page, your main collection and your best sellers.
 
 Google can take days or weeks to show a change.
 

@@ -26,11 +26,13 @@ import { StrikethroughFeatureClient as StrikethroughFeatureClient_e70f5e05f09f93
 import { UnderlineFeatureClient as UnderlineFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { BoldFeatureClient as BoldFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { ItalicFeatureClient as ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
+import { SharePreview as SharePreview_628fb899a9eed4fb1ccf4f6c511bf8fb } from '../../../components/admin/SharePreview'
 import { ConfirmPaidDialog as ConfirmPaidDialog_36f2b97687f1a72ee499ce7ebaf3229d } from '../../../components/admin/ConfirmPaidDialog'
 import { RestockSendButton as RestockSendButton_36ad6c0791df5f0301cc1927babd9af0 } from '../../../components/admin/RestockSendButton'
 import { ResendEmailButton as ResendEmailButton_c63871185924d2696608c9dc02a0cd2e } from '../../../components/admin/ResendEmailButton'
 import { NotificationCentre as NotificationCentre_6b0839dcded2e5aa23a9bbf20e0f174e } from '../../../components/admin/NotificationCentre'
 import { ErrorTestButton as ErrorTestButton_0c8029b0969d562968064f4ac84ce2fd } from '../../../components/admin/ErrorTestButton'
+import { BrandPreview as BrandPreview_77b8514ac51072efa4d0418282f976f5 } from '../../../components/admin/BrandPreview'
 import { HomeCollectionsField as HomeCollectionsField_7effea9b58ffb17501998120590aedb0 } from '../../../components/admin/HomeCollectionsField'
 import { EmailTest as EmailTest_a30a65c5f2455ea25d8d209ec7da4449 } from '../../../components/admin/EmailTest'
 import { EmailPreview as EmailPreview_907a8f7f4d65452e61b9de85ba4d46b0 } from '../../../components/admin/EmailPreview'
@@ -76,11 +78,13 @@ export const importMap = {
   "@payloadcms/richtext-lexical/client#UnderlineFeatureClient": UnderlineFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "@payloadcms/richtext-lexical/client#BoldFeatureClient": BoldFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "@payloadcms/richtext-lexical/client#ItalicFeatureClient": ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
+  "/components/admin/SharePreview#SharePreview": SharePreview_628fb899a9eed4fb1ccf4f6c511bf8fb,
   "/components/admin/ConfirmPaidDialog#ConfirmPaidDialog": ConfirmPaidDialog_36f2b97687f1a72ee499ce7ebaf3229d,
   "/components/admin/RestockSendButton#RestockSendButton": RestockSendButton_36ad6c0791df5f0301cc1927babd9af0,
   "/components/admin/ResendEmailButton#ResendEmailButton": ResendEmailButton_c63871185924d2696608c9dc02a0cd2e,
   "/components/admin/NotificationCentre#NotificationCentre": NotificationCentre_6b0839dcded2e5aa23a9bbf20e0f174e,
   "/components/admin/ErrorTestButton#ErrorTestButton": ErrorTestButton_0c8029b0969d562968064f4ac84ce2fd,
+  "/components/admin/BrandPreview#BrandPreview": BrandPreview_77b8514ac51072efa4d0418282f976f5,
   "/components/admin/HomeCollectionsField#HomeCollectionsField": HomeCollectionsField_7effea9b58ffb17501998120590aedb0,
   "/components/admin/EmailTest#EmailTest": EmailTest_a30a65c5f2455ea25d8d209ec7da4449,
   "/components/admin/EmailPreview#EmailPreview": EmailPreview_907a8f7f4d65452e61b9de85ba4d46b0,
