@@ -1893,3 +1893,7 @@ NOT verified: cache drop on a real CMS save (needs an authenticated admin save);
 ### 2026-12-25 — Site parked
 
 The fixes were pushed and deployed; checked on https://satsuki-304l.onrender.com: home, `/shop`, `/collections`, `/store/health` returned 200, the hero is served as a 21 KB WebP (one first request got no response within 60 s). Owner then switched off the cron-job.org scheduler and the UptimeRobot monitor until the client confirms. Restart steps: `deploy.md` 4.7. Not done: PageSpeed re-run after the last commits.
+
+### 2026-12-26 — Preloading restored (owner request)
+
+Owner: turning prefetch off everywhere hurt the first tap; only cart and account should be excluded, and preloaded pages must not show old stock or price. Done: `StoreLink` (full preload after page load), `prefetch={false}` on cart/account links, `RefreshOnNavigate` (re-reads catalogue pages after a client-side open). Run: `npx tsc --noEmit` clean; `npx next build` succeeded; local `next start` watched in headless Chromium: preloads began after the load event, none for `/cart` or `/account`, product visible 44 ms after tap with 2 s latency, then one refresh request. Not run: phone devices, production, PageSpeed (site is parked).

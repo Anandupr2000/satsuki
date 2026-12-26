@@ -1,5 +1,5 @@
 'use client'
-import Link from 'next/link'
+import { StoreLink } from '@/components/StoreLink'
 import { useState } from 'react'
 import { inr } from '@/lib/format'
 
@@ -40,9 +40,9 @@ export function ProductCard({ href, title, tagline, price, compareAtPrice, varia
   return (
     <article className={`product-card group/card ${home ? 'product-card--home' : 'product-card--grid'}`}>
       <div className="product-card__media group/img">
-        <Link prefetch={false} href={target} tabIndex={-1} aria-hidden="true" className="product-card__link">
+        <StoreLink href={target} tabIndex={-1} aria-hidden="true" className="product-card__link">
           {pic?.card && <img src={pic.card} {...(pic.thumb && pic.thumb !== pic.card ? { srcSet: `${pic.thumb} 400w, ${pic.card} 800w`, sizes: '(min-width: 1024px) 25vw, 50vw' } : {})} alt={pic.alt || title} className="product-card__img" />}
-        </Link>
+        </StoreLink>
         {
         !!showEnlargeIcon && pic?.full && (
           <button type="button" className="product-card__enlarge" aria-label={text.enlargeImage} onClick={() => setZoom(true)}>
@@ -58,18 +58,18 @@ export function ProductCard({ href, title, tagline, price, compareAtPrice, varia
         {multi && current?.name && <span className="product-card__variant">{current.name}</span>}
       </div>
 
-      <h3 className="product-card__title"><Link prefetch={false} href={target} className="product-card__title-link">{title}</Link></h3>
+      <h3 className="product-card__title"><StoreLink href={target} className="product-card__title-link">{title}</StoreLink></h3>
       {tagline && <p className="product-card__tagline">{tagline}</p>}
       <div className="product-card__foot">
         <span className="product-card__price">
           {soldOut ? text.soldOut : inr(price)}
           {!soldOut && compareAtPrice ? <s className="product-card__compare">{inr(compareAtPrice)}</s> : null}
         </span>
-        <Link prefetch={false} className="product-card__go" href={target} aria-label={`View ${title}`}>
+        <StoreLink className="product-card__go" href={target} aria-label={`View ${title}`}>
           <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
             <path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
-        </Link>
+        </StoreLink>
       </div>
 
       {zoom && current && <Lightbox pics={current.pics} onClose={() => setZoom(false)} />}

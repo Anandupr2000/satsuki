@@ -54,7 +54,7 @@ export default async function AccountPage() {
               </div>
               <span>{shopperStatusLabel(o.status, s.tracking)}</span>
               <span>{inr(Number(o.total) || 0)}</span>
-              <Link href={`/account/orders/${encodeURIComponent(o.orderNumber)}`} className="btn-outline">{s.account.viewOrder}</Link>
+              <Link prefetch={false} href={`/account/orders/${encodeURIComponent(o.orderNumber)}`} className="btn-outline">{s.account.viewOrder}</Link>
             </li>
           ))}
         </ul>

@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import { StoreLink } from '@/components/StoreLink'
 import { notFound } from 'next/navigation'
 import { ProductCard } from '@/components/ProductCard'
 import { getCollection, productsOf } from '@/lib/collections'
@@ -24,7 +24,7 @@ export default async function CollectionPage({ params }: { params: Promise<{ slu
   return (
     <>
       <section className="section collection-hero">
-        <p className="eyebrow"><Link href="/collections">Collections</Link></p>
+        <p className="eyebrow"><StoreLink href="/collections">Collections</StoreLink></p>
         <div className="collection-hero__body">
           {c.image && <img className="collection-hero__image" src={c.image.src} alt={c.image.alt || c.title} />}
           <div>

@@ -24,7 +24,7 @@ export default async function VerifyPage({ searchParams }: { searchParams: Promi
     <section className="section auth-card">
       <h1 className="page-title">{ok ? s.verify.successTitle : s.verify.failTitle}</h1>
       <p>{ok ? s.verify.successText : s.verify.failText}</p>
-      <Link href="/account" className="btn">{s.verify.continue}</Link>
+      <Link prefetch={false} href="/account" className="btn">{s.verify.continue}</Link>
     </section>
   )
 }

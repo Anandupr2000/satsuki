@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import { StoreLink } from '@/components/StoreLink'
 
 type Props = { href: string; newTab?: boolean; className?: string; onClick?: () => void; children: React.ReactNode }
 
@@ -12,5 +12,5 @@ export function SmartLink({ href, newTab, className, onClick, children }: Props)
       </a>
     )
   }
-  return <Link prefetch={false} href={href} className={className} onClick={onClick}>{children}</Link>
+  return <StoreLink href={href} className={className} onClick={onClick}>{children}</StoreLink>
 }

@@ -1,5 +1,5 @@
 'use client'
-import Link from 'next/link'
+import { StoreLink } from '@/components/StoreLink'
 import { useState } from 'react'
 import { useCart } from './CartProvider'
 import { useSite } from './SiteProvider'
@@ -64,7 +64,7 @@ export function CartView({ isSignedIn = false }: { isSignedIn?: boolean }) {
     return (
       <div className="cart-empty">
         <p>{text.cartEmpty}</p>
-        <Link href="/shop" className="btn btn-tx">{text.cartEmptyButton}</Link>
+        <StoreLink href="/shop" className="btn btn-tx">{text.cartEmptyButton}</StoreLink>
       </div>
     )
   }
@@ -77,7 +77,7 @@ export function CartView({ isSignedIn = false }: { isSignedIn?: boolean }) {
           <li key={i.key} className="cart-line">
             {i.image && <img src={i.image} alt="" className="cart-line__image" />}
             <div className="cart-line__info">
-              <Link href={i.variantId === 'base' ? `/product/${i.slug}` : `/product/${i.slug}?v=${encodeURIComponent(i.variantId)}`} className="cart-line__title">{i.title}</Link>
+              <StoreLink href={i.variantId === 'base' ? `/product/${i.slug}` : `/product/${i.slug}?v=${encodeURIComponent(i.variantId)}`} className="cart-line__title">{i.title}</StoreLink>
               {i.variantName && <span className="cart-line__variant">{i.variantName}</span>}
               <span>{inr(i.price)}</span>
               <button className="link-button" onClick={() => remove(i.key)}>{text.removeLabel}</button>

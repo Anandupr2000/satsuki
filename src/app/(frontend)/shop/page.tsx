@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import { StoreLink } from '@/components/StoreLink'
 import { CollectionTiles } from '@/components/CollectionTiles'
 import { listCollections } from '@/lib/collections'
 import { ProductCard } from '@/components/ProductCard'
@@ -32,7 +32,7 @@ export default async function Shop() {
     <section className="section">
       {collections.length > 0 && (
         <>
-          <div className="section-head"><h2 className="section-title">Collections</h2><Link href="/collections" className="view-all">All collections <span className="view-all__arrow">→</span></Link></div>
+          <div className="section-head"><h2 className="section-title">Collections</h2><StoreLink href="/collections" className="view-all">All collections <span className="view-all__arrow">→</span></StoreLink></div>
           <CollectionTiles items={collections} />
           <h1 className="page-title page-title--spaced">All pieces</h1>
         </>

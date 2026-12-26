@@ -53,10 +53,10 @@ export function LoginForm({ t, next, order, token }: { t: AccountSettings['login
       <Msg state={state} />
       <Submit label={t.button} busy={t.busy} />
       <p className="auth-links">
-        <Link href="/account/forgot-password">{t.forgotLink}</Link>
+        <Link prefetch={false} href="/account/forgot-password">{t.forgotLink}</Link>
       </p>
       <p className="auth-links">
-        {t.registerPrompt} <Link href={`/account/register${qs}`}>{t.registerLink}</Link>
+        {t.registerPrompt} <Link prefetch={false} href={`/account/register${qs}`}>{t.registerLink}</Link>
       </p>
     </form>
   )
@@ -96,10 +96,10 @@ export function RegisterForm({
       <Field id="password" type="password" label={t.passwordLabel} required minLength={8} autoComplete="new-password" />
       <p className="auth-hint">{t.passwordHint}</p>
       <Msg state={state} />
-      {state?.exists && <p className="auth-links"><Link href={loginHref}>{loginLabels.button}</Link></p>}
+      {state?.exists && <p className="auth-links"><Link prefetch={false} href={loginHref}>{loginLabels.button}</Link></p>}
       <Submit label={t.button} busy={t.busy} />
       <p className="auth-links">
-        {t.loginPrompt} <Link href={loginHref}>{t.loginLink}</Link>
+        {t.loginPrompt} <Link prefetch={false} href={loginHref}>{t.loginLink}</Link>
       </p>
     </form>
   )
@@ -113,7 +113,7 @@ export function ForgotForm({ t }: { t: AccountSettings['forgot'] }) {
       <Field id="email" type="email" label={t.emailLabel} required autoComplete="email" />
       <Msg state={state} />
       <Submit label={t.button} busy={t.busy} />
-      <p className="auth-links"><Link href="/account/login">{t.backToLogin}</Link></p>
+      <p className="auth-links"><Link prefetch={false} href="/account/login">{t.backToLogin}</Link></p>
     </form>
   )
 }
@@ -126,7 +126,7 @@ export function ResetForm({ t, token }: { t: AccountSettings['reset']; token: st
       <Field id="password" type="password" label={t.passwordLabel} required minLength={8} autoComplete="new-password" />
       <p className="auth-hint">{t.passwordHint}</p>
       <Msg state={state} />
-      {state?.message === t.invalidLink && <p className="auth-links"><Link href="/account/forgot-password">{t.requestNew}</Link></p>}
+      {state?.message === t.invalidLink && <p className="auth-links"><Link prefetch={false} href="/account/forgot-password">{t.requestNew}</Link></p>}
       <Submit label={t.button} busy={t.busy} />
     </form>
   )
@@ -142,7 +142,7 @@ export function SetupForm({ t, token }: { t: AccountSettings['setup']; token: st
       <Field id="confirm" type="password" label={t.confirmLabel} required minLength={12} maxLength={256} autoComplete="new-password" />
       <p className="auth-hint">{t.passwordHint}</p>
       <Msg state={state} />
-      {state?.message === t.invalidLink && <p className="auth-links"><Link href="/account/login">{t.loginLink}</Link></p>}
+      {state?.message === t.invalidLink && <p className="auth-links"><Link prefetch={false} href="/account/login">{t.loginLink}</Link></p>}
       <Submit label={t.button} busy={t.busy} />
     </form>
   )
@@ -155,7 +155,7 @@ export function BrowserSetupForm({ t, token }: { t: AccountSettings['setup']; to
     return (
       <div>
         <p role="status">{state.message}</p>
-        <p className="auth-links"><Link href="/account/login">{t.loginLink}</Link></p>
+        <p className="auth-links"><Link prefetch={false} href="/account/login">{t.loginLink}</Link></p>
       </div>
     )
   }
@@ -167,7 +167,7 @@ export function BrowserSetupForm({ t, token }: { t: AccountSettings['setup']; to
       <Field id="confirm" type="password" label={t.confirmLabel} required minLength={12} maxLength={256} autoComplete="new-password" />
       <p className="auth-hint">{t.passwordHint}</p>
       <Msg state={state} />
-      {state?.message === t.invalidLink && <p className="auth-links"><Link href="/account/login">{t.loginLink}</Link></p>}
+      {state?.message === t.invalidLink && <p className="auth-links"><Link prefetch={false} href="/account/login">{t.loginLink}</Link></p>}
       <Submit label={t.button} busy={t.busy} />
     </form>
   )

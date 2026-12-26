@@ -5,6 +5,7 @@ import '@/styles/tailwind.css'
 import '@/styles/globals.scss'
 import { CartProvider } from '@/components/CartProvider'
 import { SiteProvider } from '@/components/SiteProvider'
+import { RefreshOnNavigate } from '@/components/RefreshOnNavigate'
 import { SmartLink } from '@/components/SmartLink'
 import { Header } from '@/components/Header'
 import { ErrorReporter } from '@/components/ErrorReporter'
@@ -67,6 +68,7 @@ export default async function FrontendLayout({ children }: { children: React.Rea
               {site.footer.copyright && <p className="site-footer__copyright">{site.footer.copyright.replace('{year}', String(new Date().getFullYear()))}</p>}
             </footer>
             <ErrorReporter />
+            <RefreshOnNavigate />
             <UnfinishedOrderToast text={accountSettings.reminder} />
           </CartProvider>
         </SiteProvider>

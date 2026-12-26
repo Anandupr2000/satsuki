@@ -17,7 +17,7 @@ export function AddToCart({ item }: { item: Omit<CartItem, 'quantity'> }) {
   // Shown under the control whenever the bag has anything in it, not only this item.
   const bagLink =
     count > 0 ? (
-      <Link href="/cart" className="add-to-cart__bag-link">
+      <Link prefetch={false} href="/cart" className="add-to-cart__bag-link">
         {text.bagLink} ({count})
       </Link>
     ) : null

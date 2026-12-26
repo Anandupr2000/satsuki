@@ -1,3 +1,4 @@
+import { StoreLink } from '@/components/StoreLink'
 import { toCustomerOrderView } from '@/lib/orderView'
 import Link from 'next/link'
 import type { Metadata } from 'next'
@@ -35,7 +36,7 @@ export default async function OrderComplete({ searchParams }: { searchParams: Pr
         {session_id && <p role="status">{view?.notice || s.processing}</p>}
         {view?.contactPrompt && <ContactLink text={tracking.cancelledContactText} label={general.contactLabel} url={general.contactUrl} />}
         {session_id && !view?.closed && <RefreshWhilePending />}
-        <Link href="/shop" className="link-button">{s.continue}</Link>
+        <StoreLink href="/shop" className="link-button">{s.continue}</StoreLink>
       </section>
     )
   }
@@ -56,7 +57,7 @@ export default async function OrderComplete({ searchParams }: { searchParams: Pr
         <>
           <p><span className="order-complete__label">{s.orderNumberLabel}:</span> <strong>{order.orderNumber}</strong></p>
           {hasActiveAccount(order) ? (
-            <Link className="btn btn-tx" href={accountOrderPath(order.orderNumber)}>{s.viewOrder}</Link>
+            <Link prefetch={false} className="btn btn-tx" href={accountOrderPath(order.orderNumber)}>{s.viewOrder}</Link>
           ) : (
             <>
               <p>{s.linkIntro}</p>
@@ -71,7 +72,7 @@ export default async function OrderComplete({ searchParams }: { searchParams: Pr
                 <div className="order-complete__card">
                   <h2>{s.accountTitle}</h2>
                   <p>{s.accountText}</p>
-                  <Link className="btn-outline btn-tx" href={createAccountPath(order)}>{s.accountButton}</Link>
+                  <Link prefetch={false} className="btn-outline btn-tx" href={createAccountPath(order)}>{s.accountButton}</Link>
                 </div>
               ) : (
                 <div className="order-complete__card">
@@ -102,7 +103,7 @@ export default async function OrderComplete({ searchParams }: { searchParams: Pr
         </>
       )}
 
-      <Link href="/shop" className="link-button">{s.continue}</Link>
+      <StoreLink href="/shop" className="link-button">{s.continue}</StoreLink>
     </section>
   )
 }

@@ -17,7 +17,7 @@ export default async function ResetPage({ searchParams }: { searchParams: Promis
       ) : (
         <>
           <p className="text-error">{s.reset.invalidLink}</p>
-          <Link href="/account/forgot-password" className="btn">{s.reset.requestNew}</Link>
+          <Link prefetch={false} href="/account/forgot-password" className="btn">{s.reset.requestNew}</Link>
         </>
       )}
     </section>

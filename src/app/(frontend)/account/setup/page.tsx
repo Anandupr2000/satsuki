@@ -32,7 +32,7 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
       ) : (
         <>
           <p className="text-error">{s.setup.invalidLink}</p>
-          <Link href="/account/login" className="btn">{s.setup.loginLink}</Link>
+          <Link prefetch={false} href="/account/login" className="btn">{s.setup.loginLink}</Link>
         </>
       )}
     </section>

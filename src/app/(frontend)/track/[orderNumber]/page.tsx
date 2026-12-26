@@ -33,13 +33,13 @@ export default async function TrackPage({ params, searchParams }: Props) {
         {hasAccount ? (
           <>
             <p>{s.tracking.accountExistsText}</p>
-            <Link className="btn btn-tx" href={`/account/orders/${encodeURIComponent(order.orderNumber)}`}>{s.tracking.loginButton}</Link>
+            <Link prefetch={false} className="btn btn-tx" href={`/account/orders/${encodeURIComponent(order.orderNumber)}`}>{s.tracking.loginButton}</Link>
           </>
         ) : (
           <>
             <h2>{s.tracking.createAccountTitle}</h2>
             <p>{s.tracking.createAccountText}</p>
-            <Link className="btn btn-tx" href={createAccountPath(order)}>{s.tracking.createAccountButton}</Link>
+            <Link prefetch={false} className="btn btn-tx" href={createAccountPath(order)}>{s.tracking.createAccountButton}</Link>
           </>
         )}
       </div>

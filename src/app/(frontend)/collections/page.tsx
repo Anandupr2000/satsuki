@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import { StoreLink } from '@/components/StoreLink'
 import { seoMetadata } from '@/lib/seo'
 import { CollectionTiles } from '@/components/CollectionTiles'
 import { listCollections } from '@/lib/collections'
@@ -19,8 +19,8 @@ export default async function Collections() {
   return (
     <section className="section">
       <h1 className="page-title">Collections</h1>
-      {items.length === 0 ? <p className="catalog-empty">No collections are available right now. <Link href="/shop">Browse all pieces</Link>.</p> : <CollectionTiles items={items} />}
-      {items.length > 0 && <p className="catalog-more"><Link href="/shop" className="view-all">All pieces <span className="view-all__arrow">→</span></Link></p>}
+      {items.length === 0 ? <p className="catalog-empty">No collections are available right now. <StoreLink href="/shop">Browse all pieces</StoreLink>.</p> : <CollectionTiles items={items} />}
+      {items.length > 0 && <p className="catalog-more"><StoreLink href="/shop" className="view-all">All pieces <span className="view-all__arrow">→</span></StoreLink></p>}
     </section>
   )
 }

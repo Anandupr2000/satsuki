@@ -42,7 +42,7 @@ Measured with Lighthouse against production (details in section 5).
 | Problem found | Change |
 |---|---|
 | Payload adds `Critical-CH: Sec-CH-Prefers-Color-Scheme` to every path; Chrome answers by loading the page twice (~1 s) | `next.config.mjs` limits Payload's client-hint headers to `/admin/:path*`. Keep this wrapper when upgrading Payload |
-| ~16 link prefetches of on-demand pages starved the images | `prefetch={false}` on all storefront `Link`s (SmartLink, ProductCard, CollectionTiles, Header). New `Link`s should do the same |
+| Link prefetches started while the page was still loading | Storefront links use `StoreLink` (`src/components/StoreLink.tsx`): nothing is fetched until the page's `load` event, then the **whole** target page is preloaded as the link comes on screen. `/cart` and `/account/*` are never preloaded (`prefetch={false}`). Use `StoreLink` for new public links. (Replaced, on 26 December, the earlier `prefetch={false}` on every link) |
 | Hero not prioritised, 71 KB JPEG | Home hero uses `getImageProps` (Next image optimizer, `priority`) with a plain `<img>` so the CSS is unchanged. Needs `images.localPatterns` for `/api/media/file/**` (`?prefix=media`) in `next.config.mjs`. Falls back to a plain `<img fetchPriority="high">` if the media has no dimensions |
 | Product cards served 800 px images | `srcSet` thumb 400w / card 800w with `sizes` |
 | Logo 51 KB, unsized | `public/satsuki-logo.png` is 359×80 (9 KB, palette PNG, about 2× its display size); header/footer logos carry `width`/`height` (`logoWidth/logoHeight` on `SiteData`; default 359×80) |
@@ -50,7 +50,9 @@ Measured with Lighthouse against production (details in section 5).
 | Short image cache | `Cache-Control` 30 days + stale-while-revalidate for `/api/media/file/*`, `/satsuki-logo.png`, `/floral-notify.png`; `images.minimumCacheTTL` 30 days |
 | `/api/health` | Briefly added as an alias, then removed. The health endpoint is **`/store/health`** |
 
-Effects on quality and behaviour: hero is re-encoded at quality 75; the logo may look slightly soft on 3× screens; a replaced media file under the *same* file name can look stale for up to 30 days (new uploads get new names); the first tap on a link is not prefetched.
+Effects on quality and behaviour: hero is re-encoded at quality 75; the logo may look slightly soft on 3× screens; a replaced media file under the *same* file name can look stale for up to 30 days (new uploads get new names).
+
+**Preloading and freshness:** a preloaded page can sit in the browser for up to 5 minutes (Next's minimum setting is 30 s, so it cannot be turned off). `RefreshOnNavigate` (in the storefront layout) therefore shows the preloaded page at once and immediately calls `router.refresh()` on catalogue pages, swapping in current stock and prices. Cost: one server request per visible link, plus one per page opened. Checked with a local production build and a 2 s network delay: the product page appeared in 44 ms, then refreshed.
 
 ## 4. Hosting notes
 

@@ -1,4 +1,5 @@
 'use client'
+import { StoreLink } from '@/components/StoreLink'
 
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
@@ -85,9 +86,9 @@ export function Header({ accountLabel = 'Account' }: { accountLabel?: string }) 
 
   return (
     <header className="header site-header">
-      <Link prefetch={false} href="/" aria-label={`${brandName} home`} onClick={closeMenu}>
+      <StoreLink href="/" aria-label={`${brandName} home`} onClick={closeMenu}>
         <img src={logoUrl} alt={logoAlt} {...(logoWidth && logoHeight ? { width: logoWidth, height: logoHeight } : {})} className="site-header__logo" />
-      </Link>
+      </StoreLink>
 
       <nav className="site-header__nav" aria-label="Main navigation">
         {links()}
