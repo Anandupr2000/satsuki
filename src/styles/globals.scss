@@ -708,10 +708,10 @@
   }
 
   .product-view {
-    @apply grid grid-cols-[1.1fr_1fr] items-start gap-[clamp(1.5rem,5vw,5rem)] max-[800px]:grid-cols-1;
+    @apply grid sm:flex lg:grid grid-cols-[1.1fr_1fr] items-start gap-[clamp(1.5rem,5vw,5rem)] max-[800px]:grid-cols-1;
 
     &__gallery {
-      @apply grid min-w-0 gap-4 min-[801px]:mx-auto min-[801px]:w-full min-[801px]:max-w-[max(20rem,calc((100vh-18rem)*0.75))];
+      @apply grid min-w-0 gap-4 min-[801px]:mx-auto min-[801px]:w-full min-[801px]:max-w-[max(20rem,calc((100vh-18rem)*0.75))] sm:sticky sm:top-28 sm:max-lg:flex-[1.1];
     }
 
     &__zoom {
@@ -719,11 +719,11 @@
     }
 
     &__image {
-      @apply aspect-[3/4] w-full object-contain;
+      @apply aspect-3/4 w-full max-sm:w-xs object-contain;
     }
 
     &__info {
-      @apply sticky top-28 flex flex-col items-start gap-[.6rem] max-[800px]:static;
+      @apply flex flex-col items-start gap-[.6rem] sm:max-lg:min-w-0 sm:max-lg:flex-1;
     }
 
     &__title {
